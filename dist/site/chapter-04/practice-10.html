@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Конфигурирование базы данных</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<h1 id="практическая-работа-10.-конфигурирование-базы-данных">Практическая работа 10. Конфигурирование базы данных</h1>
+<p><strong>Тема:</strong> строка подключения, <code>DbContextOptions</code> и правила схемы в <code>OnModelCreating</code>; программа учёта товаров, которая отклоняет плохие строки до того, как они попадут в каталог. <strong>Аудитория:</strong> группа ИБ-243, 3 курс, 5 семестр. <strong>Время:</strong> 2 часа. <strong>Пререквизиты:</strong> лекция 5 «Entity Framework Core. ORM для C#» — <code>DbContext</code>, <code>DbSet&lt;T&gt;</code>, <code>EnsureCreated</code>, журнал SQL, правило «контекст живёт один запрос»; практическая работа 9 — подход Code First.</p>
+<h2 id="цель-работы">Цель работы</h2>
+<p>Собрать консольную программу учёта товаров, у которой схема базы описана явно: обязательные поля, максимальная длина, индексы и точность цены заданы в одном месте, строка подключения приходит снаружи, а каждая операция идёт в своём контексте.</p>
+<h2 id="что-должно-получиться">Что должно получиться</h2>
+<p>К концу занятия в вашем репозитории лежит решение <code>Practice10.slnx</code> с проектами <code>src/DbConfig</code> и <code>tests/DbConfig.Tests</code>; <code>dotnet test</code> завершается строкой <code>Passed!</code> с восемью тестами, а программа печатает правила схемы, добавляет три товара, отклоняет дубликат артикула и слишком длинное название и выводит каталог по возрастанию цены.</p>
+<h2 id="теоретическая-часть">Теоретическая часть</h2>
+<p>Лекция 5 дала три вещи: класс-модель, класс <code>DbContext</code> с <code>DbSet&lt;T&gt;</code> и правило «контекст живёт один запрос». Строку подключения лекция передавала прямо в <code>UseSqlite</code>, и для одного примера этого хватало. В рабочем проекте так не выходит: одна и та же модель должна открывать файл, базу в памяти для тестов и серверную базу, а правила схемы должны быть записаны там, где их видят и программа, и тест.</p>
+<p>Второй пробел — ограничения. Класс <code>Product</code> говорит только о типах; из него не видно, что артикул уникален, а название не длиннее ста символов. Эти правила задают в <code>OnModelCreating</code> — методе контекста, который EF Core вызывает один раз при построении модели. Четыре вызова закрывают почти весь список требований: <code>IsRequired()</code> объявляет колонку обязательной, <code>HasMaxLength(n)</code> записывает предел длины в метаданные, <code>HasIndex(p =&gt; p.Sku).IsUnique()</code> создаёт уникальный индекс, <code>HasPrecision(10, 2)</code> фиксирует точность денежного поля.</p>
+<p>Про SQLite нужно знать две вещи, иначе проверка обманет. Строковая колонка объявляется как <code>TEXT</code>, поэтому длину база не проверяет: предел живёт в метаданных модели и в константе, которую использует проверка в коде. Тип <code>decimal</code> SQLite хранит как текст (в лекции это был <code>COLLATE EF_DECIMAL</code>), так что точность тоже остаётся правилом модели, а не ограничением файла. Уникальность — исключение: индекс создаётся в базе, и дубликат отклоняет она сама.</p>
+<p>Журнал SQL включает <code>LogTo</code> в настройке контекста. Он показывает команды, которые EF Core отправил: <code>CREATE TABLE</code>, <code>CREATE UNIQUE INDEX</code>, затем <code>INSERT</code> с параметрами. Без журнала не убедиться, что настройки дошли до схемы, а не остались строчкой в коде.</p>
+<h2 id="пошаговая-реализация">Пошаговая реализация</h2>
+<h3 id="шаг-1.-создать-решение-проект-и-подключить-пакет-ef-core">Шаг 1. Создать решение, проект и подключить пакет EF Core</h3>
+<p><strong>Зачем:</strong> программа и тесты живут в одном решении, а провайдер базы — это пакет: без него типы <code>DbContext</code> и метод <code>UseSqlite</code> не компилируются.</p>
+<p><strong>Выполните:</strong></p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new sln <span class="at">-n</span> Practice10</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new console <span class="at">-o</span> src/DbConfig <span class="at">-f</span> net10.0</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice10.slnx add src/DbConfig/DbConfig.csproj</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add src/DbConfig package Microsoft.EntityFrameworkCore.Sqlite <span class="dt">\</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">--version</span> 10.0.0 <span class="at">--no-restore</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> restore</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;Solution File&quot; was created successfully.
+The template &quot;Console App&quot; was created successfully.
+Project `src/DbConfig/DbConfig.csproj` added to the solution.
+info : Adding PackageReference for package
+&#39;Microsoft.EntityFrameworkCore.Sqlite&#39; into project
+&#39;/home/student/practice-10/src/DbConfig/DbConfig.csproj&#39;.
+warn : --no-restore|-n flag was used. No compatibility check will be done
+and the added package reference will be unconditional.
+info : PackageReference for package &#39;Microsoft.EntityFrameworkCore.Sqlite&#39;
+version &#39;10.0.0&#39; added to file
+&#39;/home/student/practice-10/src/DbConfig/DbConfig.csproj&#39;.
+  Restored /home/student/practice-10/src/DbConfig/DbConfig.csproj
+(in 2.1 sec).</code></pre>
+<p>Длинные строки в блоке перенесены, чтобы не выходить за 80 знаков; путь к проекту на вашей машине будет другим. Ключ <code>--no-restore</code> оставляет добавление пакета без проверки совместимости, поэтому следом идёт отдельный <code>restore</code>.</p>
+<p><strong>Проверка:</strong> команда <code>dotnet build src/DbConfig --nologo</code> печатает <code>Build succeeded.</code> и <code>0 Error(s)</code>, а в файле <code>src/DbConfig/DbConfig.csproj</code> появился элемент <code>PackageReference</code> для пакета <code>Microsoft.EntityFrameworkCore.Sqlite</code> версии <code>10.0.0</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p10/step-01.png" alt="Фактический прогон: сборка проекта после подключения пакета EF Core" />
+<figcaption aria-hidden="true">Фактический прогон: сборка проекта после подключения пакета EF Core</figcaption>
+</figure>
+<p>На снимке фактический вывод <code>dotnet build</code> после подключения пакета: сборка прошла, ошибок нет, предупреждений нет.</p>
+<p><strong>Если пошло не так:</strong> <code>NU1101: Unable to find package</code> означает, что нет сети или запрошена версия, которой нет в источнике; <code>NETSDK1045</code> — что установленный SDK старее платформы <code>net10.0</code>. Ключ <code>--version</code> обязателен: без него восстанавливается последняя версия, и поведение меняется от машины к машине. Предупреждение <code>NU1903</code> про пакет <code>SQLitePCLRaw</code> — это отчёт аудита NuGet о версии, которую тянет EF Core 10.0.0; сборку оно не останавливает, а в рабочем проекте такой пакет обновляют до исправленной версии.</p>
+<h3 id="шаг-2.-описать-модель-и-правила-схемы-в-onmodelcreating">Шаг 2. Описать модель и правила схемы в OnModelCreating</h3>
+<p><strong>Зачем:</strong> правила «сколько символов, обязательно ли поле, что уникально» нужны в одном месте. Если они разойдутся между классом, базой и проверкой в коде, программа начнёт отклонять хорошие строки или принимать плохие.</p>
+<p><strong>Выполните:</strong> создайте <code>src/DbConfig/Product.cs</code>.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> DbConfig<span class="op">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Product</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> Id <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Sku <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span> <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Name <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span> <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Category <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span> <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Price <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> Quantity <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> создайте <code>src/DbConfig/ShopContext.cs</code> с правилами схемы.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">.</span><span class="fu">Metadata</span><span class="op">.</span><span class="fu">Builders</span><span class="op">;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> DbConfig<span class="op">;</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> ShopContext <span class="op">:</span> DbContext</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">const</span> <span class="dt">int</span> SkuMaxLength <span class="op">=</span> <span class="dv">12</span><span class="op">;</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">const</span> <span class="dt">int</span> NameMaxLength <span class="op">=</span> <span class="dv">100</span><span class="op">;</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">const</span> <span class="dt">int</span> CategoryMaxLength <span class="op">=</span> <span class="dv">40</span><span class="op">;</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">ShopContext</span><span class="op">(</span>DbContextOptions<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> options<span class="op">)</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">:</span> <span class="kw">base</span><span class="op">(</span>options<span class="op">)</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> DbSet<span class="op">&lt;</span>Product<span class="op">&gt;</span> Products <span class="op">=&gt;</span> Set<span class="op">&lt;</span>Product<span class="op">&gt;();</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    <span class="kw">protected</span> <span class="kw">override</span> <span class="dt">void</span> <span class="fu">OnModelCreating</span><span class="op">(</span>ModelBuilder model<span class="op">)</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>        EntityTypeBuilder<span class="op">&lt;</span>Product<span class="op">&gt;</span> product <span class="op">=</span> model<span class="op">.</span><span class="fu">Entity</span><span class="op">&lt;</span>Product<span class="op">&gt;();</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>        product<span class="op">.</span><span class="fu">ToTable</span><span class="op">(</span><span class="st">&quot;Products&quot;</span><span class="op">);</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>        product<span class="op">.</span><span class="fu">Property</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Sku</span><span class="op">)</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">IsRequired</span><span class="op">()</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">HasMaxLength</span><span class="op">(</span>SkuMaxLength<span class="op">);</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>        product<span class="op">.</span><span class="fu">Property</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Name</span><span class="op">)</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">IsRequired</span><span class="op">()</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">HasMaxLength</span><span class="op">(</span>NameMaxLength<span class="op">);</span></span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>        product<span class="op">.</span><span class="fu">Property</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Category</span><span class="op">)</span></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">IsRequired</span><span class="op">()</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">HasMaxLength</span><span class="op">(</span>CategoryMaxLength<span class="op">);</span></span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>        product<span class="op">.</span><span class="fu">Property</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Price</span><span class="op">)</span></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">HasPrecision</span><span class="op">(</span><span class="dv">10</span><span class="op">,</span> <span class="dv">2</span><span class="op">);</span></span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>        product<span class="op">.</span><span class="fu">HasIndex</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Sku</span><span class="op">)</span></span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">IsUnique</span><span class="op">()</span></span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">HasDatabaseName</span><span class="op">(</span><span class="st">&quot;IX_Products_Sku&quot;</span><span class="op">);</span></span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>        product<span class="op">.</span><span class="fu">HasIndex</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Name</span><span class="op">)</span></span>
+<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">HasDatabaseName</span><span class="op">(</span><span class="st">&quot;IX_Products_Name&quot;</span><span class="op">);</span></span>
+<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Разбор по строкам: <code>IsRequired()</code> превращает колонку в <code>NOT NULL</code>; <code>HasMaxLength</code> пишет предел в метаданные, а не в файл базы; <code>HasIndex</code> с <code>IsUnique()</code> даёт команду <code>CREATE UNIQUE INDEX</code>, и дубликат артикула отклонит база; <code>HasPrecision(10, 2)</code> означает десять значащих цифр и два знака после запятой. Константы <code>SkuMaxLength</code> и <code>NameMaxLength</code> объявлены публичными не для красоты: проверка в шаге 6 возьмёт предел оттуда, и число будет ровно одно.</p>
+<p>Тонкость про <code>IsRequired()</code>. Проект собран с включённым режимом <code>Nullable</code>, а свойство <code>Name</code> объявлено как <code>string</code>, а не <code>string?</code>; такое свойство EF Core считает обязательным и без явного вызова. Явный вызов нужен по двум причинам: правило видно в <code>OnModelCreating</code>, где его ищут, и оно сохранится, если режим <code>Nullable</code> в проекте выключат.</p>
+<p><strong>Ожидаемый вывод:</strong> после добавления двух файлов проект собирается, и <code>dotnet build src/DbConfig --nologo</code> печатает:</p>
+<pre class="text"><code>Build succeeded.
+    0 Warning(s)
+    0 Error(s)</code></pre>
+<p><strong>Проверка:</strong> в выводе сборки ноль ошибок; файл <code>src/DbConfig/ShopContext.cs</code> содержит <code>OnModelCreating</code> с четырьмя вызовами настройки и двумя индексами, модель <code>Product</code> — шесть свойств, включая <code>decimal Price</code>.</p>
+<p><strong>Скриншот:</strong> <code>assets/screenshots/4-p10/step-03.png</code> — правила модели видно только после создания базы, поэтому снимок относится к шагу 3: до него проверить конфигурацию нечем.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0246</code> про тип <code>DbContext</code> — не выполнен <code>dotnet restore</code> после подключения пакета; <code>CS0115</code> про <code>OnModelCreating</code> — в сигнатуре потерян модификатор <code>override</code>; <code>CS0246</code> про <code>EntityTypeBuilder</code> — нет строки <code>using Microsoft.EntityFrameworkCore.Metadata.Builders;</code>.</p>
+<h3 id="шаг-3.-собрать-dbcontextoptions-и-создать-базу-по-модели">Шаг 3. Собрать DbContextOptions и создать базу по модели</h3>
+<p><strong>Зачем:</strong> контекст не знает, к какой базе подключаться, и не должен знать: строку подключения передают снаружи, чтобы одна модель работала и с файлом, и с базой в памяти в тестах.</p>
+<p><strong>Выполните:</strong> создайте <code>src/DbConfig/ShopOptions.cs</code>.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> DbConfig<span class="op">;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> ShopOptions</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> DbContextOptions<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> <span class="fu">ForFile</span><span class="op">(</span><span class="dt">string</span> path<span class="op">)</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>        DbContextOptionsBuilder<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> builder <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        builder<span class="op">.</span><span class="fu">UseSqlite</span><span class="op">(</span>$<span class="st">&quot;Data Source={path}&quot;</span><span class="op">);</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> builder<span class="op">.</span><span class="fu">Options</span><span class="op">;</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> создайте <code>src/DbConfig/ModelReport.cs</code> — он читает настройки обратно из построенной модели.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">.</span><span class="fu">Metadata</span><span class="op">;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> DbConfig<span class="op">;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> ModelReport</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> IReadOnlyList<span class="op">&lt;</span><span class="dt">string</span><span class="op">&gt;</span> <span class="fu">Describe</span><span class="op">(</span>IModel model<span class="op">)</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>        IEntityType entity <span class="op">=</span> model<span class="op">.</span><span class="fu">FindEntityType</span><span class="op">(</span><span class="kw">typeof</span><span class="op">(</span>Product<span class="op">))</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>            <span class="op">??</span> <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">InvalidOperationException</span><span class="op">(</span><span class="st">&quot;в модели нет Product&quot;</span><span class="op">);</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>        List<span class="op">&lt;</span><span class="dt">string</span><span class="op">&gt;</span> lines <span class="op">=</span> <span class="kw">new</span><span class="op">()</span> <span class="op">{</span> $<span class="st">&quot;таблица: {entity.GetTableName()}&quot;</span> <span class="op">};</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>        <span class="kw">foreach</span> <span class="op">(</span>IProperty property <span class="kw">in</span> entity<span class="op">.</span><span class="fu">GetProperties</span><span class="op">())</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>            lines<span class="op">.</span><span class="fu">Add</span><span class="op">(</span><span class="fu">DescribeProperty</span><span class="op">(</span>property<span class="op">));</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>        <span class="kw">foreach</span> <span class="op">(</span>IIndex index <span class="kw">in</span> entity<span class="op">.</span><span class="fu">GetIndexes</span><span class="op">())</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>            <span class="dt">string</span> columns <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Join</span><span class="op">(</span><span class="st">&quot;, &quot;</span><span class="op">,</span></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>                index<span class="op">.</span><span class="fu">Properties</span><span class="op">.</span><span class="fu">Select</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Name</span><span class="op">));</span></span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>            <span class="dt">string</span> kind <span class="op">=</span> index<span class="op">.</span><span class="fu">IsUnique</span> <span class="op">?</span> <span class="st">&quot;уникальный&quot;</span> <span class="op">:</span> <span class="st">&quot;поисковый&quot;</span><span class="op">;</span></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>            lines<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>$<span class="st">&quot;{kind} индекс: {columns}&quot;</span><span class="op">);</span></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> lines<span class="op">;</span></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">static</span> <span class="dt">string</span> <span class="fu">DescribeProperty</span><span class="op">(</span>IProperty property<span class="op">)</span></span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>        List<span class="op">&lt;</span><span class="dt">string</span><span class="op">&gt;</span> parts <span class="op">=</span> <span class="kw">new</span><span class="op">()</span></span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>            property<span class="op">.</span><span class="fu">Name</span><span class="op">,</span></span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>            property<span class="op">.</span><span class="fu">GetColumnType</span><span class="op">(),</span></span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a>            property<span class="op">.</span><span class="fu">IsNullable</span> <span class="op">?</span> <span class="st">&quot;необязательное&quot;</span> <span class="op">:</span> <span class="st">&quot;обязательное&quot;</span><span class="op">,</span></span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>        <span class="op">};</span></span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>property<span class="op">.</span><span class="fu">GetMaxLength</span><span class="op">()</span> <span class="kw">is</span> <span class="dt">int</span> length<span class="op">)</span></span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a>            parts<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>$<span class="st">&quot;длина {length}&quot;</span><span class="op">);</span></span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>property<span class="op">.</span><span class="fu">GetPrecision</span><span class="op">()</span> <span class="kw">is</span> <span class="dt">int</span> precision<span class="op">)</span></span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a>            parts<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>$<span class="st">&quot;точность {precision},{property.GetScale() ?? 0}&quot;</span><span class="op">);</span></span>
+<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Join</span><span class="op">(</span><span class="st">&quot;, &quot;</span><span class="op">,</span> parts<span class="op">);</span></span>
+<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> замените <code>src/DbConfig/Program.cs</code>.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> DbConfig<span class="op">;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">OutputEncoding</span> <span class="op">=</span> System<span class="op">.</span><span class="fu">Text</span><span class="op">.</span><span class="fu">Encoding</span><span class="op">.</span><span class="fu">UTF8</span><span class="op">;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> databasePath <span class="op">=</span> Path<span class="op">.</span><span class="fu">Combine</span><span class="op">(</span>AppContext<span class="op">.</span><span class="fu">BaseDirectory</span><span class="op">,</span> <span class="st">&quot;shop.db&quot;</span><span class="op">);</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>File<span class="op">.</span><span class="fu">Delete</span><span class="op">(</span>databasePath<span class="op">);</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>DbContextOptions<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> options <span class="op">=</span> ShopOptions<span class="op">.</span><span class="fu">ForFile</span><span class="op">(</span>databasePath<span class="op">);</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> ShopContext schemaSource <span class="op">=</span> <span class="kw">new</span><span class="op">(</span>options<span class="op">);</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>schemaSource<span class="op">.</span><span class="fu">Database</span><span class="op">.</span><span class="fu">EnsureCreated</span><span class="op">();</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span><span class="dt">string</span> line <span class="kw">in</span> ModelReport<span class="op">.</span><span class="fu">Describe</span><span class="op">(</span>schemaSource<span class="op">.</span><span class="fu">Model</span><span class="op">))</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>line<span class="op">);</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/DbConfig</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>таблица: Products
+Id, INTEGER, обязательное
+Category, TEXT, обязательное, длина 40
+Name, TEXT, обязательное, длина 100
+Price, TEXT, обязательное, точность 10,2
+Quantity, INTEGER, обязательное
+Sku, TEXT, обязательное, длина 12
+поисковый индекс: Name
+уникальный индекс: Sku</code></pre>
+<p><strong>Проверка:</strong> в выводе девять строк, числа <code>12</code>, <code>40</code>, <code>100</code> и <code>10,2</code> совпадают с константами и <code>HasPrecision</code> в <code>ShopContext</code>, а в каталоге сборки (<code>src/DbConfig/bin/Debug/net10.0</code>) появился файл <code>shop.db</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p10/step-03.png" alt="Фактический прогон: правила схемы, прочитанные из модели" />
+<figcaption aria-hidden="true">Фактический прогон: правила схемы, прочитанные из модели</figcaption>
+</figure>
+<p>На снимке фактический запуск программы: таблица <code>Products</code>, шесть колонок с длинами и точностью, два индекса. Значения взяты из модели, а не из кода программы.</p>
+<p><strong>Если пошло не так:</strong> исключение с текстом «в модели нет Product» — в контексте нет свойства <code>DbSet&lt;Product&gt;</code>; <code>SqliteException</code> с сообщением <code>unable to open database file</code> — каталога сборки нет, запустите <code>dotnet build</code> перед <code>dotnet run</code>; пустой список строк — <code>EnsureCreated</code> вызван, но модель построена от другого контекста.</p>
+<h3 id="шаг-4.-включить-журнал-sql-через-logto">Шаг 4. Включить журнал SQL через LogTo</h3>
+<p><strong>Зачем:</strong> журнал показывает, что настройки шага 2 дошли до схемы. Без него <code>HasPrecision</code> и <code>HasMaxLength</code> остаются обещанием в коде, которое никто не проверил.</p>
+<p><strong>Выполните:</strong> добавьте журнал в <code>src/DbConfig/ShopOptions.cs</code>.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">.</span><span class="fu">Diagnostics</span><span class="op">;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">Extensions</span><span class="op">.</span><span class="fu">Logging</span><span class="op">;</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> DbConfig<span class="op">;</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> ShopOptions</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> DbContextOptions<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> <span class="fu">ForFile</span><span class="op">(</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span> path<span class="op">,</span> Action<span class="op">&lt;</span><span class="dt">string</span><span class="op">&gt;?</span> journal <span class="op">=</span> <span class="kw">null</span><span class="op">)</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>        DbContextOptionsBuilder<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> builder <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>        builder<span class="op">.</span><span class="fu">UseSqlite</span><span class="op">(</span>$<span class="st">&quot;Data Source={path}&quot;</span><span class="op">);</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>journal <span class="kw">is</span> not <span class="kw">null</span><span class="op">)</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>            builder<span class="op">.</span><span class="fu">LogTo</span><span class="op">(</span></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>                journal<span class="op">,</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>                <span class="kw">new</span><span class="op">[]</span> <span class="op">{</span> RelationalEventId<span class="op">.</span><span class="fu">CommandExecuted</span> <span class="op">},</span></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>                LogLevel<span class="op">.</span><span class="fu">Information</span><span class="op">);</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> builder<span class="op">.</span><span class="fu">Options</span><span class="op">;</span></span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> добавьте в <code>Program.cs</code> переключатель журнала и передайте ему вывод консоли.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> showSql <span class="op">=</span> args<span class="op">.</span><span class="fu">Contains</span><span class="op">(</span><span class="st">&quot;--sql&quot;</span><span class="op">);</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>DbContextOptions<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> options <span class="op">=</span> ShopOptions<span class="op">.</span><span class="fu">ForFile</span><span class="op">(</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    databasePath<span class="op">,</span> showSql <span class="op">?</span> Console<span class="op">.</span><span class="fu">WriteLine</span> <span class="op">:</span> <span class="kw">null</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/DbConfig <span class="at">--</span> <span class="at">--sql</span></span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong> в журнале сначала идут команды схемы, потом <code>INSERT</code>. Ниже строки из фактического прогона; отметки времени и строки шире 80 знаков в блок не вошли.</p>
+<pre class="text"><code>      CREATE UNIQUE INDEX &quot;IX_Products_Sku&quot; ON &quot;Products&quot; (&quot;Sku&quot;);</code></pre>
+<pre class="text"><code>      INSERT INTO &quot;Products&quot; (&quot;Category&quot;, &quot;Name&quot;, &quot;Price&quot;, &quot;Quantity&quot;, &quot;Sku&quot;)
+      VALUES (@p0, @p1, @p2, @p3, @p4)
+      RETURNING &quot;Id&quot;;</code></pre>
+<p>Первый блок подтверждает: <code>IsUnique()</code> превратился в команду базы. Второй показывает, что значения уходят параметрами <code>@p0</code>–<code>@p4</code>, а не склейкой строки запроса. Перед ними в журнале стоит <code>CREATE TABLE "Products"</code> с колонками <code>NOT NULL</code> — так <code>IsRequired()</code> стал ограничением файла.</p>
+<p><strong>Проверка:</strong> в выводе есть <code>CREATE TABLE "Products"</code>, <code>CREATE UNIQUE INDEX "IX_Products_Sku"</code> и <code>VALUES (@p0, @p1, @p2, @p3, @p4)</code>; без ключа <code>--sql</code> тех же строк в консоли нет.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p10/step-04.png" alt="Фактический прогон: журнал SQL показывает создание схемы" />
+<figcaption aria-hidden="true">Фактический прогон: журнал SQL показывает создание схемы</figcaption>
+</figure>
+<p>На снимке фактический запуск с ключом <code>--sql</code>: объявление таблицы <code>Products</code> и шесть колонок с <code>NOT NULL</code>. Строка <code>CREATE UNIQUE INDEX</code> идёт следующей командой журнала.</p>
+<p><strong>Если пошло не так:</strong> журнал пуст — в вызов <code>ShopOptions.ForFile</code> передан <code>null</code> вместо <code>Console.WriteLine</code>; в журнале нет <code>INSERT</code> — изменения не отправлены, потому что <code>SaveChanges</code> в этом шаге ещё не вызывается; строки идут без SQL — вместо <code>RelationalEventId.CommandExecuted</code> выбран другой фильтр событий.</p>
+<h3 id="шаг-5.-выполнять-каждую-операцию-в-отдельном-контексте">Шаг 5. Выполнять каждую операцию в отдельном контексте</h3>
+<p><strong>Зачем:</strong> в лекции правило звучит так: контекст живёт один запрос или один вызов. Общий контекст на всю программу копит отслеживаемые объекты и ломается при параллельных вызовах, поэтому операции складывают в класс, где каждый метод открывает свой контекст.</p>
+<p><strong>Выполните:</strong> создайте <code>src/DbConfig/ProductStore.cs</code>.</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> DbConfig<span class="op">;</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> <span class="kw">class</span> ProductStore</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">readonly</span> DbContextOptions<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> _options<span class="op">;</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">ProductStore</span><span class="op">(</span>DbContextOptions<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> options<span class="op">)</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>        _options <span class="op">=</span> options<span class="op">;</span></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Add</span><span class="op">(</span>Product product<span class="op">)</span></span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> ShopContext db <span class="op">=</span> <span class="kw">new</span><span class="op">(</span>_options<span class="op">);</span></span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>        db<span class="op">.</span><span class="fu">Products</span><span class="op">.</span><span class="fu">Add</span><span class="op">(</span>product<span class="op">);</span></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>        db<span class="op">.</span><span class="fu">SaveChanges</span><span class="op">();</span></span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> IReadOnlyList<span class="op">&lt;</span>Product<span class="op">&gt;</span> <span class="fu">All</span><span class="op">()</span></span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> ShopContext db <span class="op">=</span> <span class="kw">new</span><span class="op">(</span>_options<span class="op">);</span></span>
+<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> db<span class="op">.</span><span class="fu">Products</span></span>
+<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">OrderBy</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Price</span><span class="op">)</span></span>
+<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">ThenBy</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Sku</span><span class="op">)</span></span>
+<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">ToList</span><span class="op">();</span></span>
+<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb16-29"><a href="#cb16-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-30"><a href="#cb16-30" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> <span class="fu">Count</span><span class="op">()</span></span>
+<span id="cb16-31"><a href="#cb16-31" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb16-32"><a href="#cb16-32" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> ShopContext db <span class="op">=</span> <span class="kw">new</span><span class="op">(</span>_options<span class="op">);</span></span>
+<span id="cb16-33"><a href="#cb16-33" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> db<span class="op">.</span><span class="fu">Products</span><span class="op">.</span><span class="fu">Count</span><span class="op">();</span></span>
+<span id="cb16-34"><a href="#cb16-34" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb16-35"><a href="#cb16-35" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> добавьте в конец <code>Program.cs</code> наполнение каталога и его вывод.</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>ProductStore store <span class="op">=</span> <span class="kw">new</span><span class="op">(</span>options<span class="op">);</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span>Product product <span class="kw">in</span> <span class="fu">Batch</span><span class="op">())</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    store<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>product<span class="op">);</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;в каталоге: {store.Count()}&quot;</span><span class="op">);</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span>Product product <span class="kw">in</span> store<span class="op">.</span><span class="fu">All</span><span class="op">())</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>        $<span class="st">&quot;#{product.Id} {product.Sku} {product.Name} {product.Price:0.00}&quot;</span><span class="op">);</span></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a><span class="kw">static</span> Product<span class="op">[]</span> <span class="fu">Batch</span><span class="op">()</span></span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> <span class="kw">new</span><span class="op">[]</span></span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>        <span class="fu">Row</span><span class="op">(</span><span class="st">&quot;SKU-1001&quot;</span><span class="op">,</span> <span class="st">&quot;Ручка шариковая&quot;</span><span class="op">,</span> <span class="st">&quot;Канцтовары&quot;</span><span class="op">,</span> <span class="fl">45.50m</span><span class="op">,</span> <span class="dv">120</span><span class="op">),</span></span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>        <span class="fu">Row</span><span class="op">(</span><span class="st">&quot;SKU-1002&quot;</span><span class="op">,</span> <span class="st">&quot;Тетрадь 48 листов&quot;</span><span class="op">,</span> <span class="st">&quot;Канцтовары&quot;</span><span class="op">,</span> <span class="fl">89.00m</span><span class="op">,</span> <span class="dv">60</span><span class="op">),</span></span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>        <span class="fu">Row</span><span class="op">(</span><span class="st">&quot;SKU-1003&quot;</span><span class="op">,</span> <span class="st">&quot;Калькулятор&quot;</span><span class="op">,</span> <span class="st">&quot;Техника&quot;</span><span class="op">,</span> <span class="fl">1250.00m</span><span class="op">,</span> <span class="dv">7</span><span class="op">),</span></span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">};</span></span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a><span class="kw">static</span> Product <span class="fu">Row</span><span class="op">(</span><span class="dt">string</span> sku<span class="op">,</span> <span class="dt">string</span> name<span class="op">,</span> <span class="dt">string</span> category<span class="op">,</span></span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>    <span class="dt">decimal</span> price<span class="op">,</span> <span class="dt">int</span> quantity<span class="op">)</span></span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> <span class="kw">new</span> Product</span>
+<span id="cb17-28"><a href="#cb17-28" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a>        Sku <span class="op">=</span> sku<span class="op">,</span></span>
+<span id="cb17-30"><a href="#cb17-30" aria-hidden="true" tabindex="-1"></a>        Name <span class="op">=</span> name<span class="op">,</span></span>
+<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a>        Category <span class="op">=</span> category<span class="op">,</span></span>
+<span id="cb17-32"><a href="#cb17-32" aria-hidden="true" tabindex="-1"></a>        Price <span class="op">=</span> price<span class="op">,</span></span>
+<span id="cb17-33"><a href="#cb17-33" aria-hidden="true" tabindex="-1"></a>        Quantity <span class="op">=</span> quantity<span class="op">,</span></span>
+<span id="cb17-34"><a href="#cb17-34" aria-hidden="true" tabindex="-1"></a>    <span class="op">};</span></span>
+<span id="cb17-35"><a href="#cb17-35" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/DbConfig</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong> в блоке последние четыре строки прогона, перед ними идут правила схемы из шага 3.</p>
+<pre class="text"><code>в каталоге: 3
+#1 SKU-1001 Ручка шариковая 45.50
+#2 SKU-1002 Тетрадь 48 листов 89.00
+#3 SKU-1003 Калькулятор 1250.00</code></pre>
+<p><strong>Проверка:</strong> число <code>3</code> совпадает с числом вызовов <code>Add</code>; идентификаторы <code>#1</code>–<code>#3</code> проставила база, значит <code>SaveChanges</code> прошёл; <code>All()</code> сортирует по цене, поэтому калькулятор оказался последним.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p10/step-05.png" alt="Фактический прогон: каталог из трёх товаров" />
+<figcaption aria-hidden="true">Фактический прогон: каталог из трёх товаров</figcaption>
+</figure>
+<p>На снимке фактический запуск: последние четыре строки — число товаров в каталоге и три позиции по возрастанию цены. Строка «добавлено» появится в шаге 6.</p>
+<p><strong>Если пошло не так:</strong> <code>в каталоге: 0</code> — в <code>Add</code> нет <code>SaveChanges</code>, и изменения остаются в контексте, который тут же закрывается; <code>SQLite Error 1</code> про отсутствующую таблицу <code>Products</code> — база создана другим файлом, проверьте, что оба места берут путь из одной переменной.</p>
+<h3 id="шаг-6.-проверить-ограничения-схемы-на-живых-данных">Шаг 6. Проверить ограничения схемы на живых данных</h3>
+<p><strong>Зачем:</strong> ограничения нужны не в теории. Плохая строка из формы или файла не должна попадать в каталог, а сообщение об отказе должно объяснять, что не так.</p>
+<p><strong>Выполните:</strong> создайте <code>src/DbConfig/ProductRules.cs</code>.</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> <span class="kw">static</span> DbConfig<span class="op">.</span><span class="fu">ShopContext</span><span class="op">;</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> DbConfig<span class="op">;</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> ProductRules</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> <span class="dt">bool</span> <span class="fu">IsValid</span><span class="op">(</span>Product product<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">)</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>        error <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>product<span class="op">.</span><span class="fu">Sku</span><span class="op">))</span></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> <span class="st">&quot;артикул не заполнен&quot;</span><span class="op">;</span></span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>product<span class="op">.</span><span class="fu">Sku</span><span class="op">.</span><span class="fu">Length</span> <span class="op">&gt;</span> SkuMaxLength<span class="op">)</span></span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> $<span class="st">&quot;артикул длиннее {SkuMaxLength} символов&quot;</span><span class="op">;</span></span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>product<span class="op">.</span><span class="fu">Name</span><span class="op">))</span></span>
+<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> <span class="st">&quot;название не заполнено&quot;</span><span class="op">;</span></span>
+<span id="cb20-25"><a href="#cb20-25" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb20-26"><a href="#cb20-26" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb20-27"><a href="#cb20-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-28"><a href="#cb20-28" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>product<span class="op">.</span><span class="fu">Name</span><span class="op">.</span><span class="fu">Length</span> <span class="op">&gt;</span> NameMaxLength<span class="op">)</span></span>
+<span id="cb20-29"><a href="#cb20-29" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb20-30"><a href="#cb20-30" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> $<span class="st">&quot;название длиннее {NameMaxLength} символов&quot;</span><span class="op">;</span></span>
+<span id="cb20-31"><a href="#cb20-31" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb20-32"><a href="#cb20-32" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb20-33"><a href="#cb20-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-34"><a href="#cb20-34" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>product<span class="op">.</span><span class="fu">Category</span><span class="op">))</span></span>
+<span id="cb20-35"><a href="#cb20-35" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb20-36"><a href="#cb20-36" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> <span class="st">&quot;категория не заполнена&quot;</span><span class="op">;</span></span>
+<span id="cb20-37"><a href="#cb20-37" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb20-38"><a href="#cb20-38" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb20-39"><a href="#cb20-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-40"><a href="#cb20-40" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>product<span class="op">.</span><span class="fu">Category</span><span class="op">.</span><span class="fu">Length</span> <span class="op">&gt;</span> CategoryMaxLength<span class="op">)</span></span>
+<span id="cb20-41"><a href="#cb20-41" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb20-42"><a href="#cb20-42" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> $<span class="st">&quot;категория длиннее {CategoryMaxLength} символов&quot;</span><span class="op">;</span></span>
+<span id="cb20-43"><a href="#cb20-43" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb20-44"><a href="#cb20-44" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb20-45"><a href="#cb20-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-46"><a href="#cb20-46" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>product<span class="op">.</span><span class="fu">Price</span> <span class="op">&lt;</span> <span class="dv">0</span>m<span class="op">)</span></span>
+<span id="cb20-47"><a href="#cb20-47" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb20-48"><a href="#cb20-48" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> <span class="st">&quot;цена отрицательная&quot;</span><span class="op">;</span></span>
+<span id="cb20-49"><a href="#cb20-49" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb20-50"><a href="#cb20-50" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb20-51"><a href="#cb20-51" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-52"><a href="#cb20-52" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb20-53"><a href="#cb20-53" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb20-54"><a href="#cb20-54" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Директива <code>using static DbConfig.ShopContext;</code> подтягивает константы контекста, поэтому в проверке стоит <code>NameMaxLength</code>, а не длинное <code>ShopContext.NameMaxLength</code>. Предел длины по-прежнему объявлен один раз, в модели.</p>
+<p><strong>Выполните:</strong> замените в <code>Program.cs</code> цикл наполнения на проверку с обработкой ошибки базы.</p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span>Product product <span class="kw">in</span> <span class="fu">Batch</span><span class="op">())</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">AddOrReport</span><span class="op">(</span>store<span class="op">,</span> product<span class="op">);</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a><span class="kw">static</span> <span class="dt">void</span> <span class="fu">AddOrReport</span><span class="op">(</span>ProductStore store<span class="op">,</span> Product product<span class="op">)</span></span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(!</span>ProductRules<span class="op">.</span><span class="fu">IsValid</span><span class="op">(</span>product<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> problem<span class="op">))</span></span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;отклонено: {problem}&quot;</span><span class="op">);</span></span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span><span class="op">;</span></span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">try</span></span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>        store<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>product<span class="op">);</span></span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;добавлено: {product.Sku}&quot;</span><span class="op">);</span></span>
+<span id="cb21-18"><a href="#cb21-18" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb21-19"><a href="#cb21-19" aria-hidden="true" tabindex="-1"></a>    <span class="kw">catch</span> <span class="op">(</span>DbUpdateException failure<span class="op">)</span></span>
+<span id="cb21-20"><a href="#cb21-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb21-21"><a href="#cb21-21" aria-hidden="true" tabindex="-1"></a>        Exception<span class="op">?</span> inner <span class="op">=</span> failure<span class="op">.</span><span class="fu">InnerException</span><span class="op">;</span></span>
+<span id="cb21-22"><a href="#cb21-22" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span> reason <span class="op">=</span> inner<span class="op">?.</span><span class="fu">Message</span> <span class="op">??</span> failure<span class="op">.</span><span class="fu">Message</span><span class="op">;</span></span>
+<span id="cb21-23"><a href="#cb21-23" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;отклонено базой: {reason}&quot;</span><span class="op">);</span></span>
+<span id="cb21-24"><a href="#cb21-24" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb21-25"><a href="#cb21-25" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> добавьте в <code>Batch()</code> две испорченные строки: повтор артикула и название из 120 символов.</p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>        <span class="fu">Row</span><span class="op">(</span><span class="st">&quot;SKU-1001&quot;</span><span class="op">,</span> <span class="st">&quot;Ручка гелевая&quot;</span><span class="op">,</span> <span class="st">&quot;Канцтовары&quot;</span><span class="op">,</span> <span class="fl">65.00m</span><span class="op">,</span> <span class="dv">40</span><span class="op">),</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>        <span class="fu">Row</span><span class="op">(</span><span class="st">&quot;SKU-1004&quot;</span><span class="op">,</span> <span class="kw">new</span> <span class="dt">string</span><span class="op">(</span>&#39;Я&#39;<span class="op">,</span> <span class="dv">120</span><span class="op">),</span> <span class="st">&quot;Канцтовары&quot;</span><span class="op">,</span> <span class="fl">10.00m</span><span class="op">,</span> <span class="dv">5</span><span class="op">),</span></span></code></pre></div>
+<div class="sourceCode" id="cb23"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/DbConfig</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong> две строки отказа из середины прогона.</p>
+<pre class="text"><code>отклонено базой: SQLite Error 19: &#39;UNIQUE constraint failed: Products.Sku&#39;.
+отклонено: название длиннее 100 символов</code></pre>
+<p><strong>Проверка:</strong> дубликат артикула остановила база через уникальный индекс (<code>UNIQUE constraint failed</code>), длинное название отсекла проверка <code>ProductRules</code> до обращения к базе; в каталоге по-прежнему три товара, а не пять.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p10/step-06.png" alt="Фактический прогон: база и проверка отклонили две строки" />
+<figcaption aria-hidden="true">Фактический прогон: база и проверка отклонили две строки</figcaption>
+</figure>
+<p>На снимке фактический запуск: две строки отказа. Дубликат артикула остановила база, длинное название — проверка до обращения к ней.</p>
+<p><strong>Если пошло не так:</strong> <code>Unhandled exception: DbUpdateException</code> — вызов <code>store.Add</code> не обёрнут в <code>try</code>/<code>catch</code>; длинное название попало в каталог — проверка сравнивает длину со своим числом, а не с <code>NameMaxLength</code>; сообщение базы обрезано до <code>DbUpdateException</code>, потому что печатается <code>Message</code> внешнего исключения, а причина лежит в <code>InnerException</code>.</p>
+<h3 id="шаг-7.-закрепить-конфигурацию-тестами">Шаг 7. Закрепить конфигурацию тестами</h3>
+<p><strong>Зачем:</strong> тест на метаданные падает, если кто-то уберёт <code>IsRequired</code> или <code>HasMaxLength</code>. Без теста правило исчезнет молча: программа продолжит работать, а данные станут другими.</p>
+<p><strong>Выполните:</strong> создайте проект тестов и свяжите его с программой.</p>
+<div class="sourceCode" id="cb25"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new xunit <span class="at">-o</span> tests/DbConfig.Tests <span class="at">-f</span> net10.0</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/DbConfig.Tests reference src/DbConfig</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice10.slnx add <span class="dt">\</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    tests/DbConfig.Tests/DbConfig.Tests.csproj</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;xUnit Test Project&quot; was created successfully.
+Project `tests/DbConfig.Tests/DbConfig.Tests.csproj` added to the
+solution.</code></pre>
+<p>Команда <code>dotnet add tests/DbConfig.Tests reference src/DbConfig</code> между этими двумя строками печатает сообщение о добавленной ссылке на проект <code>src/DbConfig</code>. Последняя строка в консоли выводится целиком; в блоке она перенесена, чтобы не выходить за 80 знаков.</p>
+<p><strong>Выполните:</strong> удалите <code>tests/DbConfig.Tests/UnitTest1.cs</code> и создайте <code>tests/DbConfig.Tests/TestDatabase.cs</code> — база в памяти на каждый тест.</p>
+<div class="sourceCode" id="cb27"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">Data</span><span class="op">.</span><span class="fu">Sqlite</span><span class="op">;</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> DbConfig<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> <span class="kw">class</span> TestDatabase <span class="op">:</span> IDisposable</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">readonly</span> SqliteConnection _connection<span class="op">;</span></span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">TestDatabase</span><span class="op">()</span></span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>        _connection <span class="op">=</span> <span class="kw">new</span> <span class="fu">SqliteConnection</span><span class="op">(</span><span class="st">&quot;Data Source=:memory:&quot;</span><span class="op">);</span></span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>        _connection<span class="op">.</span><span class="fu">Open</span><span class="op">();</span></span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>        Options <span class="op">=</span> <span class="kw">new</span> DbContextOptionsBuilder<span class="op">&lt;</span>ShopContext<span class="op">&gt;()</span></span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">UseSqlite</span><span class="op">(</span>_connection<span class="op">)</span></span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">Options</span><span class="op">;</span></span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> ShopContext db <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a>        db<span class="op">.</span><span class="fu">Database</span><span class="op">.</span><span class="fu">EnsureCreated</span><span class="op">();</span></span>
+<span id="cb27-20"><a href="#cb27-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-21"><a href="#cb27-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-22"><a href="#cb27-22" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> DbContextOptions<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> Options <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb27-23"><a href="#cb27-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-24"><a href="#cb27-24" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> ShopContext <span class="fu">NewContext</span><span class="op">()</span></span>
+<span id="cb27-25"><a href="#cb27-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-26"><a href="#cb27-26" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">new</span> <span class="fu">ShopContext</span><span class="op">(</span>Options<span class="op">);</span></span>
+<span id="cb27-27"><a href="#cb27-27" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-28"><a href="#cb27-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-29"><a href="#cb27-29" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Dispose</span><span class="op">()</span></span>
+<span id="cb27-30"><a href="#cb27-30" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-31"><a href="#cb27-31" aria-hidden="true" tabindex="-1"></a>        _connection<span class="op">.</span><span class="fu">Dispose</span><span class="op">();</span></span>
+<span id="cb27-32"><a href="#cb27-32" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-33"><a href="#cb27-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-34"><a href="#cb27-34" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> Product <span class="fu">Row</span><span class="op">(</span><span class="dt">string</span> sku <span class="op">=</span> <span class="st">&quot;SKU-1001&quot;</span><span class="op">,</span></span>
+<span id="cb27-35"><a href="#cb27-35" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span> name <span class="op">=</span> <span class="st">&quot;Ручка шариковая&quot;</span><span class="op">,</span> <span class="dt">decimal</span> price <span class="op">=</span> <span class="fl">45.50m</span><span class="op">)</span></span>
+<span id="cb27-36"><a href="#cb27-36" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-37"><a href="#cb27-37" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">new</span> Product</span>
+<span id="cb27-38"><a href="#cb27-38" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb27-39"><a href="#cb27-39" aria-hidden="true" tabindex="-1"></a>            Sku <span class="op">=</span> sku<span class="op">,</span></span>
+<span id="cb27-40"><a href="#cb27-40" aria-hidden="true" tabindex="-1"></a>            Name <span class="op">=</span> name<span class="op">,</span></span>
+<span id="cb27-41"><a href="#cb27-41" aria-hidden="true" tabindex="-1"></a>            Category <span class="op">=</span> <span class="st">&quot;Канцтовары&quot;</span><span class="op">,</span></span>
+<span id="cb27-42"><a href="#cb27-42" aria-hidden="true" tabindex="-1"></a>            Price <span class="op">=</span> price<span class="op">,</span></span>
+<span id="cb27-43"><a href="#cb27-43" aria-hidden="true" tabindex="-1"></a>            Quantity <span class="op">=</span> <span class="dv">10</span><span class="op">,</span></span>
+<span id="cb27-44"><a href="#cb27-44" aria-hidden="true" tabindex="-1"></a>        <span class="op">};</span></span>
+<span id="cb27-45"><a href="#cb27-45" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-46"><a href="#cb27-46" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Соединение открывается один раз: база <code>Data Source=:memory:</code> живёт, пока открыто соединение, и закрывается вместе с ним. Поэтому тест получает и схему, и данные без файла на диске.</p>
+<p><strong>Выполните:</strong> добавьте три файла проверок.</p>
+<div class="sourceCode" id="cb28"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">.</span><span class="fu">Metadata</span><span class="op">;</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> DbConfig<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> ModelConfigTests</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Name_is_required_and_limited_to_hundred_chars</span><span class="op">()</span></span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> ShopContext db <span class="op">=</span> database<span class="op">.</span><span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>        IProperty name <span class="op">=</span> <span class="fu">Property</span><span class="op">(</span>db<span class="op">,</span> <span class="fu">nameof</span><span class="op">(</span>Product<span class="op">.</span><span class="fu">Name</span><span class="op">));</span></span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>name<span class="op">.</span><span class="fu">IsNullable</span><span class="op">);</span></span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">100</span><span class="op">,</span> name<span class="op">.</span><span class="fu">GetMaxLength</span><span class="op">());</span></span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Sku_has_unique_index</span><span class="op">()</span></span>
+<span id="cb28-21"><a href="#cb28-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-22"><a href="#cb28-22" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb28-23"><a href="#cb28-23" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> ShopContext db <span class="op">=</span> database<span class="op">.</span><span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb28-24"><a href="#cb28-24" aria-hidden="true" tabindex="-1"></a>        IIndex index <span class="op">=</span> db<span class="op">.</span><span class="fu">Model</span></span>
+<span id="cb28-25"><a href="#cb28-25" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">FindEntityType</span><span class="op">(</span><span class="kw">typeof</span><span class="op">(</span>Product<span class="op">))!</span></span>
+<span id="cb28-26"><a href="#cb28-26" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">GetIndexes</span><span class="op">()</span></span>
+<span id="cb28-27"><a href="#cb28-27" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">Single</span><span class="op">(</span>i <span class="op">=&gt;</span> i<span class="op">.</span><span class="fu">Properties</span><span class="op">.</span><span class="fu">Single</span><span class="op">().</span><span class="fu">Name</span> <span class="op">==</span> <span class="fu">nameof</span><span class="op">(</span>Product<span class="op">.</span><span class="fu">Sku</span><span class="op">));</span></span>
+<span id="cb28-28"><a href="#cb28-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-29"><a href="#cb28-29" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>index<span class="op">.</span><span class="fu">IsUnique</span><span class="op">);</span></span>
+<span id="cb28-30"><a href="#cb28-30" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;IX_Products_Sku&quot;</span><span class="op">,</span> index<span class="op">.</span><span class="fu">GetDatabaseName</span><span class="op">());</span></span>
+<span id="cb28-31"><a href="#cb28-31" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-32"><a href="#cb28-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-33"><a href="#cb28-33" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-34"><a href="#cb28-34" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Price_has_precision_ten_and_scale_two</span><span class="op">()</span></span>
+<span id="cb28-35"><a href="#cb28-35" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-36"><a href="#cb28-36" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb28-37"><a href="#cb28-37" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> ShopContext db <span class="op">=</span> database<span class="op">.</span><span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb28-38"><a href="#cb28-38" aria-hidden="true" tabindex="-1"></a>        IProperty price <span class="op">=</span> <span class="fu">Property</span><span class="op">(</span>db<span class="op">,</span> <span class="fu">nameof</span><span class="op">(</span>Product<span class="op">.</span><span class="fu">Price</span><span class="op">));</span></span>
+<span id="cb28-39"><a href="#cb28-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-40"><a href="#cb28-40" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">10</span><span class="op">,</span> price<span class="op">.</span><span class="fu">GetPrecision</span><span class="op">());</span></span>
+<span id="cb28-41"><a href="#cb28-41" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">2</span><span class="op">,</span> price<span class="op">.</span><span class="fu">GetScale</span><span class="op">());</span></span>
+<span id="cb28-42"><a href="#cb28-42" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-43"><a href="#cb28-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-44"><a href="#cb28-44" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">static</span> IProperty <span class="fu">Property</span><span class="op">(</span>ShopContext db<span class="op">,</span> <span class="dt">string</span> name<span class="op">)</span></span>
+<span id="cb28-45"><a href="#cb28-45" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-46"><a href="#cb28-46" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> db<span class="op">.</span><span class="fu">Model</span></span>
+<span id="cb28-47"><a href="#cb28-47" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">FindEntityType</span><span class="op">(</span><span class="kw">typeof</span><span class="op">(</span>Product<span class="op">))!</span></span>
+<span id="cb28-48"><a href="#cb28-48" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">FindProperty</span><span class="op">(</span>name<span class="op">)!;</span></span>
+<span id="cb28-49"><a href="#cb28-49" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-50"><a href="#cb28-50" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb29"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> DbConfig<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> StoreTests</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Row_saved_in_one_context_is_visible_in_another</span><span class="op">()</span></span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>        ProductStore writer <span class="op">=</span> <span class="kw">new</span><span class="op">(</span>database<span class="op">.</span><span class="fu">Options</span><span class="op">);</span></span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>        writer<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>TestDatabase<span class="op">.</span><span class="fu">Row</span><span class="op">());</span></span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>        ProductStore reader <span class="op">=</span> <span class="kw">new</span><span class="op">(</span>database<span class="op">.</span><span class="fu">Options</span><span class="op">);</span></span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>        IReadOnlyList<span class="op">&lt;</span>Product<span class="op">&gt;</span> rows <span class="op">=</span> reader<span class="op">.</span><span class="fu">All</span><span class="op">();</span></span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Single</span><span class="op">(</span>rows<span class="op">);</span></span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;SKU-1001&quot;</span><span class="op">,</span> rows<span class="op">[</span><span class="dv">0</span><span class="op">].</span><span class="fu">Sku</span><span class="op">);</span></span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">45.50m</span><span class="op">,</span> rows<span class="op">[</span><span class="dv">0</span><span class="op">].</span><span class="fu">Price</span><span class="op">);</span></span>
+<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-22"><a href="#cb29-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb29-23"><a href="#cb29-23" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Catalog_is_sorted_by_price</span><span class="op">()</span></span>
+<span id="cb29-24"><a href="#cb29-24" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb29-25"><a href="#cb29-25" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb29-26"><a href="#cb29-26" aria-hidden="true" tabindex="-1"></a>        ProductStore store <span class="op">=</span> <span class="kw">new</span><span class="op">(</span>database<span class="op">.</span><span class="fu">Options</span><span class="op">);</span></span>
+<span id="cb29-27"><a href="#cb29-27" aria-hidden="true" tabindex="-1"></a>        store<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>TestDatabase<span class="op">.</span><span class="fu">Row</span><span class="op">(</span><span class="st">&quot;SKU-1002&quot;</span><span class="op">,</span> <span class="st">&quot;Тетрадь&quot;</span><span class="op">,</span> <span class="fl">89.00m</span><span class="op">));</span></span>
+<span id="cb29-28"><a href="#cb29-28" aria-hidden="true" tabindex="-1"></a>        store<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>TestDatabase<span class="op">.</span><span class="fu">Row</span><span class="op">(</span><span class="st">&quot;SKU-1001&quot;</span><span class="op">,</span> <span class="st">&quot;Ручка&quot;</span><span class="op">,</span> <span class="fl">45.50m</span><span class="op">));</span></span>
+<span id="cb29-29"><a href="#cb29-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-30"><a href="#cb29-30" aria-hidden="true" tabindex="-1"></a>        IReadOnlyList<span class="op">&lt;</span>Product<span class="op">&gt;</span> rows <span class="op">=</span> store<span class="op">.</span><span class="fu">All</span><span class="op">();</span></span>
+<span id="cb29-31"><a href="#cb29-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-32"><a href="#cb29-32" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="kw">new</span><span class="op">[]</span> <span class="op">{</span> <span class="st">&quot;SKU-1001&quot;</span><span class="op">,</span> <span class="st">&quot;SKU-1002&quot;</span> <span class="op">},</span></span>
+<span id="cb29-33"><a href="#cb29-33" aria-hidden="true" tabindex="-1"></a>            rows<span class="op">.</span><span class="fu">Select</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Sku</span><span class="op">).</span><span class="fu">ToArray</span><span class="op">());</span></span>
+<span id="cb29-34"><a href="#cb29-34" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb29-35"><a href="#cb29-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-36"><a href="#cb29-36" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb29-37"><a href="#cb29-37" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Duplicate_sku_is_rejected_by_database</span><span class="op">()</span></span>
+<span id="cb29-38"><a href="#cb29-38" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb29-39"><a href="#cb29-39" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb29-40"><a href="#cb29-40" aria-hidden="true" tabindex="-1"></a>        ProductStore store <span class="op">=</span> <span class="kw">new</span><span class="op">(</span>database<span class="op">.</span><span class="fu">Options</span><span class="op">);</span></span>
+<span id="cb29-41"><a href="#cb29-41" aria-hidden="true" tabindex="-1"></a>        store<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>TestDatabase<span class="op">.</span><span class="fu">Row</span><span class="op">(</span><span class="st">&quot;SKU-1001&quot;</span><span class="op">));</span></span>
+<span id="cb29-42"><a href="#cb29-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-43"><a href="#cb29-43" aria-hidden="true" tabindex="-1"></a>        DbUpdateException failure <span class="op">=</span> Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>DbUpdateException<span class="op">&gt;(</span></span>
+<span id="cb29-44"><a href="#cb29-44" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> store<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>TestDatabase<span class="op">.</span><span class="fu">Row</span><span class="op">(</span><span class="st">&quot;SKU-1001&quot;</span><span class="op">,</span> <span class="st">&quot;Ручка гелевая&quot;</span><span class="op">)));</span></span>
+<span id="cb29-45"><a href="#cb29-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-46"><a href="#cb29-46" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Contains</span><span class="op">(</span><span class="st">&quot;UNIQUE constraint failed&quot;</span><span class="op">,</span></span>
+<span id="cb29-47"><a href="#cb29-47" aria-hidden="true" tabindex="-1"></a>            failure<span class="op">.</span><span class="fu">InnerException</span><span class="op">!.</span><span class="fu">Message</span><span class="op">);</span></span>
+<span id="cb29-48"><a href="#cb29-48" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">1</span><span class="op">,</span> store<span class="op">.</span><span class="fu">Count</span><span class="op">());</span></span>
+<span id="cb29-49"><a href="#cb29-49" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb29-50"><a href="#cb29-50" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb30"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> DbConfig<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> RulesTests</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Long_name_is_rejected</span><span class="op">()</span></span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>        Product product <span class="op">=</span> TestDatabase<span class="op">.</span><span class="fu">Row</span><span class="op">(</span>name<span class="op">:</span> <span class="kw">new</span> <span class="dt">string</span><span class="op">(</span>&#39;Я&#39;<span class="op">,</span> <span class="dv">101</span><span class="op">));</span></span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> valid <span class="op">=</span> ProductRules<span class="op">.</span><span class="fu">IsValid</span><span class="op">(</span>product<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>valid<span class="op">);</span></span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;название длиннее 100 символов&quot;</span><span class="op">,</span> error<span class="op">);</span></span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Negative_price_is_rejected</span><span class="op">()</span></span>
+<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a>        Product product <span class="op">=</span> TestDatabase<span class="op">.</span><span class="fu">Row</span><span class="op">(</span>price<span class="op">:</span> <span class="op">-</span><span class="dv">1</span>m<span class="op">);</span></span>
+<span id="cb30-20"><a href="#cb30-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-21"><a href="#cb30-21" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> valid <span class="op">=</span> ProductRules<span class="op">.</span><span class="fu">IsValid</span><span class="op">(</span>product<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb30-22"><a href="#cb30-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-23"><a href="#cb30-23" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>valid<span class="op">);</span></span>
+<span id="cb30-24"><a href="#cb30-24" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;цена отрицательная&quot;</span><span class="op">,</span> error<span class="op">);</span></span>
+<span id="cb30-25"><a href="#cb30-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb30-26"><a href="#cb30-26" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb31"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Practice10.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Passed!  - Failed:     0, Passed:     8, Skipped:     0, Total:     8,
+Duration: 3 s - DbConfig.Tests.dll (net10.0)</code></pre>
+<p>В консоли итоговая строка печатается одной строкой; здесь она перенесена, чтобы не выходить за 80 знаков.</p>
+<p><strong>Проверка:</strong> в строке <code>Passed!</code> стоит <code>Failed: 0</code> и <code>Passed: 8</code>, код возврата команды равен нулю (это видно по <code>echo $?</code> сразу после <code>dotnet test</code>). Затем уберите <code>IsUnique()</code> из <code>OnModelCreating</code> и прогоните тесты снова: тест <code>Sku_has_unique_index</code> станет красным.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p10/step-07.png" alt="Фактический прогон: восемь тестов конфигурации зелёные" />
+<figcaption aria-hidden="true">Фактический прогон: восемь тестов конфигурации зелёные</figcaption>
+</figure>
+<p>На снимке фактический вывод <code>dotnet test</code> для решения практики: одна тестовая сборка, восемь пройденных тестов, ноль упавших.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0246</code> про тип <code>ShopContext</code> — не выполнен <code>dotnet add tests/DbConfig.Tests reference src/DbConfig</code>, и проект тестов не видит программу; красный тест <code>Name_is_required_and_limited_to_hundred_chars</code> — в модели другой предел длины, например <code>HasMaxLength(50)</code> вместо <code>100</code>; красный тест <code>Price_has_precision_ten_and_scale_two</code> — из <code>OnModelCreating</code> пропал <code>HasPrecision(10, 2)</code>; <code>CS8618</code> про ненулевое свойство — в <code>Product</code> забыт инициализатор <code>= string.Empty</code>.</p>
+<h2 id="варианты-заданий">Варианты заданий</h2>
+<p>Контракт во всех вариантах один: та же модель, те же четыре правила схемы и та же проверка в коде. Вариант задаёт четыре товара своей предметной области, один из которых нарушает правило: повтор артикула, пустое название, артикул длиннее 12 символов или отрицательная цена. Ожидаемый результат — число товаров в каталоге и их цены по возрастанию.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>№</th>
+<th>Данные и предметная область</th>
+<th>Ожидаемый результат для данных варианта</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Канцтовары: SKU-1001 Ручка 45.50, SKU-1002 Тетрадь 89.00, SKU-1003 Калькулятор 1250.00, повтор SKU-1001 Ручка гелевая 65.00</td>
+<td>в каталоге 3, цены 45.50, 89.00, 1250.00</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Аптека: APT-01 Бинт 32.90, APT-02 Аспирин 156.40, APT-03 Тонометр 2890.00, повтор APT-03 Грелка 410.00</td>
+<td>в каталоге 3, цены 32.90, 156.40, 2890.00</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Кофейня: KOF-01 Эспрессо 120.00, KOF-02 Капучино 180.50, KOF-03 Зерна 899.00, SKU-04 с пустым названием 250.00</td>
+<td>в каталоге 3, цены 120.00, 180.50, 899.00</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Автосервис: AVT-01 Фильтр 780.00, AVT-02 Колодки 3400.00, AVT-03 Масло 2750.50, AVT-04 Антифриз с ценой -300.00</td>
+<td>в каталоге 3, цены 780.00, 2750.50, 3400.00</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Книжный магазин: KN-01 Букварь 520.00, KN-02 Сборник 740.00, KN-03 Атлас 1180.00, артикул KN-0000000004 с ценой 300.00</td>
+<td>в каталоге 3, цены 520.00, 740.00, 1180.00</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Спорттовары: SP-01 Скакалка 390.00, SP-02 Гантель 620.00, SP-03 Коврик 1450.00, повтор SP-02 Гантель 2 кг 980.00</td>
+<td>в каталоге 3, цены 390.00, 620.00, 1450.00</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Электроника: EL-01 Кабель 250.00, EL-02 Мышь 1290.00, EL-03 Клавиатура 3490.00, EL-04 с пустым названием 1990.00</td>
+<td>в каталоге 3, цены 250.00, 1290.00, 3490.00</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Зоомагазин: ZOO-01 Корм 450.00, ZOO-02 Поводок 690.00, ZOO-03 Переноска 2100.00, ZOO-04 Игрушка с ценой -150.00</td>
+<td>в каталоге 3, цены 450.00, 690.00, 2100.00</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Цветочный: FL-01 Роза 190.00, FL-02 Тюльпан 120.00, FL-03 Букет 2400.00, повтор FL-02 Тюльпан белый 130.00</td>
+<td>в каталоге 3, цены 120.00, 190.00, 2400.00</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Стройматериалы: STR-01 Грунтовка 560.00, STR-02 Шпаклевка 780.00, STR-03 Краска 3200.00, артикул STR-000000001 с ценой 400.00</td>
+<td>в каталоге 3, цены 560.00, 780.00, 3200.00</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>Билетная касса: TIK-01 Партер 3500.00, TIK-02 Балкон 1800.00, TIK-03 Ложа 7600.00, TIK-04 с пустым названием 2200.00</td>
+<td>в каталоге 3, цены 1800.00, 3500.00, 7600.00</td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td>Химчистка: HIM-01 Пальто 1200.00, HIM-02 Куртка 900.00, HIM-03 Ковер 2400.00, HIM-04 Плед с ценой -100.00</td>
+<td>в каталоге 3, цены 900.00, 1200.00, 2400.00</td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td>Прокат велосипедов: VEL-01 Горный 600.00, VEL-02 Городской 450.00, VEL-03 Детский 300.00, повтор VEL-01 Горный 2 650.00</td>
+<td>в каталоге 3, цены 300.00, 450.00, 600.00</td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td>Доставка продуктов: DOS-01 Молоко 89.90, DOS-02 Хлеб 45.00, DOS-03 Сыр 420.00, артикул DOS-000000001 с ценой 130.00</td>
+<td>в каталоге 3, цены 45.00, 89.90, 420.00</td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td>Ремонт техники: REM-01 Диагностика 500.00, REM-02 Замена экрана 4500.00, REM-03 Чистка 1500.00, повтор REM-03 Чистка 2 1200.00</td>
+<td>в каталоге 3, цены 500.00, 1500.00, 4500.00</td>
+</tr>
+</tbody>
+</table>
+<p>Приёмочный критерий варианта: программа, запущенная на данных своего варианта, печатает три строки <code>добавлено</code>, одну строку <code>отклонено</code>, каталог из трёх товаров с ценами из столбца «Ожидаемый результат», а <code>dotnet test</code> по решению остаётся зелёным.</p>
+<h2 id="критерии-оценки">Критерии оценки</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Критерий</th>
+<th>Баллы</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Решение собирается, программа печатает правила схемы и каталог</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td>Строка подключения и <code>DbContextOptions</code> собраны в <code>ShopOptions</code>, контекст получает их в конструкторе</td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>В <code>OnModelCreating</code> заданы обязательность, максимальная длина, два индекса и точность <code>decimal</code></td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td>Журнал SQL включается через <code>LogTo</code> и показывает создание схемы</td>
+<td>10</td>
+</tr>
+<tr class="odd">
+<td>Каждая операция выполняется в своём контексте</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td>Ограничения проверены на данных: дубликат артикула и длинное название отклонены</td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>Тесты конфигурации добавлены, <code>dotnet test</code> зелёный</td>
+<td>10</td>
+</tr>
+</tbody>
+</table>
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Где задаётся строка подключения и почему её не пишут внутри класса <code>ShopContext</code>?</li>
+<li>Почему для цены выбрано <code>HasPrecision(10, 2)</code>, а тип <code>double</code> в модели не подошёл бы?</li>
+<li>Что произойдёт, если убрать <code>IsRequired()</code> у свойства <code>Name</code>, и заметит ли это SQLite?</li>
+<li>Зачем нужен <code>HasIndex(p =&gt; p.Sku).IsUnique()</code>, если проверка <code>ProductRules</code> уже смотрит артикул?</li>
+<li>Почему <code>ProductStore</code> создаёт контекст в каждом методе, а не хранит одно поле <code>ShopContext</code>?</li>
+</ol>
+<h2 id="требования-к-репозиторию">Требования к репозиторию</h2>
+<ul>
+<li>Проекты <code>src/DbConfig</code> и <code>tests/DbConfig.Tests</code> в решении <code>Practice10.slnx</code>.</li>
+<li><code>dotnet build</code> и <code>dotnet test</code> проходят без ошибок.</li>
+<li>В <code>README.md</code> указаны номер варианта, команда запуска и команда прогона тестов.</li>
+<li>Файл базы <code>shop.db</code> не попадает в репозиторий: он лежит в каталоге сборки.</li>
+</ul>
+<h2 id="материалы">Материалы</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/ru-ru/ef/core/dbcontext-configuration/">Настройка DbContext</a> — строка подключения, <code>DbContextOptions</code>, <code>LogTo</code>.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/ef/core/">Обзор Entity Framework Core</a> — модель, контекст, построение схемы.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/ef/core/managing-schemas/migrations/">Миграции в EF Core</a> — что делать со схемой, когда модель меняется.</li>
+<li>Эталон решения есть у преподавателя: <code>solutions/practice-10/</code>.</li>
+</ul>
+
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>

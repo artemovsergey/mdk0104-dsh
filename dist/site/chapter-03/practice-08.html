@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Использование Task и async/await</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<h1 id="практическая-работа-8.-использование-task-и-asyncawait">Практическая работа 8. Использование Task и async/await</h1>
+<p><strong>Тема:</strong> задачи, <code>async</code>/<code>await</code>, <code>Task.WhenAll</code> и <code>Task.WhenAny</code>, отмена через <code>CancellationTokenSource</code> и обработка исключений в асинхронном коде на примере загрузки файлов отчётов. <strong>Аудитория:</strong> группа ИБ-243, 3 курс, 5 семестр. <strong>Время:</strong> 2 часа. <strong>Пререквизиты:</strong> практика 7 «Синхронизация потоков» — потоки и общее состояние; лекция 4 «Основы многопоточности и асинхронности» — <code>Task</code>, <code>Task.Run</code>, пул потоков, <code>WhenAll</code>, <code>await</code> против <code>.Result</code>, отмена.</p>
+<h2 id="цель-работы">Цель работы</h2>
+<p>Собрать консольную программу загрузки и обработки файлов отчётов: программа разбирает манифест, загружает отчёты по очереди и параллельно, показывает первый готовый файл, отменяет долгую загрузку по таймауту и объясняет разницу между <code>await</code> и <code>.Result</code> на повреждённом отчёте.</p>
+<h2 id="что-должно-получиться">Что должно получиться</h2>
+<p>К концу занятия в вашем репозитории лежит решение <code>Practice08.slnx</code> с проектами <code>src/AsyncLoad</code> и <code>tests/AsyncLoad.Tests</code>; <code>dotnet test</code> заканчивается словом <code>Passed!</code>, а команда <code>dotnet run --project src/AsyncLoad -- parallel</code> печатает три строки: время последовательной загрузки около 600 мс, время параллельной около 300 мс и ускорение 2.0.</p>
+<h2 id="теоретическая-часть">Теоретическая часть</h2>
+<p>Для работы нужны четыре факта из лекции 4. Первый: <code>Task</code> — единица работы, которую выполняет пул потоков, поэтому создавать поток на каждую мелкую операцию не нужно. Второй: <code>await</code> освобождает поток на время ожидания, и несколько ожиданий можно вести одновременно; <code>Task.WhenAll</code> ждёт весь набор, <code>Task.WhenAny</code> — только первый завершившийся. Третий: отмена строится на <code>CancellationTokenSource</code>, а токен передают в <code>Task.Delay</code> и в <code>Task.Run</code>. Четвёртый: <code>await</code> пробрасывает исходное исключение, а <code>.Result</code> заворачивает его в <code>AggregateException</code>.</p>
+<p>Задержка загрузки в работе имитируется через <code>Task.Delay</code>, как в разделе 5 лекции: реальная сеть в аудитории не нужна, а поведение задач от этого не меняется. Суммирование строк отчёта — вычисление, поэтому оно уходит на пул через <code>Task.Run</code>: вычислению нужен поток, а ожиданию файла поток не нужен.</p>
+<h2 id="пошаговая-реализация">Пошаговая реализация</h2>
+<h3 id="шаг-1.-создать-решение-и-консольный-проект">Шаг 1. Создать решение и консольный проект</h3>
+<p><strong>Зачем:</strong> решение связывает программу и проект тестов, чтобы одна команда проверяла оба проекта.</p>
+<p><strong>Выполните:</strong></p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new sln <span class="at">-n</span> Practice08</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new console <span class="at">-o</span> src/AsyncLoad <span class="at">-f</span> net10.0</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice08.slnx add src/AsyncLoad/AsyncLoad.csproj</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;Solution File&quot; was created successfully.
+The template &quot;Console App&quot; was created successfully.
+Project `src/AsyncLoad/AsyncLoad.csproj` added to the solution.</code></pre>
+<p>После второй команды <code>dotnet new console</code> дополнительно печатает шаги восстановления пакетов; в блоке выше они опущены.</p>
+<p><strong>Проверка:</strong> команда <code>dotnet sln Practice08.slnx list</code> перечисляет ровно один проект — <code>src/AsyncLoad/AsyncLoad.csproj</code>; рядом лежит файл <code>Practice08.slnx</code>, а не <code>Practice08.sln</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p8/step-01.png" alt="Фактический прогон: список проектов решения после создания" />
+<figcaption aria-hidden="true">Фактический прогон: список проектов решения после создания</figcaption>
+</figure>
+<p>На снимке фактический вывод <code>dotnet sln list</code> сразу после шага 1: в решении один проект, тестовый появится только в шаге 8.</p>
+<p><strong>Если пошло не так:</strong> <code>MSBUILD : error MSB1003</code> означает, что команда запущена в каталоге без файла решения; <code>NETSDK1045</code> — что установленный SDK старее целевой платформы <code>net10.0</code>.</p>
+<h3 id="шаг-2.-разобрать-строки-манифеста-отчётов">Шаг 2. Разобрать строки манифеста отчётов</h3>
+<p><strong>Зачем:</strong> список файлов приходит из внешней системы одной строкой на файл, и опечатка в такой строке не должна превращаться в исключение внутри задачи, где её труднее найти.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/AsyncLoad/Report.cs</code> с разбором строки.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> AsyncLoad<span class="op">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> record <span class="fu">Report</span><span class="op">(</span><span class="dt">string</span> Name<span class="op">,</span> <span class="dt">int</span> DelayMs<span class="op">,</span> <span class="dt">int</span><span class="op">[]?</span> Rows<span class="op">)</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">bool</span> IsBroken <span class="op">=&gt;</span> Rows <span class="kw">is</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> <span class="dt">bool</span> <span class="fu">TryParse</span><span class="op">(</span><span class="dt">string</span><span class="op">?</span> line<span class="op">,</span> <span class="kw">out</span> Report report<span class="op">)</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>        report <span class="op">=</span> <span class="kw">default</span><span class="op">!;</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>line<span class="op">))</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span><span class="op">[]</span> parts <span class="op">=</span> line<span class="op">.</span><span class="fu">Split</span><span class="op">(</span><span class="ch">&#39;:&#39;</span><span class="op">);</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>parts<span class="op">.</span><span class="fu">Length</span> <span class="op">!=</span> <span class="dv">3</span><span class="op">)</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span> name <span class="op">=</span> parts<span class="op">[</span><span class="dv">0</span><span class="op">].</span><span class="fu">Trim</span><span class="op">();</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>name<span class="op">.</span><span class="fu">Length</span> <span class="op">==</span> <span class="dv">0</span><span class="op">)</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(!</span><span class="dt">int</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>parts<span class="op">[</span><span class="dv">1</span><span class="op">],</span> <span class="kw">out</span> <span class="dt">int</span> delay<span class="op">)</span> <span class="op">||</span> delay <span class="op">&lt;=</span> <span class="dv">0</span><span class="op">)</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span> rowsText <span class="op">=</span> parts<span class="op">[</span><span class="dv">2</span><span class="op">].</span><span class="fu">Trim</span><span class="op">();</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>rowsText <span class="op">==</span> <span class="st">&quot;ошибка&quot;</span><span class="op">)</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>            report <span class="op">=</span> <span class="kw">new</span> <span class="fu">Report</span><span class="op">(</span>name<span class="op">,</span> delay<span class="op">,</span> <span class="kw">null</span><span class="op">);</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span><span class="op">[]</span> tokens <span class="op">=</span> rowsText<span class="op">.</span><span class="fu">Split</span><span class="op">(</span><span class="ch">&#39;,&#39;</span><span class="op">);</span></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span><span class="op">[]</span> rows <span class="op">=</span> <span class="kw">new</span> <span class="dt">int</span><span class="op">[</span>tokens<span class="op">.</span><span class="fu">Length</span><span class="op">];</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>        <span class="kw">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> tokens<span class="op">.</span><span class="fu">Length</span><span class="op">;</span> i<span class="op">++)</span></span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>            <span class="kw">if</span> <span class="op">(!</span><span class="dt">int</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>tokens<span class="op">[</span>i<span class="op">],</span> <span class="kw">out</span> <span class="dt">int</span> value<span class="op">)</span> <span class="op">||</span> value <span class="op">&lt;</span> <span class="dv">0</span><span class="op">)</span></span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>                <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a>            rows<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> value<span class="op">;</span></span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a>        report <span class="op">=</span> <span class="kw">new</span> <span class="fu">Report</span><span class="op">(</span>name<span class="op">,</span> delay<span class="op">,</span> rows<span class="op">);</span></span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> создайте файл <code>src/AsyncLoad/Reports.cs</code> со списком отчётов.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> AsyncLoad<span class="op">;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> Reports</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> Report<span class="op">[]</span> <span class="fu">CreateDefault</span><span class="op">()</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span><span class="op">[]</span> lines <span class="op">=</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;sales.csv:300:10,20,30&quot;</span><span class="op">,</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;stock.csv:100:5,5&quot;</span><span class="op">,</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;visits.csv:200:1,2,3&quot;</span><span class="op">,</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>        <span class="op">};</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> reports <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>Report<span class="op">&gt;();</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>        <span class="kw">foreach</span> <span class="op">(</span><span class="dt">string</span> line <span class="kw">in</span> lines<span class="op">)</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>            <span class="kw">if</span> <span class="op">(!</span>Report<span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>line<span class="op">,</span> <span class="kw">out</span> Report report<span class="op">))</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>                <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">InvalidDataException</span><span class="op">(</span>$<span class="st">&quot;строка не разобрана: {line}&quot;</span><span class="op">);</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>            reports<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>report<span class="op">);</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> reports<span class="op">.</span><span class="fu">ToArray</span><span class="op">();</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> замените содержимое <code>src/AsyncLoad/Program.cs</code> на программу с режимами; пока в ней один режим <code>manifest</code>.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> AsyncLoad<span class="op">;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>Report<span class="op">[]</span> reports <span class="op">=</span> Reports<span class="op">.</span><span class="fu">CreateDefault</span><span class="op">();</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> mode <span class="op">=</span> args<span class="op">.</span><span class="fu">Length</span> <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> args<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">:</span> <span class="st">&quot;manifest&quot;</span><span class="op">;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="kw">switch</span> <span class="op">(</span>mode<span class="op">)</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">case</span> <span class="st">&quot;manifest&quot;</span><span class="op">:</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>        <span class="kw">foreach</span> <span class="op">(</span>Report report <span class="kw">in</span> reports<span class="op">)</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>            <span class="dt">string</span> rows <span class="op">=</span> report<span class="op">.</span><span class="fu">IsBroken</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>                <span class="op">?</span> <span class="st">&quot;ошибка&quot;</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>                <span class="op">:</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Join</span><span class="op">(</span><span class="st">&quot;,&quot;</span><span class="op">,</span> report<span class="op">.</span><span class="fu">Rows</span><span class="op">!);</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>            Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>                $<span class="st">&quot;{report.Name}: задержка {report.DelayMs} мс, &quot;</span> <span class="op">+</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>                $<span class="st">&quot;строки {rows}&quot;</span><span class="op">);</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>        <span class="kw">break</span><span class="op">;</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    <span class="kw">default</span><span class="op">:</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;неизвестный режим: {mode}&quot;</span><span class="op">);</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="dv">1</span><span class="op">;</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="kw">return</span> <span class="dv">0</span><span class="op">;</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/AsyncLoad <span class="at">--</span> manifest</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>sales.csv: задержка 300 мс, строки 10,20,30
+stock.csv: задержка 100 мс, строки 5,5
+visits.csv: задержка 200 мс, строки 1,2,3</code></pre>
+<p><strong>Проверка:</strong> в консоли три строки по числу файлов манифеста, и у каждого файла видны задержка и строки. Замените третью строку в <code>Reports.cs</code> на <code>visits.csv:200:ошибка</code> и убедитесь, что программа печатает <code>visits.csv: задержка 200 мс, строки ошибка</code>: пометка сохраняется, а разбор не падает.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p8/step-02.png" alt="Фактический прогон: манифест разобран в режиме manifest" />
+<figcaption aria-hidden="true">Фактический прогон: манифест разобран в режиме manifest</figcaption>
+</figure>
+<p>На снимке фактический запуск режима <code>manifest</code>: три файла, у каждого своя задержка и свой набор строк.</p>
+<p><strong>Если пошло не так:</strong> если <code>dotnet run</code> печатает <code>неизвестный режим:</code>, аргумент не дошёл до программы: режим передают после <code>--</code>, как в команде выше. Ошибка <code>CS0246</code> про тип <code>Report</code> означает, что файл <code>Report.cs</code> лежит не в каталоге <code>src/AsyncLoad</code>.</p>
+<h3 id="шаг-3.-загрузить-отчёты-последовательно-через-await-в-цикле">Шаг 3. Загрузить отчёты последовательно через await в цикле</h3>
+<p><strong>Зачем:</strong> последовательная версия — точка отсчёта: она складывает все задержки и показывает, сколько времени уходит, если ждать каждый файл по очереди.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/AsyncLoad/ReportLoader.cs</code>.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> AsyncLoad<span class="op">;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> record <span class="fu">LoadedReport</span><span class="op">(</span><span class="dt">string</span> Name<span class="op">,</span> <span class="dt">int</span> Rows<span class="op">,</span> <span class="dt">int</span> Sum<span class="op">);</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> ReportLoader</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> async Task<span class="op">&lt;</span>LoadedReport<span class="op">&gt;</span> <span class="fu">LoadAsync</span><span class="op">(</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>        Report report<span class="op">,</span> CancellationToken token<span class="op">)</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>        await Task<span class="op">.</span><span class="fu">Delay</span><span class="op">(</span>report<span class="op">.</span><span class="fu">DelayMs</span><span class="op">,</span> token<span class="op">);</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>report<span class="op">.</span><span class="fu">IsBroken</span><span class="op">)</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>            <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">InvalidDataException</span><span class="op">(</span>$<span class="st">&quot;{report.Name}: отчёт повреждён&quot;</span><span class="op">);</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span><span class="op">[]</span> rows <span class="op">=</span> report<span class="op">.</span><span class="fu">Rows</span><span class="op">!;</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span> sum <span class="op">=</span> await Task<span class="op">.</span><span class="fu">Run</span><span class="op">(()</span> <span class="op">=&gt;</span> <span class="fu">Sum</span><span class="op">(</span>rows<span class="op">),</span> token<span class="op">);</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">new</span> <span class="fu">LoadedReport</span><span class="op">(</span>report<span class="op">.</span><span class="fu">Name</span><span class="op">,</span> rows<span class="op">.</span><span class="fu">Length</span><span class="op">,</span> sum<span class="op">);</span></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">static</span> <span class="dt">int</span> <span class="fu">Sum</span><span class="op">(</span><span class="dt">int</span><span class="op">[]</span> rows<span class="op">)</span></span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span> total <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>        <span class="kw">foreach</span> <span class="op">(</span><span class="dt">int</span> value <span class="kw">in</span> rows<span class="op">)</span></span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>            total <span class="op">+=</span> value<span class="op">;</span></span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> total<span class="op">;</span></span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><code>await Task.Delay</code> освобождает поток на время ожидания файла, а <code>Task.Run</code> отправляет суммирование строк в пул: вычисление занимает поток, ожидание — нет.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/AsyncLoad/Batch.cs</code> с итогом пакета и последовательной загрузкой.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> System<span class="op">.</span><span class="fu">Diagnostics</span><span class="op">;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> AsyncLoad<span class="op">;</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> record <span class="fu">BatchResult</span><span class="op">(</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    IReadOnlyList<span class="op">&lt;</span>LoadedReport<span class="op">&gt;</span> Files<span class="op">,</span> <span class="dt">long</span> ElapsedMs<span class="op">)</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> TotalRows <span class="op">=&gt;</span> Files<span class="op">.</span><span class="fu">Sum</span><span class="op">(</span>file <span class="op">=&gt;</span> file<span class="op">.</span><span class="fu">Rows</span><span class="op">);</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> TotalSum <span class="op">=&gt;</span> Files<span class="op">.</span><span class="fu">Sum</span><span class="op">(</span>file <span class="op">=&gt;</span> file<span class="op">.</span><span class="fu">Sum</span><span class="op">);</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> Batch</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> async Task<span class="op">&lt;</span>BatchResult<span class="op">&gt;</span> <span class="fu">SequentialAsync</span><span class="op">(</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>        IReadOnlyList<span class="op">&lt;</span>Report<span class="op">&gt;</span> reports<span class="op">,</span> CancellationToken token<span class="op">)</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> watch <span class="op">=</span> Stopwatch<span class="op">.</span><span class="fu">StartNew</span><span class="op">();</span></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> loaded <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>LoadedReport<span class="op">&gt;();</span></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>        <span class="kw">foreach</span> <span class="op">(</span>Report report <span class="kw">in</span> reports<span class="op">)</span></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>            loaded<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>await ReportLoader<span class="op">.</span><span class="fu">LoadAsync</span><span class="op">(</span>report<span class="op">,</span> token<span class="op">));</span></span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">new</span> <span class="fu">BatchResult</span><span class="op">(</span>loaded<span class="op">,</span> watch<span class="op">.</span><span class="fu">ElapsedMilliseconds</span><span class="op">);</span></span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> добавьте в <code>Program.cs</code> новый блок <code>case</code> перед <code>default:</code> и поменяйте режим по умолчанию на <code>sequential</code>.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">case</span> <span class="st">&quot;sequential&quot;</span><span class="op">:</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>        BatchResult result <span class="op">=</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>            await Batch<span class="op">.</span><span class="fu">SequentialAsync</span><span class="op">(</span>reports<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">);</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="fu">Describe</span><span class="op">(</span><span class="st">&quot;последовательно&quot;</span><span class="op">,</span> result<span class="op">));</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>        <span class="kw">break</span><span class="op">;</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> mode <span class="op">=</span> args<span class="op">.</span><span class="fu">Length</span> <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> args<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">:</span> <span class="st">&quot;sequential&quot;</span><span class="op">;</span></span></code></pre></div>
+<p><strong>Выполните:</strong> допишите в конец <code>Program.cs</code>, после строки <code>return 0;</code>, две функции вывода.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">static</span> <span class="dt">string</span> <span class="fu">Describe</span><span class="op">(</span><span class="dt">string</span> label<span class="op">,</span> BatchResult result<span class="op">)</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> $<span class="st">&quot;{label}: около {Round(result.ElapsedMs)} мс, &quot;</span> <span class="op">+</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>        $<span class="st">&quot;файлов: {result.Files.Count}, &quot;</span> <span class="op">+</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>        $<span class="st">&quot;строк: {result.TotalRows}, сумма: {result.TotalSum}&quot;</span><span class="op">;</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="kw">static</span> <span class="dt">long</span> <span class="fu">Round</span><span class="op">(</span><span class="dt">long</span> milliseconds<span class="op">)</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> <span class="op">(</span>milliseconds <span class="op">+</span> <span class="dv">50</span><span class="op">)</span> <span class="op">/</span> <span class="dv">100</span> <span class="op">*</span> <span class="dv">100</span><span class="op">;</span></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Округление до 100 мс нужно, чтобы время на разных машинах было сопоставимо: точное значение от запуска к запуску гуляет на десятки миллисекунд.</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/AsyncLoad <span class="at">--</span> sequential</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>последовательно: около 600 мс, файлов: 3, строк: 8, сумма: 76</code></pre>
+<p><strong>Проверка:</strong> число миллисекунд близко к сумме задержек манифеста: 300 плюс 100 плюс 200 даёт около 600. Строк в сумме 8, сумма значений 76; сверьте с манифестом из шага 2.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p8/step-03.png" alt="Фактический прогон: последовательная загрузка трёх отчётов" />
+<figcaption aria-hidden="true">Фактический прогон: последовательная загрузка трёх отчётов</figcaption>
+</figure>
+<p>На снимке фактический запуск режима <code>sequential</code>: одна строка с временем, количеством файлов, строк и суммой.</p>
+<p><strong>Если пошло не так:</strong> если время вышло меньше 100 мс, <code>LoadAsync</code> не ждёт файл: проверьте, что первой строкой тела стоит <code>await Task.Delay(report.DelayMs, token)</code>, а не сразу обработка строк. Ошибка <code>CS0161</code> про отсутствие возвращаемого значения означает, что из <code>SequentialAsync</code> пропала <code>return</code>.</p>
+<h3 id="шаг-4.-запустить-загрузку-параллельно-через-task.whenall">Шаг 4. Запустить загрузку параллельно через Task.WhenAll</h3>
+<p><strong>Зачем:</strong> каждая загрузка ждёт свой файл, и ждать их можно одновременно; вместо суммы задержек остаётся самая долгая из них.</p>
+<p><strong>Выполните:</strong> добавьте в класс <code>Batch</code> метод параллельной загрузки.</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> async Task<span class="op">&lt;</span>BatchResult<span class="op">&gt;</span> <span class="fu">ParallelAsync</span><span class="op">(</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>        IReadOnlyList<span class="op">&lt;</span>Report<span class="op">&gt;</span> reports<span class="op">,</span> CancellationToken token<span class="op">)</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> watch <span class="op">=</span> Stopwatch<span class="op">.</span><span class="fu">StartNew</span><span class="op">();</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>        Task<span class="op">&lt;</span>LoadedReport<span class="op">&gt;[]</span> tasks <span class="op">=</span> reports</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">Select</span><span class="op">(</span>report <span class="op">=&gt;</span> ReportLoader<span class="op">.</span><span class="fu">LoadAsync</span><span class="op">(</span>report<span class="op">,</span> token<span class="op">))</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">ToArray</span><span class="op">();</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>        LoadedReport<span class="op">[]</span> loaded <span class="op">=</span> await Task<span class="op">.</span><span class="fu">WhenAll</span><span class="op">(</span>tasks<span class="op">);</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">new</span> <span class="fu">BatchResult</span><span class="op">(</span>loaded<span class="op">,</span> watch<span class="op">.</span><span class="fu">ElapsedMilliseconds</span><span class="op">);</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> добавьте в <code>Program.cs</code> режим <code>parallel</code> и функцию отношения времен.</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">case</span> <span class="st">&quot;parallel&quot;</span><span class="op">:</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>        BatchResult sequential <span class="op">=</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>            await Batch<span class="op">.</span><span class="fu">SequentialAsync</span><span class="op">(</span>reports<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">);</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>        BatchResult parallel <span class="op">=</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>            await Batch<span class="op">.</span><span class="fu">ParallelAsync</span><span class="op">(</span>reports<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">);</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="fu">Describe</span><span class="op">(</span><span class="st">&quot;последовательно&quot;</span><span class="op">,</span> sequential<span class="op">));</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="fu">Describe</span><span class="op">(</span><span class="st">&quot;параллельно&quot;</span><span class="op">,</span> parallel<span class="op">));</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;ускорение: {Ratio(sequential, parallel):0.0}&quot;</span><span class="op">);</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>        <span class="kw">break</span><span class="op">;</span></span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">static</span> <span class="dt">double</span> <span class="fu">Ratio</span><span class="op">(</span>BatchResult sequential<span class="op">,</span> BatchResult parallel<span class="op">)</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">long</span> sequentialMs <span class="op">=</span> <span class="fu">Round</span><span class="op">(</span>sequential<span class="op">.</span><span class="fu">ElapsedMs</span><span class="op">);</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">long</span> parallelMs <span class="op">=</span> Math<span class="op">.</span><span class="fu">Max</span><span class="op">(</span><span class="fu">Round</span><span class="op">(</span>parallel<span class="op">.</span><span class="fu">ElapsedMs</span><span class="op">),</span> <span class="dv">1</span><span class="op">);</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>sequentialMs <span class="op">/</span> parallelMs<span class="op">;</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/AsyncLoad <span class="at">--</span> parallel</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>последовательно: около 600 мс, файлов: 3, строк: 8, сумма: 76
+параллельно: около 300 мс, файлов: 3, строк: 8, сумма: 76
+ускорение: 2.0</code></pre>
+<p><strong>Проверка:</strong> итоговая сумма в двух режимах совпала — 76, а время упало до самой долгой загрузки, то есть до 300 мс. Если время не изменилось, задачи создаются и ожидаются по одной: <code>await</code> стоит внутри цикла, а не после <code>Task.WhenAll</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p8/step-04.png" alt="Фактический прогон: параллельная и последовательная загрузка рядом" />
+<figcaption aria-hidden="true">Фактический прогон: параллельная и последовательная загрузка рядом</figcaption>
+</figure>
+<p>На снимке фактический запуск режима <code>parallel</code>: две строки с разным временем, одинаковой суммой и посчитанное ускорение.</p>
+<p><strong>Если пошло не так:</strong> если <code>ускорение: 1.0</code>, а обе строки показывают по 600 мс, <code>ParallelAsync</code> собирает задачи лениво и запускает их по очереди; проверьте, что <code>Select</code> заканчивается <code>ToArray()</code> до <code>WhenAll</code>. Если программа печатает <code>неизвестный режим: parallel</code>, блок <code>case "parallel"</code> попал внутрь другого блока: все <code>case</code> идут на одном уровне, перед <code>default:</code>.</p>
+<h3 id="шаг-5.-дождаться-первого-готового-отчёта-через-task.whenany">Шаг 5. Дождаться первого готового отчёта через Task.WhenAny</h3>
+<p><strong>Зачем:</strong> иногда нужен не весь набор, а первый готовый файл: показать пользователю хоть что-то, пока остальные ещё загружаются.</p>
+<p><strong>Выполните:</strong> добавьте в <code>Batch</code> метод ожидания первого отчёта.</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> async Task<span class="op">&lt;</span>LoadedReport<span class="op">&gt;</span> <span class="fu">FirstLoadedAsync</span><span class="op">(</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>        IReadOnlyList<span class="op">&lt;</span>Report<span class="op">&gt;</span> reports<span class="op">,</span> CancellationToken token<span class="op">)</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> pending <span class="op">=</span> reports</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">Select</span><span class="op">(</span>report <span class="op">=&gt;</span> ReportLoader<span class="op">.</span><span class="fu">LoadAsync</span><span class="op">(</span>report<span class="op">,</span> token<span class="op">))</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">ToList</span><span class="op">();</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>        Task<span class="op">&lt;</span>LoadedReport<span class="op">&gt;</span> first <span class="op">=</span> await Task<span class="op">.</span><span class="fu">WhenAny</span><span class="op">(</span>pending<span class="op">);</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> await first<span class="op">;</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<p>Второй <code>await</code> обязателен: <code>WhenAny</code> возвращает задачу-победителя, но не её результат, а исключение победителя нужно пробросить в вызывающий код.</p>
+<p><strong>Выполните:</strong> добавьте в <code>Program.cs</code> режим <code>first</code>.</p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">case</span> <span class="st">&quot;first&quot;</span><span class="op">:</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>        LoadedReport first <span class="op">=</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>            await Batch<span class="op">.</span><span class="fu">FirstLoadedAsync</span><span class="op">(</span>reports<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">);</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>            $<span class="st">&quot;первым загружен: {first.Name}, строк: {first.Rows}&quot;</span><span class="op">);</span></span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>        <span class="kw">break</span><span class="op">;</span></span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb22"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/AsyncLoad <span class="at">--</span> first</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>первым загружен: stock.csv, строк: 2</code></pre>
+<p><strong>Проверка:</strong> первым назван файл с самой короткой задержкой — <code>stock.csv</code>, 100 мс против 200 и 300 у остальных. Запустите режим дважды: имя не должно меняться, потому что разрыв между задержками больше, чем разброс запуска.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p8/step-05.png" alt="Фактический прогон: первым загружен самый быстрый отчёт" />
+<figcaption aria-hidden="true">Фактический прогон: первым загружен самый быстрый отчёт</figcaption>
+</figure>
+<p>На снимке фактический запуск режима <code>first</code>: одна строка с именем файла, который завершился раньше остальных, и числом его строк.</p>
+<p><strong>Если пошло не так:</strong> если программа печатает имя <code>sales.csv</code>, задачи создаются заново внутри <code>WhenAny</code> и порядок задаёт манифест; проверьте, что список <code>pending</code> собран один раз, а <code>WhenAny</code> получает готовый список. Без второго <code>await</code> компилятор не даст присвоить <code>Task&lt;LoadedReport&gt;</code> переменной <code>LoadedReport</code> и сообщит <code>CS0029</code>.</p>
+<h3 id="шаг-6.-отменить-загрузку-через-cancellationtokensource">Шаг 6. Отменить загрузку через CancellationTokenSource</h3>
+<p><strong>Зачем:</strong> долгую загрузку пользователь может закрыть, и программа обязана остановиться сама, а не ждать недоступный файл до конца.</p>
+<p><strong>Выполните:</strong> добавьте в <code>Program.cs</code> режим <code>cancel</code> и функцию разбора одной строки.</p>
+<div class="sourceCode" id="cb24"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">case</span> <span class="st">&quot;cancel&quot;</span><span class="op">:</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>        Report slow <span class="op">=</span> <span class="fu">Require</span><span class="op">(</span><span class="st">&quot;archive.csv:2000:7,8&quot;</span><span class="op">);</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> <span class="dt">var</span> source <span class="op">=</span> <span class="kw">new</span> <span class="fu">CancellationTokenSource</span><span class="op">(</span><span class="dv">250</span><span class="op">);</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>        <span class="kw">try</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>            await ReportLoader<span class="op">.</span><span class="fu">LoadAsync</span><span class="op">(</span>slow<span class="op">,</span> source<span class="op">.</span><span class="fu">Token</span><span class="op">);</span></span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>            Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;отмена не сработала&quot;</span><span class="op">);</span></span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>        <span class="kw">catch</span> <span class="op">(</span>OperationCanceledException<span class="op">)</span></span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>            Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span></span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>                $<span class="st">&quot;отменено: {slow.Name} не загружен за 250 мс&quot;</span><span class="op">);</span></span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>        <span class="kw">break</span><span class="op">;</span></span>
+<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb25"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">static</span> Report <span class="fu">Require</span><span class="op">(</span><span class="dt">string</span> line<span class="op">)</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> Report<span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>line<span class="op">,</span> <span class="kw">out</span> Report report<span class="op">)</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>        <span class="op">?</span> report</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>        <span class="op">:</span> <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">InvalidDataException</span><span class="op">(</span>$<span class="st">&quot;строка не разобрана: {line}&quot;</span><span class="op">);</span></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb26"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/AsyncLoad <span class="at">--</span> cancel</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>отменено: archive.csv не загружен за 250 мс</code></pre>
+<p><strong>Проверка:</strong> загрузка на 2000 мс прервалась через 250 мс, и в консоли нет слова <code>Unhandled exception</code>: исключение отмены поймано. Код возврата команды равен 0, это видно по <code>echo $?</code> сразу после запуска.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p8/step-06.png" alt="Фактический прогон: отмена долгой загрузки по таймауту" />
+<figcaption aria-hidden="true">Фактический прогон: отмена долгой загрузки по таймауту</figcaption>
+</figure>
+<p>На снимке фактический запуск режима <code>cancel</code>: сообщение об отмене вместо двухсекундного ожидания.</p>
+<p><strong>Если пошло не так:</strong> если программа молчит две секунды и печатает <code>отмена не сработала</code>, токен не дошёл до <code>Task.Delay</code>; проверьте, что он передаётся вторым аргументом. Если в консоли <code>Unhandled exception: System.OperationCanceledException</code>, блок <code>catch</code> написан для другого типа: <code>TaskCanceledException</code> наследуется от <code>OperationCanceledException</code>, но не наоборот, поэтому ловить нужно базовый класс, как в коде выше.</p>
+<h3 id="шаг-7.-сравнить-await-и-.result-на-повреждённом-отчёте">Шаг 7. Сравнить await и .Result на повреждённом отчёте</h3>
+<p><strong>Зачем:</strong> исключение из задачи появляется при ожидании, и вид ожидания решает, что попадёт в <code>catch</code>: исходная ошибка или обёртка.</p>
+<p><strong>Выполните:</strong> добавьте в <code>Program.cs</code> режим <code>broken</code>.</p>
+<div class="sourceCode" id="cb28"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">case</span> <span class="st">&quot;broken&quot;</span><span class="op">:</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>        Report broken <span class="op">=</span> <span class="fu">Require</span><span class="op">(</span><span class="st">&quot;broken.csv:50:ошибка&quot;</span><span class="op">);</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>        <span class="kw">try</span></span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>            await ReportLoader<span class="op">.</span><span class="fu">LoadAsync</span><span class="op">(</span>broken<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">);</span></span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>        <span class="kw">catch</span> <span class="op">(</span>InvalidDataException error<span class="op">)</span></span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>            Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;await: {error.Message}&quot;</span><span class="op">);</span></span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>        <span class="kw">try</span></span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a>            _ <span class="op">=</span> ReportLoader<span class="op">.</span><span class="fu">LoadAsync</span><span class="op">(</span>broken<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">).</span><span class="fu">Result</span><span class="op">;</span></span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a>        <span class="kw">catch</span> <span class="op">(</span>AggregateException error<span class="op">)</span></span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a>            Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span></span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a>                $<span class="st">&quot;Result: {error.GetType().Name}, внутри &quot;</span> <span class="op">+</span></span>
+<span id="cb28-21"><a href="#cb28-21" aria-hidden="true" tabindex="-1"></a>                $<span class="st">&quot;{error.InnerException?.GetType().Name}&quot;</span><span class="op">);</span></span>
+<span id="cb28-22"><a href="#cb28-22" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb28-23"><a href="#cb28-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-24"><a href="#cb28-24" aria-hidden="true" tabindex="-1"></a>        <span class="kw">break</span><span class="op">;</span></span>
+<span id="cb28-25"><a href="#cb28-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb29"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/AsyncLoad <span class="at">--</span> broken</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>await: broken.csv: отчёт повреждён
+Result: AggregateException, внутри InvalidDataException</code></pre>
+<p><strong>Проверка:</strong> первая строка подтверждает, что <code>await</code> отдаёт <code>InvalidDataException</code> напрямую, вторая — что <code>.Result</code> заворачивает ту же ошибку в <code>AggregateException</code>, и исходный тип виден только в <code>InnerException</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p8/step-07.png" alt="Фактический прогон: два способа ожидания одной задачи" />
+<figcaption aria-hidden="true">Фактический прогон: два способа ожидания одной задачи</figcaption>
+</figure>
+<p>На снимке фактический запуск режима <code>broken</code>: сообщение исходного исключения от <code>await</code> и имя обёртки от <code>.Result</code> с типом вложенной ошибки.</p>
+<p><strong>Если пошло не так:</strong> если обе строки называют <code>InvalidDataException</code>, во втором блоке остался <code>await</code> вместо <code>.Result</code>. Если программа печатает <code>Unhandled exception: System.AggregateException</code>, блок <code>catch</code> написан для <code>InvalidDataException</code> и обёртку не ловит.</p>
+<h3 id="шаг-8.-добавить-тесты-и-прогнать-их">Шаг 8. Добавить тесты и прогнать их</h3>
+<p><strong>Зачем:</strong> тесты фиксируют, что последовательный и параллельный режимы дают одинаковый итог, а отмена и повреждённый отчёт не превращаются в молчаливый сбой.</p>
+<p><strong>Выполните:</strong> создайте проект тестов и свяжите его с программой.</p>
+<div class="sourceCode" id="cb31"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new xunit <span class="at">-o</span> tests/AsyncLoad.Tests <span class="at">-f</span> net10.0</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/AsyncLoad.Tests reference src/AsyncLoad</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice08.slnx add <span class="dt">\</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    tests/AsyncLoad.Tests/AsyncLoad.Tests.csproj</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;xUnit Test Project&quot; was created successfully.
+Reference `..\..\src\AsyncLoad\AsyncLoad.csproj` added to the project.
+Project `tests/AsyncLoad.Tests/AsyncLoad.Tests.csproj` added to the solution.</code></pre>
+<p><strong>Выполните:</strong> удалите из проекта тестов файл <code>UnitTest1.cs</code> и создайте три файла с проверками.</p>
+<div class="sourceCode" id="cb33"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> AsyncLoad<span class="op">;</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> AsyncLoad<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> ReportTests</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Valid_line_is_parsed</span><span class="op">()</span></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> parsed <span class="op">=</span></span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>            Report<span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span><span class="st">&quot;sales.csv:300:10,20,30&quot;</span><span class="op">,</span> <span class="kw">out</span> Report report<span class="op">);</span></span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>parsed<span class="op">);</span></span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;sales.csv&quot;</span><span class="op">,</span> report<span class="op">.</span><span class="fu">Name</span><span class="op">);</span></span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">300</span><span class="op">,</span> report<span class="op">.</span><span class="fu">DelayMs</span><span class="op">);</span></span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="kw">new</span><span class="op">[]</span> <span class="op">{</span> <span class="dv">10</span><span class="op">,</span> <span class="dv">20</span><span class="op">,</span> <span class="dv">30</span> <span class="op">},</span> report<span class="op">.</span><span class="fu">Rows</span><span class="op">);</span></span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>report<span class="op">.</span><span class="fu">IsBroken</span><span class="op">);</span></span>
+<span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-20"><a href="#cb33-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
+<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;&quot;</span><span class="op">)]</span></span>
+<span id="cb33-22"><a href="#cb33-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;sales.csv&quot;</span><span class="op">)]</span></span>
+<span id="cb33-23"><a href="#cb33-23" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;sales.csv:x:10&quot;</span><span class="op">)]</span></span>
+<span id="cb33-24"><a href="#cb33-24" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;sales.csv:0:10&quot;</span><span class="op">)]</span></span>
+<span id="cb33-25"><a href="#cb33-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;sales.csv:100:&quot;</span><span class="op">)]</span></span>
+<span id="cb33-26"><a href="#cb33-26" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;sales.csv:100:10,x&quot;</span><span class="op">)]</span></span>
+<span id="cb33-27"><a href="#cb33-27" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;sales.csv:100:-5&quot;</span><span class="op">)]</span></span>
+<span id="cb33-28"><a href="#cb33-28" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;:100:10&quot;</span><span class="op">)]</span></span>
+<span id="cb33-29"><a href="#cb33-29" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Broken_line_is_rejected</span><span class="op">(</span><span class="dt">string</span> line<span class="op">)</span></span>
+<span id="cb33-30"><a href="#cb33-30" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb33-31"><a href="#cb33-31" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>Report<span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>line<span class="op">,</span> <span class="kw">out</span> _<span class="op">));</span></span>
+<span id="cb33-32"><a href="#cb33-32" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb33-33"><a href="#cb33-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-34"><a href="#cb33-34" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb33-35"><a href="#cb33-35" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Error_marker_marks_report_as_broken</span><span class="op">()</span></span>
+<span id="cb33-36"><a href="#cb33-36" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb33-37"><a href="#cb33-37" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> parsed <span class="op">=</span></span>
+<span id="cb33-38"><a href="#cb33-38" aria-hidden="true" tabindex="-1"></a>            Report<span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span><span class="st">&quot;broken.csv:50:ошибка&quot;</span><span class="op">,</span> <span class="kw">out</span> Report report<span class="op">);</span></span>
+<span id="cb33-39"><a href="#cb33-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-40"><a href="#cb33-40" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>parsed<span class="op">);</span></span>
+<span id="cb33-41"><a href="#cb33-41" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>report<span class="op">.</span><span class="fu">IsBroken</span><span class="op">);</span></span>
+<span id="cb33-42"><a href="#cb33-42" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Null</span><span class="op">(</span>report<span class="op">.</span><span class="fu">Rows</span><span class="op">);</span></span>
+<span id="cb33-43"><a href="#cb33-43" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb33-44"><a href="#cb33-44" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb34"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> AsyncLoad<span class="op">;</span></span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> AsyncLoad<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> LoaderTests</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> async Task <span class="fu">Load_returns_rows_and_sum</span><span class="op">()</span></span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>        Report report <span class="op">=</span> <span class="fu">Parse</span><span class="op">(</span><span class="st">&quot;sales.csv:10:10,20,30&quot;</span><span class="op">);</span></span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>        LoadedReport loaded <span class="op">=</span></span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>            await ReportLoader<span class="op">.</span><span class="fu">LoadAsync</span><span class="op">(</span>report<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">);</span></span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;sales.csv&quot;</span><span class="op">,</span> loaded<span class="op">.</span><span class="fu">Name</span><span class="op">);</span></span>
+<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">3</span><span class="op">,</span> loaded<span class="op">.</span><span class="fu">Rows</span><span class="op">);</span></span>
+<span id="cb34-17"><a href="#cb34-17" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">60</span><span class="op">,</span> loaded<span class="op">.</span><span class="fu">Sum</span><span class="op">);</span></span>
+<span id="cb34-18"><a href="#cb34-18" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb34-19"><a href="#cb34-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-20"><a href="#cb34-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb34-21"><a href="#cb34-21" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> async Task <span class="fu">Await_throws_original_exception</span><span class="op">()</span></span>
+<span id="cb34-22"><a href="#cb34-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb34-23"><a href="#cb34-23" aria-hidden="true" tabindex="-1"></a>        Report report <span class="op">=</span> <span class="fu">Parse</span><span class="op">(</span><span class="st">&quot;broken.csv:10:ошибка&quot;</span><span class="op">);</span></span>
+<span id="cb34-24"><a href="#cb34-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-25"><a href="#cb34-25" aria-hidden="true" tabindex="-1"></a>        await Assert<span class="op">.</span><span class="fu">ThrowsAsync</span><span class="op">&lt;</span>InvalidDataException<span class="op">&gt;(</span></span>
+<span id="cb34-26"><a href="#cb34-26" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> ReportLoader<span class="op">.</span><span class="fu">LoadAsync</span><span class="op">(</span>report<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">));</span></span>
+<span id="cb34-27"><a href="#cb34-27" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb34-28"><a href="#cb34-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-29"><a href="#cb34-29" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb34-30"><a href="#cb34-30" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> async Task <span class="fu">Result_wraps_exception_into_aggregate</span><span class="op">()</span></span>
+<span id="cb34-31"><a href="#cb34-31" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb34-32"><a href="#cb34-32" aria-hidden="true" tabindex="-1"></a>        Report broken <span class="op">=</span> <span class="fu">Parse</span><span class="op">(</span><span class="st">&quot;broken.csv:10:ошибка&quot;</span><span class="op">);</span></span>
+<span id="cb34-33"><a href="#cb34-33" aria-hidden="true" tabindex="-1"></a>        Task<span class="op">&lt;</span>LoadedReport<span class="op">&gt;</span> task <span class="op">=</span></span>
+<span id="cb34-34"><a href="#cb34-34" aria-hidden="true" tabindex="-1"></a>            ReportLoader<span class="op">.</span><span class="fu">LoadAsync</span><span class="op">(</span>broken<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">);</span></span>
+<span id="cb34-35"><a href="#cb34-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-36"><a href="#cb34-36" aria-hidden="true" tabindex="-1"></a>        <span class="kw">try</span></span>
+<span id="cb34-37"><a href="#cb34-37" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb34-38"><a href="#cb34-38" aria-hidden="true" tabindex="-1"></a>            <span class="co">// .Result здесь — предмет проверки, а не способ ждать.</span></span>
+<span id="cb34-39"><a href="#cb34-39" aria-hidden="true" tabindex="-1"></a>#pragma warning disable xUnit1031</span>
+<span id="cb34-40"><a href="#cb34-40" aria-hidden="true" tabindex="-1"></a>            _ <span class="op">=</span> task<span class="op">.</span><span class="fu">Result</span><span class="op">;</span></span>
+<span id="cb34-41"><a href="#cb34-41" aria-hidden="true" tabindex="-1"></a>#pragma warning restore xUnit1031</span>
+<span id="cb34-42"><a href="#cb34-42" aria-hidden="true" tabindex="-1"></a>            Assert<span class="op">.</span><span class="fu">Fail</span><span class="op">(</span><span class="st">&quot;ожидали AggregateException&quot;</span><span class="op">);</span></span>
+<span id="cb34-43"><a href="#cb34-43" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb34-44"><a href="#cb34-44" aria-hidden="true" tabindex="-1"></a>        <span class="kw">catch</span> <span class="op">(</span>AggregateException error<span class="op">)</span></span>
+<span id="cb34-45"><a href="#cb34-45" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb34-46"><a href="#cb34-46" aria-hidden="true" tabindex="-1"></a>            Assert<span class="op">.</span><span class="fu">IsType</span><span class="op">&lt;</span>InvalidDataException<span class="op">&gt;(</span>error<span class="op">.</span><span class="fu">InnerException</span><span class="op">);</span></span>
+<span id="cb34-47"><a href="#cb34-47" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb34-48"><a href="#cb34-48" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb34-49"><a href="#cb34-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-50"><a href="#cb34-50" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb34-51"><a href="#cb34-51" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> async Task <span class="fu">Load_honours_cancellation</span><span class="op">()</span></span>
+<span id="cb34-52"><a href="#cb34-52" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb34-53"><a href="#cb34-53" aria-hidden="true" tabindex="-1"></a>        Report report <span class="op">=</span> <span class="fu">Parse</span><span class="op">(</span><span class="st">&quot;archive.csv:5000:1,2&quot;</span><span class="op">);</span></span>
+<span id="cb34-54"><a href="#cb34-54" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> <span class="dt">var</span> source <span class="op">=</span> <span class="kw">new</span> <span class="fu">CancellationTokenSource</span><span class="op">(</span><span class="dv">50</span><span class="op">);</span></span>
+<span id="cb34-55"><a href="#cb34-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-56"><a href="#cb34-56" aria-hidden="true" tabindex="-1"></a>        await Assert<span class="op">.</span><span class="fu">ThrowsAnyAsync</span><span class="op">&lt;</span>OperationCanceledException<span class="op">&gt;(</span></span>
+<span id="cb34-57"><a href="#cb34-57" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> ReportLoader<span class="op">.</span><span class="fu">LoadAsync</span><span class="op">(</span>report<span class="op">,</span> source<span class="op">.</span><span class="fu">Token</span><span class="op">));</span></span>
+<span id="cb34-58"><a href="#cb34-58" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb34-59"><a href="#cb34-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-60"><a href="#cb34-60" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">static</span> Report <span class="fu">Parse</span><span class="op">(</span><span class="dt">string</span> line<span class="op">)</span></span>
+<span id="cb34-61"><a href="#cb34-61" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb34-62"><a href="#cb34-62" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> Report<span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>line<span class="op">,</span> <span class="kw">out</span> Report report<span class="op">)</span></span>
+<span id="cb34-63"><a href="#cb34-63" aria-hidden="true" tabindex="-1"></a>            <span class="op">?</span> report</span>
+<span id="cb34-64"><a href="#cb34-64" aria-hidden="true" tabindex="-1"></a>            <span class="op">:</span> <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentException</span><span class="op">(</span>$<span class="st">&quot;строка не разобрана: {line}&quot;</span><span class="op">);</span></span>
+<span id="cb34-65"><a href="#cb34-65" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb34-66"><a href="#cb34-66" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb35"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> AsyncLoad<span class="op">;</span></span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> AsyncLoad<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> BatchTests</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">static</span> <span class="kw">readonly</span> Report<span class="op">[]</span> Small <span class="op">=</span></span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>        <span class="fu">Parse</span><span class="op">(</span><span class="st">&quot;a.csv:40:1,2&quot;</span><span class="op">),</span></span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a>        <span class="fu">Parse</span><span class="op">(</span><span class="st">&quot;b.csv:40:3&quot;</span><span class="op">),</span></span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a>        <span class="fu">Parse</span><span class="op">(</span><span class="st">&quot;c.csv:40:4,5&quot;</span><span class="op">),</span></span>
+<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">};</span></span>
+<span id="cb35-13"><a href="#cb35-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-14"><a href="#cb35-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb35-15"><a href="#cb35-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> async Task <span class="fu">Sequential_sums_all_reports</span><span class="op">()</span></span>
+<span id="cb35-16"><a href="#cb35-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-17"><a href="#cb35-17" aria-hidden="true" tabindex="-1"></a>        BatchResult result <span class="op">=</span></span>
+<span id="cb35-18"><a href="#cb35-18" aria-hidden="true" tabindex="-1"></a>            await Batch<span class="op">.</span><span class="fu">SequentialAsync</span><span class="op">(</span>Small<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">);</span></span>
+<span id="cb35-19"><a href="#cb35-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-20"><a href="#cb35-20" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">3</span><span class="op">,</span> result<span class="op">.</span><span class="fu">Files</span><span class="op">.</span><span class="fu">Count</span><span class="op">);</span></span>
+<span id="cb35-21"><a href="#cb35-21" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">5</span><span class="op">,</span> result<span class="op">.</span><span class="fu">TotalRows</span><span class="op">);</span></span>
+<span id="cb35-22"><a href="#cb35-22" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">15</span><span class="op">,</span> result<span class="op">.</span><span class="fu">TotalSum</span><span class="op">);</span></span>
+<span id="cb35-23"><a href="#cb35-23" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb35-24"><a href="#cb35-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-25"><a href="#cb35-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb35-26"><a href="#cb35-26" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> async Task <span class="fu">Parallel_gives_the_same_totals</span><span class="op">()</span></span>
+<span id="cb35-27"><a href="#cb35-27" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-28"><a href="#cb35-28" aria-hidden="true" tabindex="-1"></a>        BatchResult result <span class="op">=</span></span>
+<span id="cb35-29"><a href="#cb35-29" aria-hidden="true" tabindex="-1"></a>            await Batch<span class="op">.</span><span class="fu">ParallelAsync</span><span class="op">(</span>Small<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">);</span></span>
+<span id="cb35-30"><a href="#cb35-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-31"><a href="#cb35-31" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">3</span><span class="op">,</span> result<span class="op">.</span><span class="fu">Files</span><span class="op">.</span><span class="fu">Count</span><span class="op">);</span></span>
+<span id="cb35-32"><a href="#cb35-32" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">5</span><span class="op">,</span> result<span class="op">.</span><span class="fu">TotalRows</span><span class="op">);</span></span>
+<span id="cb35-33"><a href="#cb35-33" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">15</span><span class="op">,</span> result<span class="op">.</span><span class="fu">TotalSum</span><span class="op">);</span></span>
+<span id="cb35-34"><a href="#cb35-34" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb35-35"><a href="#cb35-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-36"><a href="#cb35-36" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb35-37"><a href="#cb35-37" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> async Task <span class="fu">Parallel_finishes_faster_than_sequential</span><span class="op">()</span></span>
+<span id="cb35-38"><a href="#cb35-38" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-39"><a href="#cb35-39" aria-hidden="true" tabindex="-1"></a>        BatchResult sequential <span class="op">=</span></span>
+<span id="cb35-40"><a href="#cb35-40" aria-hidden="true" tabindex="-1"></a>            await Batch<span class="op">.</span><span class="fu">SequentialAsync</span><span class="op">(</span>Small<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">);</span></span>
+<span id="cb35-41"><a href="#cb35-41" aria-hidden="true" tabindex="-1"></a>        BatchResult parallel <span class="op">=</span></span>
+<span id="cb35-42"><a href="#cb35-42" aria-hidden="true" tabindex="-1"></a>            await Batch<span class="op">.</span><span class="fu">ParallelAsync</span><span class="op">(</span>Small<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">);</span></span>
+<span id="cb35-43"><a href="#cb35-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-44"><a href="#cb35-44" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>parallel<span class="op">.</span><span class="fu">ElapsedMs</span> <span class="op">&lt;</span> sequential<span class="op">.</span><span class="fu">ElapsedMs</span><span class="op">);</span></span>
+<span id="cb35-45"><a href="#cb35-45" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb35-46"><a href="#cb35-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-47"><a href="#cb35-47" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb35-48"><a href="#cb35-48" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> async Task <span class="fu">WhenAny_returns_the_fastest_report</span><span class="op">()</span></span>
+<span id="cb35-49"><a href="#cb35-49" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-50"><a href="#cb35-50" aria-hidden="true" tabindex="-1"></a>        Report<span class="op">[]</span> reports <span class="op">=</span></span>
+<span id="cb35-51"><a href="#cb35-51" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb35-52"><a href="#cb35-52" aria-hidden="true" tabindex="-1"></a>            <span class="fu">Parse</span><span class="op">(</span><span class="st">&quot;slow.csv:300:1&quot;</span><span class="op">),</span></span>
+<span id="cb35-53"><a href="#cb35-53" aria-hidden="true" tabindex="-1"></a>            <span class="fu">Parse</span><span class="op">(</span><span class="st">&quot;fast.csv:20:2&quot;</span><span class="op">),</span></span>
+<span id="cb35-54"><a href="#cb35-54" aria-hidden="true" tabindex="-1"></a>        <span class="op">};</span></span>
+<span id="cb35-55"><a href="#cb35-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-56"><a href="#cb35-56" aria-hidden="true" tabindex="-1"></a>        LoadedReport first <span class="op">=</span></span>
+<span id="cb35-57"><a href="#cb35-57" aria-hidden="true" tabindex="-1"></a>            await Batch<span class="op">.</span><span class="fu">FirstLoadedAsync</span><span class="op">(</span>reports<span class="op">,</span> CancellationToken<span class="op">.</span><span class="fu">None</span><span class="op">);</span></span>
+<span id="cb35-58"><a href="#cb35-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-59"><a href="#cb35-59" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;fast.csv&quot;</span><span class="op">,</span> first<span class="op">.</span><span class="fu">Name</span><span class="op">);</span></span>
+<span id="cb35-60"><a href="#cb35-60" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb35-61"><a href="#cb35-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-62"><a href="#cb35-62" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">static</span> Report <span class="fu">Parse</span><span class="op">(</span><span class="dt">string</span> line<span class="op">)</span></span>
+<span id="cb35-63"><a href="#cb35-63" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-64"><a href="#cb35-64" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> Report<span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>line<span class="op">,</span> <span class="kw">out</span> Report report<span class="op">)</span></span>
+<span id="cb35-65"><a href="#cb35-65" aria-hidden="true" tabindex="-1"></a>            <span class="op">?</span> report</span>
+<span id="cb35-66"><a href="#cb35-66" aria-hidden="true" tabindex="-1"></a>            <span class="op">:</span> <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentException</span><span class="op">(</span>$<span class="st">&quot;строка не разобрана: {line}&quot;</span><span class="op">);</span></span>
+<span id="cb35-67"><a href="#cb35-67" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb35-68"><a href="#cb35-68" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Шаблон <code>net10.0</code> подключает пространство <code>Xunit</code> глобально, поэтому <code>[Fact]</code> и <code>Assert</code> видны без отдельной директивы.</p>
+<div class="sourceCode" id="cb36"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Practice08.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Passed!  - Failed:     0, Passed:    18, Skipped:     0, Total:    18,
+Duration: 1 s - AsyncLoad.Tests.dll (net10.0)</code></pre>
+<p>В консоли итоговая строка печатается одной строкой; здесь она перенесена, чтобы не выходить за 80 знаков.</p>
+<p><strong>Проверка:</strong> в строке <code>Passed!</code> стоит <code>Failed: 0</code> и <code>Passed: 18</code>; код возврата <code>dotnet test</code> равен 0. Восемнадцать тестов складываются из восьми случаев <code>[Theory]</code> и десяти <code>[Fact]</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p8/step-08.png" alt="Фактический прогон: тесты эталона зелёные" />
+<figcaption aria-hidden="true">Фактический прогон: тесты эталона зелёные</figcaption>
+</figure>
+<p>На снимке фактический вывод <code>dotnet test</code> для решения практики: одна тестовая сборка, восемнадцать пройденных тестов, ноль упавших.</p>
+<p><strong>Если пошло не так:</strong> сообщение <code>CS0246</code> про тип <code>Batch</code> означает, что не выполнена команда <code>dotnet add</code> со словом <code>reference</code>; красный тест <code>Parallel_finishes_faster_than_sequential</code> на быстрой машине говорит о том, что задержки в <code>Small</code> слишком малы — увеличьте их до 100 мс. Если сборка выдаёт предупреждение <code>xUnit1031</code> на <code>.Result</code>, в тесте нет строк <code>#pragma warning disable xUnit1031</code> и <code>restore</code>: анализатор не знает, что блокирующее ожидание здесь — предмет проверки.</p>
+<h2 id="варианты-заданий">Варианты заданий</h2>
+<p>Контракт во всех вариантах один: манифест из трёх строк вида <code>имя:задержка:строки</code>, загрузка через <code>Task.Delay</code>, суммирование через <code>Task.Run</code>, отмена по таймауту 250 мс и сравнение <code>await</code> с <code>.Result</code>. Меняются предметная область и набор файлов в манифесте. Столбец «Ожидаемый результат» показывает итог последовательной загрузки и время параллельной.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>№</th>
+<th>Данные и предметная область</th>
+<th>Ожидаемый результат для данных варианта</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Склад стройматериалов: <code>goods.csv:300:10,20,30</code>, <code>stock.csv:100:5,5</code>, <code>visits.csv:200:1,2,3</code></td>
+<td>строк 8, сумма 76; 600 мс и 300 мс</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Аптека: <code>sales.csv:150:4,6</code>, <code>stock.csv:250:3</code>, <code>orders.csv:50:2,2,2</code></td>
+<td>строк 6, сумма 19; 450 мс и 250 мс</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Библиотека: <code>books.csv:200:7,3</code>, <code>readers.csv:100:1</code>, <code>loans.csv:400:5,5,5</code></td>
+<td>строк 6, сумма 26; 700 мс и 400 мс</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Автосервис: <code>work.csv:120:9,1</code>, <code>parts.csv:260:4</code>, <code>pay.csv:80:6,6</code></td>
+<td>строк 5, сумма 26; 460 мс и 260 мс</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Кофейня: <code>day.csv:90:3,7</code>, <code>week.csv:310:5</code>, <code>month.csv:180:2,8,10</code></td>
+<td>строк 6, сумма 35; 580 мс и 310 мс</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Поликлиника: <code>receipts.csv:240:2,4,6</code>, <code>visits.csv:60:1</code>, <code>plans.csv:300:9</code></td>
+<td>строк 5, сумма 22; 600 мс и 300 мс</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Университет: <code>exams.csv:180:5,5</code>, <code>scores.csv:220:4,4</code>, <code>plans.csv:140:6</code></td>
+<td>строк 5, сумма 24; 540 мс и 220 мс</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Логистика: <code>trips.csv:350:8</code>, <code>routes.csv:150:2,2</code>, <code>fuel.csv:200:3,4</code></td>
+<td>строк 5, сумма 19; 700 мс и 350 мс</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Банк: <code>payments.csv:120:7,7,7</code>, <code>limits.csv:280:1</code>, <code>fees.csv:160:2</code></td>
+<td>строк 5, сумма 24; 560 мс и 280 мс</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Типография: <code>orders.csv:210:4,4</code>, <code>paper.csv:90:6</code>, <code>ink.csv:130:5,5</code></td>
+<td>строк 5, сумма 24; 430 мс и 210 мс</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>Ферма: <code>milk.csv:300:12</code>, <code>feed.csv:120:3,3</code>, <code>herd.csv:180:4,4</code></td>
+<td>строк 5, сумма 26; 600 мс и 300 мс</td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td>Телеком: <code>calls.csv:160:9,1</code>, <code>sms.csv:240:2</code>, <code>traffic.csv:80:3,3,3</code></td>
+<td>строк 6, сумма 21; 480 мс и 240 мс</td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td>Школа: <code>grades.csv:140:5,4,3</code>, <code>classes.csv:260:2</code>, <code>parents.csv:100:1,1</code></td>
+<td>строк 6, сумма 16; 500 мс и 260 мс</td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td>Кинотеатр: <code>tickets.csv:220:6,6</code>, <code>halls.csv:340:1</code>, <code>snacks.csv:120:4,4</code></td>
+<td>строк 5, сумма 21; 680 мс и 340 мс</td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td>ЖКХ: <code>meters.csv:110:8,2</code>, <code>bills.csv:290:5</code>, <code>payments.csv:170:7,3</code></td>
+<td>строк 5, сумма 25; 570 мс и 290 мс</td>
+</tr>
+</tbody>
+</table>
+<p>Приёмочный критерий варианта: программа, запущенная на манифесте своего варианта, печатает то же число строк и ту же сумму, а параллельное время примерно равно самой долгой задержке набора; команда <code>dotnet test Practice08.slnx --nologo -v q</code> остаётся зелёной.</p>
+<h2 id="критерии-оценки">Критерии оценки</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Критерий</th>
+<th>Баллы</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Решение собирается, режим <code>manifest</code> печатает разбор манифеста</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td><code>TryParse</code> отклоняет испорченные строки и узнаёт пометку «ошибка»</td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>Последовательная загрузка через <code>await</code> в цикле и <code>Stopwatch</code></td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td><code>Task.WhenAll</code> даёт тот же итог при меньшем времени</td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td><code>Task.WhenAny</code> возвращает первым самый быстрый отчёт</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>Отмена через <code>CancellationTokenSource</code> даёт <code>OperationCanceledException</code></td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>Разница <code>await</code> и <code>.Result</code> показана на повреждённом отчёте</td>
+<td>5</td>
+</tr>
+<tr class="even">
+<td>Тесты добавлены, <code>dotnet test</code> зелёный, не меньше шести тестов</td>
+<td>10</td>
+</tr>
+</tbody>
+</table>
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Почему <code>await Task.Delay</code> не занимает поток пула, а <code>Thread.Sleep</code> занимает?</li>
+<li>Почему параллельная загрузка трёх отчётов занимает около 300 мс, а не около 600?</li>
+<li>Чем <code>Task.WhenAny</code> отличается от <code>Task.WhenAll</code> и когда нужен каждый?</li>
+<li>Почему <code>await</code> пробрасывает <code>InvalidDataException</code>, а <code>.Result</code> — <code>AggregateException</code>, и чем опасно <code>.Result</code> в потоке интерфейса?</li>
+<li>Что произойдёт, если передать в <code>LoadAsync</code> токен с уже истёкшим таймаутом, и почему отмена сработает раньше задержки?</li>
+</ol>
+<h2 id="требования-к-репозиторию">Требования к репозиторию</h2>
+<ul>
+<li>Проекты <code>src/AsyncLoad</code> и <code>tests/AsyncLoad.Tests</code> в решении <code>Practice08.slnx</code>.</li>
+<li><code>dotnet build</code> и <code>dotnet test</code> проходят без ошибок.</li>
+<li>В <code>README.md</code> указаны номер варианта, манифест варианта и команда запуска.</li>
+<li>Сообщения программы написаны по-русски и объясняют, что происходит с загрузкой; это результат ОК 5.</li>
+</ul>
+<h2 id="материалы">Материалы</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/">Асинхронное программирование в C#</a> — <code>async</code>, <code>await</code> и возвращаемые типы.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/async-scenarios">Сценарии асинхронного программирования</a> — когда ждать набор задач, а когда первую.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/api/system.threading.thread">Класс Thread</a> — сравнение потока с задачей из пула.</li>
+<li>Эталон решения есть у преподавателя: <code>solutions/practice-08/</code>.</li>
+</ul>
+
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>

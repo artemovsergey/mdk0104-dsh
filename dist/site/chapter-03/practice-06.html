@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Создание и управление потоками</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<h1 id="практическая-работа-6.-создание-и-управление-потоками">Практическая работа 6. Создание и управление потоками</h1>
+<p><strong>Тема:</strong> поток <code>Thread</code>, запуск <code>Start</code> и ожидание <code>Join</code>, передача заказа в поток параметром, состояния потока, замер времени одного заказа и набора, пул потоков через <code>Task.Run</code> и расчёт ускорения на обработке заказов. <strong>Аудитория:</strong> группа ИБ-243, 3 курс, 5 семестр. <strong>Время:</strong> 2 часа. <strong>Пререквизиты:</strong> лекция 4 «Основы многопоточности и асинхронности» — разделы 2, 3 и 4: поток, <code>Start</code>, <code>Join</code>, <code>lock</code>, задача <code>Task</code> и пул потоков; раздел 5: <code>Stopwatch</code> и разница между занятым и свободным потоком.</p>
+<h2 id="цель-работы">Цель работы</h2>
+<p>Написать консольную программу обработки заказов. Каждый заказ занимает своё время: один склад собирают 300 мс, другой 150 мс. Программа показывает, в каком состоянии находится поток, передаёт заказ в поток, замеряет время обработки одного заказа, затем обрабатывает весь набор тремя способами — по очереди, отдельным потоком на заказ и через пул <code>Task.Run</code> — и печатает время каждого способа вместе с ускорением.</p>
+<h2 id="что-должно-получиться">Что должно получиться</h2>
+<p>К концу занятия в вашем репозитории лежит решение <code>Practice06.slnx</code> с проектами <code>src/Threads</code> и <code>tests/Threads.Tests</code>; <code>dotnet test</code> заканчивается строкой <code>Passed!</code>, а на аргументы <code>ЗК-01:300 ЗК-02:150 ЗК-03:500</code> программа печатает число заказов, три состояния пробного потока, время одного заказа и три строки с временем: последовательно, потоками и через пул.</p>
+<h2 id="теоретическая-часть">Теоретическая часть</h2>
+<p>Поток — это последовательность выполнения команд внутри процесса. Пока поток один, порядок строк в программе совпадает с порядком работы. Как только потоков несколько, две вещи перестают быть очевидными: когда поток закончил и кто именно из потоков пишет в общий список.</p>
+<p>Из лекции 4 нужны четыре инструмента. Поток создаётся объектом <code>Thread</code>, запускается методом <code>Start</code> и дожидается методом <code>Join</code>; без <code>Join</code> основной поток читает результат раньше, чем рабочий его посчитает. Общий список пополняют под <code>lock</code>, иначе два потока одновременно меняют одну коллекцию. Работу через пул ставят методом <code>Task.Run</code>, а ждут набор задач через <code>Task.WaitAll</code>. Время измеряют <code>Stopwatch</code>: <code>StartNew</code> запускает отсчёт, <code>ElapsedMilliseconds</code> отдаёт прошедшие миллисекунды.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Вопрос</th>
+<th><code>Thread</code></th>
+<th><code>Task.Run</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Что стоит запуск</td>
+<td>новый поток ОС на каждый заказ</td>
+<td>только запись в очередь пула</td>
+</tr>
+<tr class="even">
+<td>Сколько потоков на 4 заказа</td>
+<td>четыре, по одному на заказ</td>
+<td>сколько выделит пул</td>
+</tr>
+<tr class="odd">
+<td>Когда ждать результат</td>
+<td><code>Join</code></td>
+<td><code>await</code> задачи или <code>Task.WaitAll</code></td>
+</tr>
+</tbody>
+</table>
+<p>Свойство <code>ThreadState</code> показывает, на каком этапе жизненного цикла поток: <code>Unstarted</code> до <code>Start</code>, <code>WaitSleepJoin</code> пока тело спит в <code>Thread.Sleep</code>, <code>Stopped</code> после <code>Join</code>. Это не украшение вывода, а способ увидеть, что <code>Join</code> действительно дождался конца работы, а не просто пропустил строку.</p>
+<h2 id="пошаговая-реализация">Пошаговая реализация</h2>
+<h3 id="шаг-1.-создать-решение-и-консольный-проект">Шаг 1. Создать решение и консольный проект</h3>
+<p><strong>Зачем:</strong> решение связывает консольную программу и проект тестов, чтобы одна команда проверяла оба проекта.</p>
+<p><strong>Выполните:</strong></p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new sln <span class="at">-n</span> Practice06</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new console <span class="at">-o</span> src/Threads <span class="at">-f</span> net10.0</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice06.slnx add src/Threads/Threads.csproj</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;Solution File&quot; was created successfully.
+The template &quot;Console App&quot; was created successfully.
+Project `src/Threads/Threads.csproj` added to the solution.</code></pre>
+<p><strong>Проверка:</strong> команда <code>dotnet sln Practice06.slnx list</code> перечисляет один проект — <code>src/Threads/Threads.csproj</code>; рядом лежит файл <code>Practice06.slnx</code>, а не <code>Practice06.sln</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p6/step-01.png" alt="Фактический прогон: список проектов решения после создания" />
+<figcaption aria-hidden="true">Фактический прогон: список проектов решения после создания</figcaption>
+</figure>
+<p>На снимке фактический вывод <code>dotnet sln list</code> после шага: в решении ровно один проект, тестовый появится только в шаге 7.</p>
+<p><strong>Если пошло не так:</strong> <code>MSBUILD : error MSB1003</code> означает, что команда запущена в каталоге без файла решения; <code>NETSDK1045</code> — что установленный SDK старее платформы <code>net10.0</code>.</p>
+<h3 id="шаг-2.-разобрать-заказы-из-аргументов-командной-строки">Шаг 2. Разобрать заказы из аргументов командной строки</h3>
+<p><strong>Зачем:</strong> заказы приходят снаружи, строкой вида <code>ЗК-01:300</code>, и испорченная строка не должна ронять программу до первого потока.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/Threads/Order.cs</code> с типом заказа и разбором строки.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Threads<span class="op">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">readonly</span> record <span class="kw">struct</span> <span class="fu">Order</span><span class="op">(</span><span class="dt">string</span> Id<span class="op">,</span> <span class="dt">int</span> DurationMs<span class="op">);</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> OrderParser</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">const</span> <span class="dt">int</span> MaxDurationMs <span class="op">=</span> <span class="dv">60</span>_000<span class="op">;</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> <span class="dt">bool</span> <span class="fu">TryParse</span><span class="op">(</span><span class="dt">string</span><span class="op">?</span> text<span class="op">,</span> <span class="kw">out</span> Order order<span class="op">)</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        order <span class="op">=</span> <span class="kw">default</span><span class="op">;</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>text<span class="op">))</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span> colon <span class="op">=</span> text<span class="op">.</span><span class="fu">LastIndexOf</span><span class="op">(</span><span class="ch">&#39;:&#39;</span><span class="op">);</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>colon <span class="op">&lt;=</span> <span class="dv">0</span> <span class="op">||</span> colon <span class="op">==</span> text<span class="op">.</span><span class="fu">Length</span> <span class="op">-</span> <span class="dv">1</span><span class="op">)</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span> id <span class="op">=</span> text<span class="op">[..</span><span class="fu">colon</span><span class="op">].</span><span class="fu">Trim</span><span class="op">();</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span> durationText <span class="op">=</span> text<span class="op">[(</span>colon <span class="op">+</span> <span class="dv">1</span><span class="op">)..].</span><span class="fu">Trim</span><span class="op">();</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>id<span class="op">.</span><span class="fu">Length</span> <span class="op">==</span> <span class="dv">0</span> <span class="op">||</span> <span class="op">!</span><span class="dt">int</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>durationText<span class="op">,</span> <span class="kw">out</span> <span class="dt">int</span> duration<span class="op">))</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>duration <span class="op">&lt;</span> <span class="dv">0</span> <span class="op">||</span> duration <span class="op">&gt;</span> MaxDurationMs<span class="op">)</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>        order <span class="op">=</span> <span class="kw">new</span> <span class="fu">Order</span><span class="op">(</span>id<span class="op">,</span> duration<span class="op">);</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> замените содержимое <code>src/Threads/Program.cs</code> на текст ниже.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Threads<span class="op">;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">OutputEncoding</span> <span class="op">=</span> System<span class="op">.</span><span class="fu">Text</span><span class="op">.</span><span class="fu">Encoding</span><span class="op">.</span><span class="fu">UTF8</span><span class="op">;</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> orders <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>Order<span class="op">&gt;();</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span><span class="dt">string</span> argument <span class="kw">in</span> args<span class="op">)</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>OrderParser<span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>argument<span class="op">,</span> <span class="kw">out</span> Order order<span class="op">))</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>        orders<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>order<span class="op">);</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">else</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;отклонён аргумент: «{argument}»&quot;</span><span class="op">);</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="op">(</span>orders<span class="op">.</span><span class="fu">Count</span> <span class="op">==</span> <span class="dv">0</span><span class="op">)</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;Заказы задаются аргументами вида «ЗК-01:300».&quot;</span><span class="op">);</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> <span class="dv">1</span><span class="op">;</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> total <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span>Order order <span class="kw">in</span> orders<span class="op">)</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>    total <span class="op">+=</span> order<span class="op">.</span><span class="fu">DurationMs</span><span class="op">;</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>    $<span class="st">&quot;заказов: {orders.Count}, суммарная обработка: {total} мс&quot;</span><span class="op">);</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a><span class="kw">return</span> <span class="dv">0</span><span class="op">;</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Threads <span class="at">--</span> ЗК-01:300 ЗК-02:150 быстро ЗК-03:500</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>отклонён аргумент: «быстро»
+заказов: 3, суммарная обработка: 950 мс</code></pre>
+<p><strong>Проверка:</strong> слово <code>быстро</code> попало в отклонённые, три годных аргумента сложились в 950 мс (300 + 150 + 500); строка <code>Unhandled exception</code> в консоли отсутствует, код возврата 0.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p6/step-02.png" alt="Фактический прогон: три заказа приняты, один аргумент отклонён" />
+<figcaption aria-hidden="true">Фактический прогон: три заказа приняты, один аргумент отклонён</figcaption>
+</figure>
+<p>На снимке фактический запуск программы с четырьмя аргументами: один отклонён, три заказа сложились в 950 мс.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0246</code> про тип <code>Order</code> означает, что в <code>Program.cs</code> нет <code>using Threads;</code>. Если аргумент <code>ЗК-01:300</code> отклонён, проверьте <code>LastIndexOf(':')</code>: без двоеточия разбор возвращает <code>false</code>, а отрицательная длительность отсекается условием <code>duration &lt; 0</code>.</p>
+<h3 id="шаг-3.-запустить-поток-и-посмотреть-его-состояния">Шаг 3. Запустить поток и посмотреть его состояния</h3>
+<p><strong>Зачем:</strong> <code>Join</code> из лекции выглядит как обычная строка, и без наблюдения за <code>ThreadState</code> невозможно убедиться, что он действительно ждёт.</p>
+<p><strong>Выполните:</strong> добавьте в конец <code>Program.cs</code> перед <code>return 0;</code> запуск пробного потока, который спит столько же, сколько первый заказ.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> probe <span class="op">=</span> <span class="kw">new</span> <span class="fu">Thread</span><span class="op">(()</span> <span class="op">=&gt;</span> Thread<span class="op">.</span><span class="fu">Sleep</span><span class="op">(</span>orders<span class="op">[</span><span class="dv">0</span><span class="op">].</span><span class="fu">DurationMs</span><span class="op">));</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;до Start: {probe.ThreadState}&quot;</span><span class="op">);</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>probe<span class="op">.</span><span class="fu">Start</span><span class="op">();</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>Thread<span class="op">.</span><span class="fu">Sleep</span><span class="op">(</span><span class="dv">30</span><span class="op">);</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;во время работы: {probe.ThreadState}&quot;</span><span class="op">);</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>probe<span class="op">.</span><span class="fu">Join</span><span class="op">();</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;после Join: {probe.ThreadState}&quot;</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Threads <span class="at">--</span> ЗК-01:300 ЗК-02:150 быстро ЗК-03:500</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>отклонён аргумент: «быстро»
+заказов: 3, суммарная обработка: 950 мс
+до Start: Unstarted
+во время работы: WaitSleepJoin
+после Join: Stopped</code></pre>
+<p><strong>Проверка:</strong> до <code>Start</code> поток в состоянии <code>Unstarted</code>, пока он спит — <code>WaitSleepJoin</code>, после <code>Join</code> — <code>Stopped</code>. Между строкой <code>во время работы</code> и строкой <code>после Join</code> проходит около 270 мс: столько осталось от 300 мс сна после паузы в 30 мс, и это видно по часам терминала.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p6/step-03.png" alt="Фактический прогон: три состояния пробного потока" />
+<figcaption aria-hidden="true">Фактический прогон: три состояния пробного потока</figcaption>
+</figure>
+<p>На снимке фактический прогон после шага 3: две строки разбора и три состояния потока по порядку.</p>
+<p><strong>Если пошло не так:</strong> если третья строка показывает <code>Running</code> вместо <code>Stopped</code>, вызов <code>Join</code> потерялся и вы читаете состояние живого потока. <code>Thread.Sleep(30)</code> в основном потоке нужен, чтобы дать рабочему потоку дойти до сна; без него состояние иногда читается как <code>Running</code>.</p>
+<h3 id="шаг-4.-передать-заказ-в-поток-и-замерить-один-заказ">Шаг 4. Передать заказ в поток и замерить один заказ</h3>
+<p><strong>Зачем:</strong> заказ нужно доставить в тело потока, а время работы надо измерить прибором, а не «на глаз»: <code>Stopwatch</code> из лекции даёт миллисекунды.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/Threads/OrderProcessor.cs</code> с обработкой заказа и квитанцией, в которой записан номер потока.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Threads<span class="op">;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">readonly</span> record <span class="kw">struct</span> <span class="fu">Receipt</span><span class="op">(</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span> Id<span class="op">,</span> <span class="dt">int</span> DurationMs<span class="op">,</span> <span class="dt">int</span> ThreadId<span class="op">);</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> OrderProcessor</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> Receipt <span class="fu">Process</span><span class="op">(</span>Order order<span class="op">)</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>order<span class="op">.</span><span class="fu">DurationMs</span> <span class="op">&lt;</span> <span class="dv">0</span><span class="op">)</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>            <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span><span class="fu">nameof</span><span class="op">(</span>order<span class="op">));</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>        Thread<span class="op">.</span><span class="fu">Sleep</span><span class="op">(</span>order<span class="op">.</span><span class="fu">DurationMs</span><span class="op">);</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">new</span> <span class="fu">Receipt</span><span class="op">(</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>            order<span class="op">.</span><span class="fu">Id</span><span class="op">,</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>            order<span class="op">.</span><span class="fu">DurationMs</span><span class="op">,</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>            Environment<span class="op">.</span><span class="fu">CurrentManagedThreadId</span><span class="op">);</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> добавьте первой строкой в <code>Program.cs</code> директиву <code>using System.Diagnostics;</code> и вставьте перед <code>return 0;</code> замер одного заказа.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>Receipt<span class="op">?</span> first <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> timer <span class="op">=</span> Stopwatch<span class="op">.</span><span class="fu">StartNew</span><span class="op">();</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> worker <span class="op">=</span> <span class="kw">new</span> <span class="fu">Thread</span><span class="op">(</span>state <span class="op">=&gt;</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    first <span class="op">=</span> OrderProcessor<span class="op">.</span><span class="fu">Process</span><span class="op">((</span>Order<span class="op">)</span>state<span class="op">!);</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="op">});</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>worker<span class="op">.</span><span class="fu">Start</span><span class="op">(</span>orders<span class="op">[</span><span class="dv">0</span><span class="op">]);</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>worker<span class="op">.</span><span class="fu">Join</span><span class="op">();</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>timer<span class="op">.</span><span class="fu">Stop</span><span class="op">();</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    $<span class="st">&quot;один заказ {first!.Value.Id}: {timer.ElapsedMilliseconds} мс, &quot;</span> <span class="op">+</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    $<span class="st">&quot;поток {first.Value.ThreadId}, &quot;</span> <span class="op">+</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>    $<span class="st">&quot;главный поток {Environment.CurrentManagedThreadId}&quot;</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Threads <span class="at">--</span> ЗК-01:300 ЗК-02:150 быстро ЗК-03:500</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>отклонён аргумент: «быстро»
+заказов: 3, суммарная обработка: 950 мс
+до Start: Unstarted
+во время работы: WaitSleepJoin
+после Join: Stopped
+один заказ ЗК-01: 301 мс, поток 5, главный поток 1</code></pre>
+<p><strong>Проверка:</strong> номер потока после слова <code>поток</code> не равен номеру главного потока, а время заказа близко к 300 мс длительности <code>ЗК-01</code>. Часы <code>Stopwatch</code> запущены до <code>Start</code> и остановлены после <code>Join</code>, поэтому в 301 мс входят и запуск потока, и ожидание.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p6/step-04.png" alt="Фактический прогон: заказ обработан в отдельном потоке" />
+<figcaption aria-hidden="true">Фактический прогон: заказ обработан в отдельном потоке</figcaption>
+</figure>
+<p>На снимке фактический прогон после шага 4: последняя строка показывает время одного заказа и номера двух разных потоков.</p>
+<p><strong>Если пошло не так:</strong> если время заказа равно нулю, часы запущены после <code>Join</code>; если слова <code>поток</code> нет в выводе, <code>Process</code> вызван в главном потоке, а <code>Start</code> с параметром остался без тела вида <code>state =&gt;</code>.</p>
+<h3 id="шаг-5.-замерить-последовательную-обработку-и-обработку-потоками">Шаг 5. Замерить последовательную обработку и обработку потоками</h3>
+<p><strong>Зачем:</strong> именно сравнение двух замеров показывает, что даёт второй поток: число миллисекунд и отношение, которое мы называем ускорением.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/Threads/OrderBatch.cs</code> с результатом набора, последовательным проходом, обработкой потоками и расчётом ускорения.</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> System<span class="op">.</span><span class="fu">Diagnostics</span><span class="op">;</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Threads<span class="op">;</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> record <span class="fu">BatchResult</span><span class="op">(</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    IReadOnlyList<span class="op">&lt;</span>Receipt<span class="op">&gt;</span> Receipts<span class="op">,</span> TimeSpan Elapsed<span class="op">)</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">long</span> ElapsedMilliseconds <span class="op">=&gt;</span> <span class="op">(</span><span class="dt">long</span><span class="op">)</span>Elapsed<span class="op">.</span><span class="fu">TotalMilliseconds</span><span class="op">;</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> ThreadCount <span class="op">=&gt;</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>        Receipts<span class="op">.</span><span class="fu">Select</span><span class="op">(</span>receipt <span class="op">=&gt;</span> receipt<span class="op">.</span><span class="fu">ThreadId</span><span class="op">).</span><span class="fu">Distinct</span><span class="op">().</span><span class="fu">Count</span><span class="op">();</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> OrderBatch</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> BatchResult <span class="fu">RunSequential</span><span class="op">(</span>IReadOnlyList<span class="op">&lt;</span>Order<span class="op">&gt;</span> orders<span class="op">)</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> watch <span class="op">=</span> Stopwatch<span class="op">.</span><span class="fu">StartNew</span><span class="op">();</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> receipts <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>Receipt<span class="op">&gt;(</span>orders<span class="op">.</span><span class="fu">Count</span><span class="op">);</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>        <span class="kw">foreach</span> <span class="op">(</span>Order order <span class="kw">in</span> orders<span class="op">)</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>            receipts<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>OrderProcessor<span class="op">.</span><span class="fu">Process</span><span class="op">(</span>order<span class="op">));</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>        watch<span class="op">.</span><span class="fu">Stop</span><span class="op">();</span></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">new</span> <span class="fu">BatchResult</span><span class="op">(</span>receipts<span class="op">,</span> watch<span class="op">.</span><span class="fu">Elapsed</span><span class="op">);</span></span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> BatchResult <span class="fu">RunWithThreads</span><span class="op">(</span>IReadOnlyList<span class="op">&lt;</span>Order<span class="op">&gt;</span> orders<span class="op">)</span></span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> watch <span class="op">=</span> Stopwatch<span class="op">.</span><span class="fu">StartNew</span><span class="op">();</span></span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> receipts <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>Receipt<span class="op">&gt;(</span>orders<span class="op">.</span><span class="fu">Count</span><span class="op">);</span></span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> gate <span class="op">=</span> <span class="kw">new</span> <span class="dt">object</span><span class="op">();</span></span>
+<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> workers <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>Thread<span class="op">&gt;(</span>orders<span class="op">.</span><span class="fu">Count</span><span class="op">);</span></span>
+<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a>        <span class="kw">foreach</span> <span class="op">(</span>Order order <span class="kw">in</span> orders<span class="op">)</span></span>
+<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb15-25"><a href="#cb15-25" aria-hidden="true" tabindex="-1"></a>            Order current <span class="op">=</span> order<span class="op">;</span></span>
+<span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a>            <span class="dt">var</span> worker <span class="op">=</span> <span class="kw">new</span> <span class="fu">Thread</span><span class="op">(()</span> <span class="op">=&gt;</span></span>
+<span id="cb15-27"><a href="#cb15-27" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
+<span id="cb15-28"><a href="#cb15-28" aria-hidden="true" tabindex="-1"></a>                Receipt receipt <span class="op">=</span> OrderProcessor<span class="op">.</span><span class="fu">Process</span><span class="op">(</span>current<span class="op">);</span></span>
+<span id="cb15-29"><a href="#cb15-29" aria-hidden="true" tabindex="-1"></a>                <span class="kw">lock</span> <span class="op">(</span>gate<span class="op">)</span></span>
+<span id="cb15-30"><a href="#cb15-30" aria-hidden="true" tabindex="-1"></a>                <span class="op">{</span></span>
+<span id="cb15-31"><a href="#cb15-31" aria-hidden="true" tabindex="-1"></a>                    receipts<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>receipt<span class="op">);</span></span>
+<span id="cb15-32"><a href="#cb15-32" aria-hidden="true" tabindex="-1"></a>                <span class="op">}</span></span>
+<span id="cb15-33"><a href="#cb15-33" aria-hidden="true" tabindex="-1"></a>            <span class="op">});</span></span>
+<span id="cb15-34"><a href="#cb15-34" aria-hidden="true" tabindex="-1"></a>            workers<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>worker<span class="op">);</span></span>
+<span id="cb15-35"><a href="#cb15-35" aria-hidden="true" tabindex="-1"></a>            worker<span class="op">.</span><span class="fu">Start</span><span class="op">();</span></span>
+<span id="cb15-36"><a href="#cb15-36" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb15-37"><a href="#cb15-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-38"><a href="#cb15-38" aria-hidden="true" tabindex="-1"></a>        <span class="kw">foreach</span> <span class="op">(</span>Thread worker <span class="kw">in</span> workers<span class="op">)</span></span>
+<span id="cb15-39"><a href="#cb15-39" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb15-40"><a href="#cb15-40" aria-hidden="true" tabindex="-1"></a>            worker<span class="op">.</span><span class="fu">Join</span><span class="op">();</span></span>
+<span id="cb15-41"><a href="#cb15-41" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb15-42"><a href="#cb15-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-43"><a href="#cb15-43" aria-hidden="true" tabindex="-1"></a>        watch<span class="op">.</span><span class="fu">Stop</span><span class="op">();</span></span>
+<span id="cb15-44"><a href="#cb15-44" aria-hidden="true" tabindex="-1"></a>        receipts<span class="op">.</span><span class="fu">Sort</span><span class="op">((</span>left<span class="op">,</span> right<span class="op">)</span> <span class="op">=&gt;</span></span>
+<span id="cb15-45"><a href="#cb15-45" aria-hidden="true" tabindex="-1"></a>            <span class="dt">string</span><span class="op">.</span><span class="fu">CompareOrdinal</span><span class="op">(</span>left<span class="op">.</span><span class="fu">Id</span><span class="op">,</span> right<span class="op">.</span><span class="fu">Id</span><span class="op">));</span></span>
+<span id="cb15-46"><a href="#cb15-46" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">new</span> <span class="fu">BatchResult</span><span class="op">(</span>receipts<span class="op">,</span> watch<span class="op">.</span><span class="fu">Elapsed</span><span class="op">);</span></span>
+<span id="cb15-47"><a href="#cb15-47" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb15-48"><a href="#cb15-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-49"><a href="#cb15-49" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> <span class="dt">double</span> <span class="fu">Speedup</span><span class="op">(</span>BatchResult baseline<span class="op">,</span> BatchResult faster<span class="op">)</span></span>
+<span id="cb15-50"><a href="#cb15-50" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb15-51"><a href="#cb15-51" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> slow <span class="op">=</span> baseline<span class="op">.</span><span class="fu">Elapsed</span><span class="op">.</span><span class="fu">TotalMilliseconds</span><span class="op">;</span></span>
+<span id="cb15-52"><a href="#cb15-52" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> fast <span class="op">=</span> faster<span class="op">.</span><span class="fu">Elapsed</span><span class="op">.</span><span class="fu">TotalMilliseconds</span><span class="op">;</span></span>
+<span id="cb15-53"><a href="#cb15-53" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>fast <span class="op">&lt;=</span> <span class="dv">0</span><span class="op">)</span></span>
+<span id="cb15-54"><a href="#cb15-54" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb15-55"><a href="#cb15-55" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb15-56"><a href="#cb15-56" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb15-57"><a href="#cb15-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-58"><a href="#cb15-58" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> Math<span class="op">.</span><span class="fu">Round</span><span class="op">(</span>slow <span class="op">/</span> fast<span class="op">,</span> <span class="dv">1</span><span class="op">,</span> MidpointRounding<span class="op">.</span><span class="fu">AwayFromZero</span><span class="op">);</span></span>
+<span id="cb15-59"><a href="#cb15-59" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb15-60"><a href="#cb15-60" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> замените <code>return 0;</code> в конце <code>Program.cs</code> на два замера.</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>BatchResult sequential <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunSequential</span><span class="op">(</span>orders<span class="op">);</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>BatchResult threads <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunWithThreads</span><span class="op">(</span>orders<span class="op">);</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;последовательно: {sequential.ElapsedMilliseconds} мс&quot;</span><span class="op">);</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    $<span class="st">&quot;потоки Thread: {threads.ElapsedMilliseconds} мс, &quot;</span> <span class="op">+</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    $<span class="st">&quot;потоков: {threads.ThreadCount}, &quot;</span> <span class="op">+</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    $<span class="st">&quot;ускорение: {OrderBatch.Speedup(sequential, threads):0.0}&quot;</span><span class="op">);</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a><span class="kw">return</span> <span class="dv">0</span><span class="op">;</span></span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Threads <span class="at">--</span> ЗК-01:300 ЗК-02:150 быстро ЗК-03:500</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>отклонён аргумент: «быстро»
+заказов: 3, суммарная обработка: 950 мс
+до Start: Unstarted
+во время работы: WaitSleepJoin
+после Join: Stopped
+один заказ ЗК-01: 301 мс, поток 5, главный поток 1
+последовательно: 951 мс
+потоки Thread: 500 мс, потоков: 3, ускорение: 1.9</code></pre>
+<p><strong>Проверка:</strong> последовательное время близко к сумме 950 мс, время потоков меньше его, число потоков равно числу заказов, ускорение больше единицы. Запустите команду второй раз: миллисекунды сдвинутся на несколько единиц, а порядок величин останется.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p6/step-05.png" alt="Фактический прогон: последовательно и потоками" />
+<figcaption aria-hidden="true">Фактический прогон: последовательно и потоками</figcaption>
+</figure>
+<p>На снимке фактический прогон после шага 5: восемь строк вывода, последние две сравнивают последовательную обработку с обработкой потоками.</p>
+<p><strong>Если пошло не так:</strong> <code>InvalidOperationException</code> про изменение коллекции означает, что <code>lock (gate)</code> забыт вокруг <code>receipts.Add</code>; нулевое время потоков говорит о пропущенном <code>Join</code>, из-за которого замер заканчивается раньше работы. Если ускорение меньше единицы, машина занята другой работой: сравните два запуска подряд.</p>
+<h3 id="шаг-6.-обработать-заказы-через-пул-потоков">Шаг 6. Обработать заказы через пул потоков</h3>
+<p><strong>Зачем:</strong> поток на каждый заказ плохо масштабируется: на сотне заказов получится сотня потоков ОС. Пул <code>Task.Run</code> из лекции выполняет ту же работу меньшим числом потоков.</p>
+<p><strong>Выполните:</strong> добавьте в класс <code>OrderBatch</code> метод <code>RunWithPool</code>.</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> BatchResult <span class="fu">RunWithPool</span><span class="op">(</span>IReadOnlyList<span class="op">&lt;</span>Order<span class="op">&gt;</span> orders<span class="op">)</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> watch <span class="op">=</span> Stopwatch<span class="op">.</span><span class="fu">StartNew</span><span class="op">();</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> tasks <span class="op">=</span> <span class="kw">new</span> Task<span class="op">&lt;</span>Receipt<span class="op">&gt;[</span>orders<span class="op">.</span><span class="fu">Count</span><span class="op">];</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>        <span class="kw">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> orders<span class="op">.</span><span class="fu">Count</span><span class="op">;</span> i<span class="op">++)</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>            Order current <span class="op">=</span> orders<span class="op">[</span>i<span class="op">];</span></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>            tasks<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> Task<span class="op">.</span><span class="fu">Run</span><span class="op">(()</span> <span class="op">=&gt;</span> OrderProcessor<span class="op">.</span><span class="fu">Process</span><span class="op">(</span>current<span class="op">));</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>        Task<span class="op">.</span><span class="fu">WaitAll</span><span class="op">(</span>tasks<span class="op">);</span></span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>        watch<span class="op">.</span><span class="fu">Stop</span><span class="op">();</span></span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> receipts <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>Receipt<span class="op">&gt;(</span>tasks<span class="op">.</span><span class="fu">Length</span><span class="op">);</span></span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>        <span class="kw">foreach</span> <span class="op">(</span>Task<span class="op">&lt;</span>Receipt<span class="op">&gt;</span> task <span class="kw">in</span> tasks<span class="op">)</span></span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>            receipts<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>task<span class="op">.</span><span class="fu">Result</span><span class="op">);</span></span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">new</span> <span class="fu">BatchResult</span><span class="op">(</span>receipts<span class="op">,</span> watch<span class="op">.</span><span class="fu">Elapsed</span><span class="op">);</span></span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> замените последний <code>return 0;</code> в <code>Program.cs</code> на пул и третью строку замера.</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>BatchResult pool <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunWithPool</span><span class="op">(</span>orders<span class="op">);</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    $<span class="st">&quot;пул Task.Run: {pool.ElapsedMilliseconds} мс, &quot;</span> <span class="op">+</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    $<span class="st">&quot;потоков: {pool.ThreadCount}, &quot;</span> <span class="op">+</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    $<span class="st">&quot;ускорение: {OrderBatch.Speedup(sequential, pool):0.0}&quot;</span><span class="op">);</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="kw">return</span> <span class="dv">0</span><span class="op">;</span></span></code></pre></div>
+<div class="sourceCode" id="cb21"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Threads <span class="at">--</span> ЗК-01:300 ЗК-02:150 быстро ЗК-03:500</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>отклонён аргумент: «быстро»
+заказов: 3, суммарная обработка: 950 мс
+до Start: Unstarted
+во время работы: WaitSleepJoin
+после Join: Stopped
+один заказ ЗК-01: 301 мс, поток 5, главный поток 1
+последовательно: 953 мс
+потоки Thread: 500 мс, потоков: 3, ускорение: 1.9
+пул Task.Run: 653 мс, потоков: 2, ускорение: 1.5</code></pre>
+<p><strong>Проверка:</strong> строка пула показывает два потока на три заказа, время пула меньше последовательного и больше времени отдельных потоков. Ускорение пула ниже ускорения <code>Thread</code>, потому что третий заказ ждал, пока освободится один из двух потоков пула.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p6/step-06.png" alt="Фактический прогон: три способа обработки набора" />
+<figcaption aria-hidden="true">Фактический прогон: три способа обработки набора</figcaption>
+</figure>
+<p>На снимке фактический прогон после шага 6: три строки замера, в последней пул <code>Task.Run</code> использовал два потока и дал ускорение 1.5.</p>
+<p><strong>Если пошло не так:</strong> если пул отработал за ноль миллисекунд, задачи созданы, но никто их не ждал: строка <code>Task.WaitAll(tasks)</code> пропала, а цикл по задачам не читает <code>task.Result</code>. Если <code>Task.WaitAll</code> бросает <code>AggregateException</code>, внутри задачи было исключение: смотрите <code>InnerException</code>, как в разделе 6 лекции 4.</p>
+<h3 id="шаг-7.-написать-тесты-и-прогнать-их">Шаг 7. Написать тесты и прогнать их</h3>
+<p><strong>Зачем:</strong> тесты фиксируют разбор аргументов, состояния потока и разницу времени, чтобы следующая правка не сломала замеры незаметно.</p>
+<p><strong>Выполните:</strong> создайте проект тестов и свяжите его с программой.</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new xunit <span class="at">-o</span> tests/Threads.Tests <span class="at">-f</span> net10.0</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/Threads.Tests reference src/Threads</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice06.slnx add tests/Threads.Tests/Threads.Tests.csproj</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;xUnit Test Project&quot; was created successfully.
+Reference `..\..\src\Threads\Threads.csproj` added to the project.
+Project `tests/Threads.Tests/Threads.Tests.csproj` added to the solution.</code></pre>
+<p>После первой команды <code>dotnet new xunit</code> дополнительно печатает шаги восстановления пакетов; в блоке выше они опущены.</p>
+<p><strong>Выполните:</strong> удалите из проекта тестов файл <code>UnitTest1.cs</code>. Дальше нужны настройка запуска и три файла с проверками. Настройка ставит тесты в очередь: замеры времени не терпят соседей, иначе два теста делят ядра и сравнение длительностей становится случайным.</p>
+<div class="sourceCode" id="cb25"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Xunit<span class="op">;</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co">// Замеры времени не терпят соседей: тесты идут по очереди, чтобы</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="co">// параллельный запуск не портил сравнение длительностей.</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="op">[</span>assembly<span class="op">:</span> <span class="fu">CollectionBehavior</span><span class="op">(</span>DisableTestParallelization <span class="op">=</span> <span class="kw">true</span><span class="op">)]</span></span></code></pre></div>
+<p>Сохраните этот текст в файле <code>tests/Threads.Tests/AssemblyInfo.cs</code>. Первый файл с проверками разбирает аргументы.</p>
+<div class="sourceCode" id="cb26"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Threads<span class="op">;</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Threads<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> OrderParserTests</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Order_is_parsed_from_number_and_duration</span><span class="op">()</span></span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> parsed <span class="op">=</span> OrderParser<span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span><span class="st">&quot;ЗК-01:300&quot;</span><span class="op">,</span> <span class="kw">out</span> Order order<span class="op">);</span></span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>parsed<span class="op">);</span></span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;ЗК-01&quot;</span><span class="op">,</span> order<span class="op">.</span><span class="fu">Id</span><span class="op">);</span></span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">300</span><span class="op">,</span> order<span class="op">.</span><span class="fu">DurationMs</span><span class="op">);</span></span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-17"><a href="#cb26-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb26-18"><a href="#cb26-18" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Spaces_around_colon_are_trimmed</span><span class="op">()</span></span>
+<span id="cb26-19"><a href="#cb26-19" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb26-20"><a href="#cb26-20" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> parsed <span class="op">=</span> OrderParser<span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span><span class="st">&quot; ЗК-02 : 150 &quot;</span><span class="op">,</span> <span class="kw">out</span> Order order<span class="op">);</span></span>
+<span id="cb26-21"><a href="#cb26-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-22"><a href="#cb26-22" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>parsed<span class="op">);</span></span>
+<span id="cb26-23"><a href="#cb26-23" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;ЗК-02&quot;</span><span class="op">,</span> order<span class="op">.</span><span class="fu">Id</span><span class="op">);</span></span>
+<span id="cb26-24"><a href="#cb26-24" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">150</span><span class="op">,</span> order<span class="op">.</span><span class="fu">DurationMs</span><span class="op">);</span></span>
+<span id="cb26-25"><a href="#cb26-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb26-26"><a href="#cb26-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-27"><a href="#cb26-27" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
+<span id="cb26-28"><a href="#cb26-28" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;&quot;</span><span class="op">)]</span></span>
+<span id="cb26-29"><a href="#cb26-29" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;ЗК-01&quot;</span><span class="op">)]</span></span>
+<span id="cb26-30"><a href="#cb26-30" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;ЗК-01:&quot;</span><span class="op">)]</span></span>
+<span id="cb26-31"><a href="#cb26-31" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;:300&quot;</span><span class="op">)]</span></span>
+<span id="cb26-32"><a href="#cb26-32" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;ЗК-01:быстро&quot;</span><span class="op">)]</span></span>
+<span id="cb26-33"><a href="#cb26-33" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;ЗК-01:-5&quot;</span><span class="op">)]</span></span>
+<span id="cb26-34"><a href="#cb26-34" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;ЗК-01:999999&quot;</span><span class="op">)]</span></span>
+<span id="cb26-35"><a href="#cb26-35" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Bad_order_text_is_rejected</span><span class="op">(</span><span class="dt">string</span> text<span class="op">)</span></span>
+<span id="cb26-36"><a href="#cb26-36" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb26-37"><a href="#cb26-37" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> parsed <span class="op">=</span> OrderParser<span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>text<span class="op">,</span> <span class="kw">out</span> _<span class="op">);</span></span>
+<span id="cb26-38"><a href="#cb26-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-39"><a href="#cb26-39" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>parsed<span class="op">);</span></span>
+<span id="cb26-40"><a href="#cb26-40" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb26-41"><a href="#cb26-41" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Второй файл проверяет состояния потока и передачу заказа параметром.</p>
+<div class="sourceCode" id="cb27"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Threads<span class="op">;</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Threads<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> ThreadTests</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Thread_is_unstarted_before_start</span><span class="op">()</span></span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> worker <span class="op">=</span> <span class="kw">new</span> <span class="fu">Thread</span><span class="op">(()</span> <span class="op">=&gt;</span> Thread<span class="op">.</span><span class="fu">Sleep</span><span class="op">(</span><span class="dv">10</span><span class="op">));</span></span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span>ThreadState<span class="op">.</span><span class="fu">Unstarted</span><span class="op">,</span> worker<span class="op">.</span><span class="fu">ThreadState</span><span class="op">);</span></span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Thread_is_stopped_after_join</span><span class="op">()</span></span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> worker <span class="op">=</span> <span class="kw">new</span> <span class="fu">Thread</span><span class="op">(()</span> <span class="op">=&gt;</span> Thread<span class="op">.</span><span class="fu">Sleep</span><span class="op">(</span><span class="dv">10</span><span class="op">));</span></span>
+<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-20"><a href="#cb27-20" aria-hidden="true" tabindex="-1"></a>        worker<span class="op">.</span><span class="fu">Start</span><span class="op">();</span></span>
+<span id="cb27-21"><a href="#cb27-21" aria-hidden="true" tabindex="-1"></a>        worker<span class="op">.</span><span class="fu">Join</span><span class="op">();</span></span>
+<span id="cb27-22"><a href="#cb27-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-23"><a href="#cb27-23" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>worker<span class="op">.</span><span class="fu">ThreadState</span><span class="op">.</span><span class="fu">HasFlag</span><span class="op">(</span>ThreadState<span class="op">.</span><span class="fu">Stopped</span><span class="op">));</span></span>
+<span id="cb27-24"><a href="#cb27-24" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>worker<span class="op">.</span><span class="fu">IsAlive</span><span class="op">);</span></span>
+<span id="cb27-25"><a href="#cb27-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-26"><a href="#cb27-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-27"><a href="#cb27-27" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-28"><a href="#cb27-28" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Thread_receives_order_through_parameter</span><span class="op">()</span></span>
+<span id="cb27-29"><a href="#cb27-29" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-30"><a href="#cb27-30" aria-hidden="true" tabindex="-1"></a>        Order order <span class="op">=</span> <span class="kw">new</span><span class="op">(</span><span class="st">&quot;ЗК-07&quot;</span><span class="op">,</span> <span class="dv">20</span><span class="op">);</span></span>
+<span id="cb27-31"><a href="#cb27-31" aria-hidden="true" tabindex="-1"></a>        Receipt<span class="op">?</span> captured <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb27-32"><a href="#cb27-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-33"><a href="#cb27-33" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> worker <span class="op">=</span> <span class="kw">new</span> <span class="fu">Thread</span><span class="op">(</span>state <span class="op">=&gt;</span></span>
+<span id="cb27-34"><a href="#cb27-34" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb27-35"><a href="#cb27-35" aria-hidden="true" tabindex="-1"></a>            captured <span class="op">=</span> OrderProcessor<span class="op">.</span><span class="fu">Process</span><span class="op">((</span>Order<span class="op">)</span>state<span class="op">!);</span></span>
+<span id="cb27-36"><a href="#cb27-36" aria-hidden="true" tabindex="-1"></a>        <span class="op">});</span></span>
+<span id="cb27-37"><a href="#cb27-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-38"><a href="#cb27-38" aria-hidden="true" tabindex="-1"></a>        worker<span class="op">.</span><span class="fu">Start</span><span class="op">(</span>order<span class="op">);</span></span>
+<span id="cb27-39"><a href="#cb27-39" aria-hidden="true" tabindex="-1"></a>        worker<span class="op">.</span><span class="fu">Join</span><span class="op">();</span></span>
+<span id="cb27-40"><a href="#cb27-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-41"><a href="#cb27-41" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">NotNull</span><span class="op">(</span>captured<span class="op">);</span></span>
+<span id="cb27-42"><a href="#cb27-42" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;ЗК-07&quot;</span><span class="op">,</span> captured<span class="op">.</span><span class="fu">Value</span><span class="op">.</span><span class="fu">Id</span><span class="op">);</span></span>
+<span id="cb27-43"><a href="#cb27-43" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">20</span><span class="op">,</span> captured<span class="op">.</span><span class="fu">Value</span><span class="op">.</span><span class="fu">DurationMs</span><span class="op">);</span></span>
+<span id="cb27-44"><a href="#cb27-44" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-45"><a href="#cb27-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-46"><a href="#cb27-46" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-47"><a href="#cb27-47" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Processed_order_reports_another_thread</span><span class="op">()</span></span>
+<span id="cb27-48"><a href="#cb27-48" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-49"><a href="#cb27-49" aria-hidden="true" tabindex="-1"></a>        Receipt<span class="op">?</span> fromWorker <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb27-50"><a href="#cb27-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-51"><a href="#cb27-51" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> worker <span class="op">=</span> <span class="kw">new</span> <span class="fu">Thread</span><span class="op">(()</span> <span class="op">=&gt;</span></span>
+<span id="cb27-52"><a href="#cb27-52" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb27-53"><a href="#cb27-53" aria-hidden="true" tabindex="-1"></a>            fromWorker <span class="op">=</span> OrderProcessor<span class="op">.</span><span class="fu">Process</span><span class="op">(</span><span class="kw">new</span> <span class="fu">Order</span><span class="op">(</span><span class="st">&quot;ЗК-08&quot;</span><span class="op">,</span> <span class="dv">10</span><span class="op">));</span></span>
+<span id="cb27-54"><a href="#cb27-54" aria-hidden="true" tabindex="-1"></a>        <span class="op">});</span></span>
+<span id="cb27-55"><a href="#cb27-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-56"><a href="#cb27-56" aria-hidden="true" tabindex="-1"></a>        worker<span class="op">.</span><span class="fu">Start</span><span class="op">();</span></span>
+<span id="cb27-57"><a href="#cb27-57" aria-hidden="true" tabindex="-1"></a>        worker<span class="op">.</span><span class="fu">Join</span><span class="op">();</span></span>
+<span id="cb27-58"><a href="#cb27-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-59"><a href="#cb27-59" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">NotNull</span><span class="op">(</span>fromWorker<span class="op">);</span></span>
+<span id="cb27-60"><a href="#cb27-60" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">NotEqual</span><span class="op">(</span></span>
+<span id="cb27-61"><a href="#cb27-61" aria-hidden="true" tabindex="-1"></a>            Environment<span class="op">.</span><span class="fu">CurrentManagedThreadId</span><span class="op">,</span> fromWorker<span class="op">.</span><span class="fu">Value</span><span class="op">.</span><span class="fu">ThreadId</span><span class="op">);</span></span>
+<span id="cb27-62"><a href="#cb27-62" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-63"><a href="#cb27-63" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Третий файл сравнивает три способа обработки.</p>
+<div class="sourceCode" id="cb28"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Threads<span class="op">;</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Threads<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> BatchTests</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">static</span> <span class="kw">readonly</span> Order<span class="op">[]</span> FourOrders <span class="op">=</span></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>        <span class="kw">new</span><span class="op">(</span><span class="st">&quot;ЗК-01&quot;</span><span class="op">,</span> <span class="dv">200</span><span class="op">),</span></span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>        <span class="kw">new</span><span class="op">(</span><span class="st">&quot;ЗК-02&quot;</span><span class="op">,</span> <span class="dv">200</span><span class="op">),</span></span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>        <span class="kw">new</span><span class="op">(</span><span class="st">&quot;ЗК-03&quot;</span><span class="op">,</span> <span class="dv">200</span><span class="op">),</span></span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>        <span class="kw">new</span><span class="op">(</span><span class="st">&quot;ЗК-04&quot;</span><span class="op">,</span> <span class="dv">200</span><span class="op">),</span></span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">};</span></span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Sequential_run_keeps_argument_order</span><span class="op">()</span></span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a>        BatchResult result <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunSequential</span><span class="op">(</span>FourOrders<span class="op">);</span></span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span><span class="op">[]</span> ids <span class="op">=</span> result<span class="op">.</span><span class="fu">Receipts</span><span class="op">.</span><span class="fu">Select</span><span class="op">(</span>r <span class="op">=&gt;</span> r<span class="op">.</span><span class="fu">Id</span><span class="op">).</span><span class="fu">ToArray</span><span class="op">();</span></span>
+<span id="cb28-21"><a href="#cb28-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-22"><a href="#cb28-22" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="kw">new</span><span class="op">[]</span> <span class="op">{</span> <span class="st">&quot;ЗК-01&quot;</span><span class="op">,</span> <span class="st">&quot;ЗК-02&quot;</span><span class="op">,</span> <span class="st">&quot;ЗК-03&quot;</span><span class="op">,</span> <span class="st">&quot;ЗК-04&quot;</span> <span class="op">},</span> ids<span class="op">);</span></span>
+<span id="cb28-23"><a href="#cb28-23" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-24"><a href="#cb28-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-25"><a href="#cb28-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-26"><a href="#cb28-26" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Sequential_run_takes_at_least_sum_of_durations</span><span class="op">()</span></span>
+<span id="cb28-27"><a href="#cb28-27" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-28"><a href="#cb28-28" aria-hidden="true" tabindex="-1"></a>        BatchResult result <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunSequential</span><span class="op">(</span>FourOrders<span class="op">);</span></span>
+<span id="cb28-29"><a href="#cb28-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-30"><a href="#cb28-30" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>result<span class="op">.</span><span class="fu">Elapsed</span> <span class="op">&gt;=</span> TimeSpan<span class="op">.</span><span class="fu">FromMilliseconds</span><span class="op">(</span><span class="dv">800</span><span class="op">),</span></span>
+<span id="cb28-31"><a href="#cb28-31" aria-hidden="true" tabindex="-1"></a>            $<span class="st">&quot;последовательно за {result.ElapsedMilliseconds} мс&quot;</span><span class="op">);</span></span>
+<span id="cb28-32"><a href="#cb28-32" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-33"><a href="#cb28-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-34"><a href="#cb28-34" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-35"><a href="#cb28-35" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Threads_run_processes_every_order</span><span class="op">()</span></span>
+<span id="cb28-36"><a href="#cb28-36" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-37"><a href="#cb28-37" aria-hidden="true" tabindex="-1"></a>        BatchResult result <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunWithThreads</span><span class="op">(</span>FourOrders<span class="op">);</span></span>
+<span id="cb28-38"><a href="#cb28-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-39"><a href="#cb28-39" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">4</span><span class="op">,</span> result<span class="op">.</span><span class="fu">Receipts</span><span class="op">.</span><span class="fu">Count</span><span class="op">);</span></span>
+<span id="cb28-40"><a href="#cb28-40" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span>FourOrders<span class="op">.</span><span class="fu">Length</span><span class="op">,</span> result<span class="op">.</span><span class="fu">ThreadCount</span><span class="op">);</span></span>
+<span id="cb28-41"><a href="#cb28-41" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-42"><a href="#cb28-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-43"><a href="#cb28-43" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-44"><a href="#cb28-44" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Threads_run_is_faster_than_sequential</span><span class="op">()</span></span>
+<span id="cb28-45"><a href="#cb28-45" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-46"><a href="#cb28-46" aria-hidden="true" tabindex="-1"></a>        BatchResult sequential <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunSequential</span><span class="op">(</span>FourOrders<span class="op">);</span></span>
+<span id="cb28-47"><a href="#cb28-47" aria-hidden="true" tabindex="-1"></a>        BatchResult threads <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunWithThreads</span><span class="op">(</span>FourOrders<span class="op">);</span></span>
+<span id="cb28-48"><a href="#cb28-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-49"><a href="#cb28-49" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>threads<span class="op">.</span><span class="fu">Elapsed</span> <span class="op">&lt;</span> sequential<span class="op">.</span><span class="fu">Elapsed</span><span class="op">,</span></span>
+<span id="cb28-50"><a href="#cb28-50" aria-hidden="true" tabindex="-1"></a>            $<span class="st">&quot;потоки {threads.ElapsedMilliseconds} мс, &quot;</span> <span class="op">+</span></span>
+<span id="cb28-51"><a href="#cb28-51" aria-hidden="true" tabindex="-1"></a>            $<span class="st">&quot;последовательно {sequential.ElapsedMilliseconds} мс&quot;</span><span class="op">);</span></span>
+<span id="cb28-52"><a href="#cb28-52" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-53"><a href="#cb28-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-54"><a href="#cb28-54" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-55"><a href="#cb28-55" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Threads_run_keeps_receipt_durations</span><span class="op">()</span></span>
+<span id="cb28-56"><a href="#cb28-56" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-57"><a href="#cb28-57" aria-hidden="true" tabindex="-1"></a>        BatchResult result <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunWithThreads</span><span class="op">(</span>FourOrders<span class="op">);</span></span>
+<span id="cb28-58"><a href="#cb28-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-59"><a href="#cb28-59" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">All</span><span class="op">(</span>result<span class="op">.</span><span class="fu">Receipts</span><span class="op">,</span> receipt <span class="op">=&gt;</span></span>
+<span id="cb28-60"><a href="#cb28-60" aria-hidden="true" tabindex="-1"></a>            Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">200</span><span class="op">,</span> receipt<span class="op">.</span><span class="fu">DurationMs</span><span class="op">));</span></span>
+<span id="cb28-61"><a href="#cb28-61" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-62"><a href="#cb28-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-63"><a href="#cb28-63" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-64"><a href="#cb28-64" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Pool_run_processes_every_order</span><span class="op">()</span></span>
+<span id="cb28-65"><a href="#cb28-65" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-66"><a href="#cb28-66" aria-hidden="true" tabindex="-1"></a>        BatchResult result <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunWithPool</span><span class="op">(</span>FourOrders<span class="op">);</span></span>
+<span id="cb28-67"><a href="#cb28-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-68"><a href="#cb28-68" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span><span class="op">[]</span> ids <span class="op">=</span> result<span class="op">.</span><span class="fu">Receipts</span><span class="op">.</span><span class="fu">Select</span><span class="op">(</span>r <span class="op">=&gt;</span> r<span class="op">.</span><span class="fu">Id</span><span class="op">).</span><span class="fu">Order</span><span class="op">().</span><span class="fu">ToArray</span><span class="op">();</span></span>
+<span id="cb28-69"><a href="#cb28-69" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span><span class="op">[]</span> expected <span class="op">=</span> FourOrders<span class="op">.</span><span class="fu">Select</span><span class="op">(</span>o <span class="op">=&gt;</span> o<span class="op">.</span><span class="fu">Id</span><span class="op">).</span><span class="fu">Order</span><span class="op">().</span><span class="fu">ToArray</span><span class="op">();</span></span>
+<span id="cb28-70"><a href="#cb28-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-71"><a href="#cb28-71" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span>expected<span class="op">,</span> ids<span class="op">);</span></span>
+<span id="cb28-72"><a href="#cb28-72" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-73"><a href="#cb28-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-74"><a href="#cb28-74" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-75"><a href="#cb28-75" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Pool_run_is_faster_than_sequential</span><span class="op">()</span></span>
+<span id="cb28-76"><a href="#cb28-76" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-77"><a href="#cb28-77" aria-hidden="true" tabindex="-1"></a>        BatchResult sequential <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunSequential</span><span class="op">(</span>FourOrders<span class="op">);</span></span>
+<span id="cb28-78"><a href="#cb28-78" aria-hidden="true" tabindex="-1"></a>        BatchResult pool <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunWithPool</span><span class="op">(</span>FourOrders<span class="op">);</span></span>
+<span id="cb28-79"><a href="#cb28-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-80"><a href="#cb28-80" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>pool<span class="op">.</span><span class="fu">Elapsed</span> <span class="op">&lt;</span> sequential<span class="op">.</span><span class="fu">Elapsed</span><span class="op">,</span></span>
+<span id="cb28-81"><a href="#cb28-81" aria-hidden="true" tabindex="-1"></a>            $<span class="st">&quot;пул {pool.ElapsedMilliseconds} мс, &quot;</span> <span class="op">+</span></span>
+<span id="cb28-82"><a href="#cb28-82" aria-hidden="true" tabindex="-1"></a>            $<span class="st">&quot;последовательно {sequential.ElapsedMilliseconds} мс&quot;</span><span class="op">);</span></span>
+<span id="cb28-83"><a href="#cb28-83" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-84"><a href="#cb28-84" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-85"><a href="#cb28-85" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-86"><a href="#cb28-86" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Pool_run_uses_fewer_threads_than_orders</span><span class="op">()</span></span>
+<span id="cb28-87"><a href="#cb28-87" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-88"><a href="#cb28-88" aria-hidden="true" tabindex="-1"></a>        BatchResult result <span class="op">=</span> OrderBatch<span class="op">.</span><span class="fu">RunWithPool</span><span class="op">(</span>FourOrders<span class="op">);</span></span>
+<span id="cb28-89"><a href="#cb28-89" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-90"><a href="#cb28-90" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>result<span class="op">.</span><span class="fu">ThreadCount</span> <span class="op">&lt;=</span> FourOrders<span class="op">.</span><span class="fu">Length</span><span class="op">,</span></span>
+<span id="cb28-91"><a href="#cb28-91" aria-hidden="true" tabindex="-1"></a>            $<span class="st">&quot;потоков {result.ThreadCount} на {FourOrders.Length} заказов&quot;</span><span class="op">);</span></span>
+<span id="cb28-92"><a href="#cb28-92" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-93"><a href="#cb28-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-94"><a href="#cb28-94" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-95"><a href="#cb28-95" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Speedup_is_ratio_of_times</span><span class="op">()</span></span>
+<span id="cb28-96"><a href="#cb28-96" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-97"><a href="#cb28-97" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> baseline <span class="op">=</span> <span class="kw">new</span> <span class="fu">BatchResult</span><span class="op">(</span></span>
+<span id="cb28-98"><a href="#cb28-98" aria-hidden="true" tabindex="-1"></a>            Array<span class="op">.</span><span class="fu">Empty</span><span class="op">&lt;</span>Receipt<span class="op">&gt;(),</span> TimeSpan<span class="op">.</span><span class="fu">FromMilliseconds</span><span class="op">(</span><span class="dv">600</span><span class="op">));</span></span>
+<span id="cb28-99"><a href="#cb28-99" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> faster <span class="op">=</span> <span class="kw">new</span> <span class="fu">BatchResult</span><span class="op">(</span></span>
+<span id="cb28-100"><a href="#cb28-100" aria-hidden="true" tabindex="-1"></a>            Array<span class="op">.</span><span class="fu">Empty</span><span class="op">&lt;</span>Receipt<span class="op">&gt;(),</span> TimeSpan<span class="op">.</span><span class="fu">FromMilliseconds</span><span class="op">(</span><span class="dv">150</span><span class="op">));</span></span>
+<span id="cb28-101"><a href="#cb28-101" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-102"><a href="#cb28-102" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">4.0</span><span class="op">,</span> OrderBatch<span class="op">.</span><span class="fu">Speedup</span><span class="op">(</span>baseline<span class="op">,</span> faster<span class="op">));</span></span>
+<span id="cb28-103"><a href="#cb28-103" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-104"><a href="#cb28-104" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-105"><a href="#cb28-105" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-106"><a href="#cb28-106" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Speedup_of_zero_time_is_zero</span><span class="op">()</span></span>
+<span id="cb28-107"><a href="#cb28-107" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-108"><a href="#cb28-108" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> baseline <span class="op">=</span> <span class="kw">new</span> <span class="fu">BatchResult</span><span class="op">(</span></span>
+<span id="cb28-109"><a href="#cb28-109" aria-hidden="true" tabindex="-1"></a>            Array<span class="op">.</span><span class="fu">Empty</span><span class="op">&lt;</span>Receipt<span class="op">&gt;(),</span> TimeSpan<span class="op">.</span><span class="fu">FromMilliseconds</span><span class="op">(</span><span class="dv">600</span><span class="op">));</span></span>
+<span id="cb28-110"><a href="#cb28-110" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> faster <span class="op">=</span> <span class="kw">new</span> <span class="fu">BatchResult</span><span class="op">(</span></span>
+<span id="cb28-111"><a href="#cb28-111" aria-hidden="true" tabindex="-1"></a>            Array<span class="op">.</span><span class="fu">Empty</span><span class="op">&lt;</span>Receipt<span class="op">&gt;(),</span> TimeSpan<span class="op">.</span><span class="fu">Zero</span><span class="op">);</span></span>
+<span id="cb28-112"><a href="#cb28-112" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-113"><a href="#cb28-113" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">0.0</span><span class="op">,</span> OrderBatch<span class="op">.</span><span class="fu">Speedup</span><span class="op">(</span>baseline<span class="op">,</span> faster<span class="op">));</span></span>
+<span id="cb28-114"><a href="#cb28-114" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-115"><a href="#cb28-115" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb29"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Practice06.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Passed!  - Failed:     0, Passed:    23, Skipped:     0, Total:    23,
+Duration: 5 s - Threads.Tests.dll (net10.0)</code></pre>
+<p>В консоли итоговая строка печатается одной строкой; здесь она перенесена, чтобы не выходить за 80 знаков.</p>
+<p><strong>Проверка:</strong> в строке <code>Passed!</code> стоит <code>Failed: 0</code> и <code>Passed: 23</code>; код возврата <code>dotnet test</code> равен 0, это видно по <code>echo $?</code> сразу после команды.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/3-p6/step-07.png" alt="Фактический прогон: тесты эталона зелёные" />
+<figcaption aria-hidden="true">Фактический прогон: тесты эталона зелёные</figcaption>
+</figure>
+<p>На снимке фактический вывод <code>dotnet test</code> для решения практики: одна тестовая сборка, двадцать три пройденных теста, ноль упавших.</p>
+<p><strong>Если пошло не так:</strong> красный тест <code>Pool_run_is_faster_than_sequential</code> на одноядерной машине честен: пул из одного потока не быстрее очереди. Если красным стал только один тест времени, а соседние зелёные, запустите набор второй раз: короткая задержка в 200 мс на загруженной машине иногда складывается с чужим ожиданием.</p>
+<h2 id="варианты-заданий">Варианты заданий</h2>
+<p>Контракт во всех вариантах один: заказы приходят аргументами <code>Код:длительность</code>, длительность — целое число миллисекунд от 0 до 60000, испорченный аргумент отклоняется с сообщением и не мешает остальным. Меняются предметная область, коды заказов и длительности. Столбец «Ожидаемый результат» показывает четыре числа: принятые заказы, строки «отклонён аргумент», суммарную обработку и число потоков при обработке потоками.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>№</th>
+<th>Данные и предметная область</th>
+<th>Ожидаемый результат для данных варианта</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Пункт выдачи: <code>ЗК-01:200</code>, <code>ЗК-02:200</code>, <code>ЗК-03:200</code>, <code>ЗК-04:200</code>, <code>ЗК-05:срочно</code></td>
+<td>заказов 4, отклонено 1, сумма 800 мс, потоков 4</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Кофейня у метро: <code>КФ-11:150</code>, <code>КФ-12:250</code>, <code>КФ-13:350</code></td>
+<td>заказов 3, отклонено 0, сумма 750 мс, потоков 3</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Хлебозавод: <code>ХБ-01:400</code>, <code>ХБ-02:300</code>, <code>ХБ-03:500</code>, <code>ХБ-04:100</code></td>
+<td>заказов 4, отклонено 0, сумма 1300 мс, потоков 4</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Автомойка: <code>АМ-01:300</code>, <code>АМ-02:450</code>, <code>АМ-03:-50</code>, <code>АМ-04:250</code></td>
+<td>заказов 3, отклонено 1, сумма 1000 мс, потоков 3</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Типография: <code>ТП-01:600</code>, <code>ТП-02:150</code>, <code>ТП-03:200</code>, <code>ТП-04:250</code>, <code>ТП-05:500</code></td>
+<td>заказов 5, отклонено 0, сумма 1700 мс, потоков 5</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Фотостудия: <code>ФС-01:200</code>, <code>ФС-02:350</code>, <code>ФС-03:250</code>, <code>ФС-04:</code></td>
+<td>заказов 3, отклонено 1, сумма 800 мс, потоков 3</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Ремонт телефонов: <code>РТ-01:450</code>, <code>РТ-02:550</code>, <code>РТ-03:350</code>, <code>РТ-04:650</code></td>
+<td>заказов 4, отклонено 0, сумма 2000 мс, потоков 4</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Курьерская служба: <code>КС-01:150</code>, <code>КС-02:250</code>, <code>КС-03:150</code>, <code>КС-04:250</code></td>
+<td>заказов 4, отклонено 0, сумма 800 мс, потоков 4</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Пиццерия: <code>ПЦ-01:350</code>, <code>ПЦ-02:450</code>, <code>ПЦ-03:350000</code>, <code>ПЦ-04:250</code></td>
+<td>заказов 3, отклонено 1, сумма 1050 мс, потоков 3</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Мастерская ключей: <code>МК-01:100</code>, <code>МК-02:150</code>, <code>МК-03:200</code>, <code>МК-04:250</code>, <code>МК-05:300</code></td>
+<td>заказов 5, отклонено 0, сумма 1000 мс, потоков 5</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>Кондитерская: <code>ПК-01:300</code>, <code>ПК-02:300</code>, <code>ПК-03:300</code>, <code>ПК-04:быстро</code></td>
+<td>заказов 3, отклонено 1, сумма 900 мс, потоков 3</td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td>Визитки: <code>ТВ-01:120</code>, <code>ТВ-02:180</code>, <code>ТВ-03:240</code></td>
+<td>заказов 3, отклонено 0, сумма 540 мс, потоков 3</td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td>Покраска автомобилей: <code>ПА-01:700</code>, <code>ПА-02:600</code>, <code>ПА-03:500</code>, <code>ПА-04:400</code></td>
+<td>заказов 4, отклонено 0, сумма 2200 мс, потоков 4</td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td>Клининг офисов: <code>КО-01:250</code>, <code>КО-02:150</code>, <code>КО-03:200</code>, <code>КО-04:авария</code></td>
+<td>заказов 3, отклонено 1, сумма 600 мс, потоков 3</td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td>Заявки колл-центра: <code>ЗЯ-01:200</code>, <code>ЗЯ-02:400</code>, <code>ЗЯ-03:200</code>, <code>ЗЯ-04:400</code></td>
+<td>заказов 4, отклонено 0, сумма 1200 мс, потоков 4</td>
+</tr>
+</tbody>
+</table>
+<p>Приёмочный критерий варианта: программа, запущенная на аргументах своего варианта, печатает те же четыре числа, что в столбце «Ожидаемый результат», время потоков меньше последовательного, а команда <code>dotnet test Practice06.slnx --nologo -v q</code> остаётся зелёной.</p>
+<h2 id="критерии-оценки">Критерии оценки</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Критерий</th>
+<th>Баллы</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Решение собирается, <code>dotnet run</code> запускается с аргументами</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td><code>OrderParser.TryParse</code> разбирает <code>Код:длительность</code> и отбрасывает испорченные аргументы</td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>Поток запускается через <code>Start</code>, результат забирается после <code>Join</code>, состояния напечатаны</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td>Заказ передаётся в поток параметром <code>Start</code>, один заказ замерен через <code>Stopwatch</code></td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>Последовательная обработка и обработка потоками замерены, ускорение посчитано</td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td>Пул <code>Task.Run</code> обрабатывает набор, <code>Task.WaitAll</code> дожидается всех задач</td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>Тесты добавлены, <code>dotnet test</code> зелёный, замеры не идут параллельно</td>
+<td>10</td>
+</tr>
+</tbody>
+</table>
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Что напечатает программа, если убрать <code>Join</code> после <code>Start</code> у пробного потока, и почему последняя строка будет другой?</li>
+<li>Почему во время сна потока <code>ThreadState</code> показывает <code>WaitSleepJoin</code>, а не <code>Running</code>, и что это говорит о работе <code>Thread.Sleep</code>?</li>
+<li>Зачем часы <code>Stopwatch</code> стоят вокруг пары <code>Start</code> и <code>Join</code>, а не только внутри тела потока?</li>
+<li>Почему пул <code>Task.Run</code> на трёх заказах обошёлся двумя потоками, а обработка через <code>Thread</code> — тремя?</li>
+<li>Почему <code>receipts.Add</code> в <code>RunWithThreads</code> вызывается под <code>lock</code>, хотя каждый поток добавляет свою квитанцию?</li>
+</ol>
+<h2 id="требования-к-репозиторию">Требования к репозиторию</h2>
+<ul>
+<li>Проекты <code>src/Threads</code> и <code>tests/Threads.Tests</code> в решении <code>Practice06.slnx</code>.</li>
+<li><code>dotnet build</code> и <code>dotnet test</code> проходят без ошибок.</li>
+<li>В <code>README.md</code> указаны номер варианта и команда запуска с аргументами.</li>
+<li>Сообщение об отклонённом аргументе понятно человеку, который набирает заказы (результат ОК 2).</li>
+</ul>
+<h2 id="материалы">Материалы</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/api/system.threading.thread">Класс Thread</a> — <code>Start</code>, <code>Join</code>, <code>ThreadState</code> и <code>IsAlive</code>.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/standard/threading/overview-of-synchronization-primitives">Обзор примитивов синхронизации</a> — <code>lock</code> вокруг общего списка квитанций.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/">Асинхронное программирование в C#</a> — задачи, пул потоков и <code>Task.WaitAll</code>.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/async-scenarios">Сценарии асинхронного программирования</a> — когда задача лучше отдельного потока.</li>
+<li>Эталон решения есть у преподавателя: <code>solutions/practice-06/</code>.</li>
+</ul>
+
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>

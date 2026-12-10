@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Создание интерфейсов и абстрактных классов</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<h1 id="практическая-работа-5.-создание-интерфейсов-и-абстрактных-классов">Практическая работа 5. Создание интерфейсов и абстрактных классов</h1>
+<p><strong>Тема:</strong> контракт <code>IPriceable</code>, абстрактный класс <code>Payment</code> с общим кодом, четыре реализации с разными комиссиями, полиморфный список, явная реализация интерфейса в классе вне иерархии и граница между интерфейсом и абстрактным классом на примере учёта платежей. <strong>Аудитория:</strong> группа ИБ-243, 3 курс, 5 семестр. <strong>Время:</strong> 2 часа. <strong>Пререквизиты:</strong> лекция 3 «Объектно-ориентированное программирование» — разделы 5 и 6: интерфейс, абстрактный класс, <code>abstract</code>, полиморфизм; практика 4 — <code>base</code>, <code>virtual</code>, <code>override</code>, <code>sealed</code> и разбор строки методом <code>TryCreate</code>.</p>
+<h2 id="цель-работы">Цель работы</h2>
+<p>Написать консольную программу учёта платежей. В журнал попадают записи разных видов: наличные, карта, онлайн-платёж, перевод и задолженность. Программа считает сумму и комиссию по каждой записи, не зная заранее, какой класс за записью стоит. Один контракт <code>IPriceable</code> объединяет всё, что умеет называть цену, а абстрактный класс <code>Payment</code> хранит общее состояние и держит код, который иначе пришлось бы копировать в каждый вид платежа.</p>
+<h2 id="что-должно-получиться">Что должно получиться</h2>
+<p>К концу занятия в вашем репозитории лежит решение <code>Practice05.slnx</code> с проектами <code>src/Payments</code> и <code>tests/Payments.Tests</code>; <code>dotnet test</code> заканчивается строкой <code>Passed!</code>, а на строки своего варианта программа печатает принятые записи, число отклонённых строк, сумму записей, сумму комиссий и итог к оплате.</p>
+<h2 id="теоретическая-часть">Теоретическая часть</h2>
+<p>Оба механизма из лекции 3 отвечают на один вопрос: что общего у классов, которые нужно обрабатывать одинаково. Ответы у них разные уже в объявлении: <code>interface</code> перечисляет подписи, <code>abstract class</code> вместе с подписями приносит готовый код. Абстрактный класс <code>Payment</code> — это состояние и код: конструктор проверяет назначение и сумму, метод <code>Amount()</code> отдаёт сумму, <code>Total()</code> складывает её с комиссией, <code>Report()</code> печатает строку отчёта. Наследник добавляет только отличие — метод <code>Fee()</code> с формулой комиссии.</p>
+<p>Интерфейс <code>IPriceable</code> описывает одно обещание: у записи есть название <code>Title</code> и сумма <code>Amount()</code>. Ни полей, ни конструктора, ни готового <code>Total()</code> он не даёт — реализация пишет всё сама. Зато реализовать его может класс, который ни с <code>Payment</code>, ни с другими реализациями не связан: в шагах это <code>Debt</code> (задолженность), и он попадает в тот же список, что и платежи.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Вопрос</th>
+<th>Интерфейс <code>IPriceable</code></th>
+<th>Абстрактный класс <code>Payment</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Что можно объявить</td>
+<td>только подписи: свойство и метод</td>
+<td>поля, проверки, конструктор, готовые методы</td>
+</tr>
+<tr class="even">
+<td>Сколько у класса</td>
+<td>сколько нужно</td>
+<td>ровно один базовый класс</td>
+</tr>
+<tr class="odd">
+<td>Откуда общий код</td>
+<td>ниоткуда, каждая реализация пишет сама</td>
+<td>из базового класса: <code>Amount</code>, <code>Total</code>, <code>Report</code></td>
+</tr>
+<tr class="even">
+<td>Что обязан написать класс</td>
+<td><code>Title</code> и <code>Amount()</code></td>
+<td><code>Fee()</code></td>
+</tr>
+</tbody>
+</table>
+<p>Отсюда правило выбора: нужен общий код и общее состояние — абстрактный класс; нужно, чтобы несвязанные классы одинаково отвечали на один вопрос, — интерфейс. В практике оба работают вместе: <code>Payment</code> реализует <code>IPriceable</code>, поэтому любой платёж одновременно и контракт, и наследник, а <code>Debt</code> берёт только контракт и повторяет проверку суммы своими руками.</p>
+<p>Явная реализация интерфейса нужна там, где имя члена контракта занято в самом классе. Интерфейс требует метод <code>Amount()</code>, а у <code>Debt</code> сумма лежит в свойстве <code>Amount</code>; объявить в одном классе и свойство, и метод с одним именем нельзя, компилятор отвечает <code>CS0102: The type 'Debt' already contains a definition for 'Amount'</code>. Запись <code>decimal IPriceable.Amount() =&gt; Amount;</code> привязывает метод к интерфейсу, а не к классу. Через переменную типа <code>Debt</code> такого метода нет: вызов <code>debt.Amount()</code> даёт <code>CS1955: Non-invocable member 'Debt.Amount' cannot be used like a method</code>. Через переменную типа <code>IPriceable</code> метод виден и вызывается.</p>
+<h2 id="пошаговая-реализация">Пошаговая реализация</h2>
+<h3 id="шаг-1.-создать-решение-и-консольный-проект">Шаг 1. Создать решение и консольный проект</h3>
+<p><strong>Зачем:</strong> решение связывает консольную программу учёта платежей и проект тестов, чтобы одна команда проверяла оба; каталог <code>src/Payments</code> даёт пространство имён <code>Payments</code> для контракта, базового класса и наследников.</p>
+<p><strong>Выполните:</strong></p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new sln <span class="at">-n</span> Practice05</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new console <span class="at">-o</span> src/Payments <span class="at">-f</span> net10.0 <span class="at">--no-restore</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice05.slnx add src/Payments/Payments.csproj</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice05.slnx list</span></code></pre></div>
+<p>Ключ <code>--no-restore</code> откладывает восстановление пакетов до первой сборки, поэтому сообщения остаются короткими.</p>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;Solution File&quot; was created successfully.
+
+The template &quot;Console App&quot; was created successfully.
+
+Project `src/Payments/Payments.csproj` added to the solution.
+Project(s)
+----------
+src/Payments/Payments.csproj</code></pre>
+<p><strong>Проверка:</strong> команда <code>dotnet sln Practice05.slnx list</code> печатает заголовок <code>Project(s)</code> и одну строку <code>src/Payments/Payments.csproj</code>; рядом с решением лежит файл <code>Practice05.slnx</code>, а не <code>Practice05.sln</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p5/step-01.png" alt="Фактический прогон: создание решения и консольного проекта" />
+<figcaption aria-hidden="true">Фактический прогон: создание решения и консольного проекта</figcaption>
+</figure>
+<p>На снимке фактический вывод четырёх команд: шаблон решения, шаблон консольного приложения, строка о добавлении проекта и список проектов решения.</p>
+<p><strong>Если пошло не так:</strong> <code>MSBUILD : error MSB1003</code> означает, что команда запущена в каталоге без файла решения; <code>NETSDK1045</code> — что установленный SDK старше платформы <code>net10.0</code>.</p>
+<h3 id="шаг-2.-объявить-контракт-ipriceable-и-абстрактный-payment-с-общим-кодом">Шаг 2. Объявить контракт IPriceable и абстрактный Payment с общим кодом</h3>
+<p><strong>Зачем:</strong> сумма и назначение есть у каждой записи журнала, и проверять их в каждом классе заново незачем. Контракт фиксирует, что запись умеет называть цену, а абстрактный класс прячет за собой хранение суммы, проверку входа и готовый отчёт, оставляя наследнику одну обязанность — формулу комиссии.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/Payments/IPriceable.cs</code> с контрактом.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Payments<span class="op">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">interface</span> IPriceable</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span> Title <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">decimal</span> <span class="fu">Amount</span><span class="op">();</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> создайте файл <code>src/Payments/Payment.cs</code> с абстрактным классом.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Payments<span class="op">;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">abstract</span> <span class="kw">class</span> Payment <span class="op">:</span> IPriceable</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">readonly</span> <span class="dt">decimal</span> _amount<span class="op">;</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">protected</span> <span class="fu">Payment</span><span class="op">(</span><span class="dt">string</span> title<span class="op">,</span> <span class="dt">decimal</span> amount<span class="op">)</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>title<span class="op">))</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>            <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentException</span><span class="op">(</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;назначение платежа не может быть пустым&quot;</span><span class="op">,</span> <span class="fu">nameof</span><span class="op">(</span>title<span class="op">));</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>amount <span class="op">&lt;=</span> <span class="dv">0</span>m<span class="op">)</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>            <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>                <span class="fu">nameof</span><span class="op">(</span>amount<span class="op">),</span> amount<span class="op">,</span> <span class="st">&quot;сумма должна быть больше нуля&quot;</span><span class="op">);</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>        Title <span class="op">=</span> title<span class="op">.</span><span class="fu">Trim</span><span class="op">();</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>        _amount <span class="op">=</span> amount<span class="op">;</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Title <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">virtual</span> <span class="dt">string</span> Kind <span class="op">=&gt;</span> <span class="st">&quot;платёж&quot;</span><span class="op">;</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> <span class="fu">Amount</span><span class="op">()</span> <span class="op">=&gt;</span> _amount<span class="op">;</span></span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">abstract</span> <span class="dt">decimal</span> <span class="fu">Fee</span><span class="op">();</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> <span class="fu">Total</span><span class="op">()</span> <span class="op">=&gt;</span> <span class="fu">Amount</span><span class="op">()</span> <span class="op">+</span> <span class="fu">Fee</span><span class="op">();</span></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">virtual</span> <span class="dt">string</span> <span class="fu">Report</span><span class="op">()</span></span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> $<span class="st">&quot;{Kind} «{Title}»: {Total():0.00}&quot;</span></span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>            <span class="op">+</span> $<span class="st">&quot; (сумма {Amount():0.00}, комиссия {Fee():0.00})&quot;</span><span class="op">;</span></span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">string</span> <span class="fu">ToString</span><span class="op">()</span> <span class="op">=&gt;</span> <span class="fu">Report</span><span class="op">();</span></span>
+<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Метод <code>Amount()</code> реализует член интерфейса неявно: класс объявляет его публичным, и компилятор сам связывает два объявления. Метод <code>Fee()</code> остаётся без тела, поэтому наследник обязан его написать, а класс с таким методом нельзя создать через <code>new</code>.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/Payments/CashPayment.cs</code> с первой реализацией и замените <code>src/Payments/Program.cs</code>.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Payments<span class="op">;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> <span class="kw">class</span> CashPayment <span class="op">:</span> Payment</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">CashPayment</span><span class="op">(</span><span class="dt">string</span> title<span class="op">,</span> <span class="dt">decimal</span> amount<span class="op">)</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>        <span class="op">:</span> <span class="kw">base</span><span class="op">(</span>title<span class="op">,</span> amount<span class="op">)</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">string</span> Kind <span class="op">=&gt;</span> <span class="st">&quot;наличные&quot;</span><span class="op">;</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">decimal</span> <span class="fu">Fee</span><span class="op">()</span> <span class="op">=&gt;</span> <span class="dv">0</span>m<span class="op">;</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Payments<span class="op">;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> cash <span class="op">=</span> <span class="kw">new</span> <span class="fu">CashPayment</span><span class="op">(</span><span class="st">&quot;Оплата обучения&quot;</span><span class="op">,</span> <span class="dv">12000</span>m<span class="op">);</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>cash<span class="op">.</span><span class="fu">Report</span><span class="op">());</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;к оплате: {cash.Total():0.00}&quot;</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Payments</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>наличные «Оплата обучения»: 12000.00 (сумма 12000.00, комиссия 0.00)
+к оплате: 12000.00</code></pre>
+<p><strong>Проверка:</strong> комиссия наличного платежа равна нулю, а вторая строка повторяет сумму первой: <code>Total()</code> сложил её с нулевой комиссией. Напишите в <code>Program.cs</code> строку <code>new Payment("Оплата обучения", 12000m)</code> и соберите проект: компилятор отвечает <code>CS0144: Cannot create an instance of the abstract type or interface 'Payment'</code>, то есть абстрактный класс напрямую не создаётся.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p5/step-02.png" alt="Фактический прогон: отчёт по наличному платежу" />
+<figcaption aria-hidden="true">Фактический прогон: отчёт по наличному платежу</figcaption>
+</figure>
+<p>На снимке фактический запуск после шага 2: одна строка отчёта с видом записи, назначением, суммой и нулевой комиссией, затем итог к оплате.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0534</code> про нереализованный <code>Fee()</code> означает, что в наследнике нет <code>override</code> для абстрактного метода базы; <code>CS0535</code> — что класс не реализовал член интерфейса; <code>CS7036</code> — что конструктор вызван не с двумя аргументами.</p>
+<h3 id="шаг-3.-добавить-платежи-картой-и-онлайн-с-разными-комиссиями">Шаг 3. Добавить платежи картой и онлайн с разными комиссиями</h3>
+<p><strong>Зачем:</strong> комиссия — то, чем виды платежа отличаются, и живёт она в одном методе наследника. Онлайн-платёж отличается от карты одной надбавкой, поэтому считают его через <code>base.Fee()</code>, а не копией процента эквайринга: правка ставки останется в одном месте.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/Payments/CardPayment.cs</code>.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Payments<span class="op">;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> CardPayment <span class="op">:</span> Payment</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">const</span> <span class="dt">decimal</span> AcquiringRate <span class="op">=</span> <span class="fl">0.015m</span><span class="op">;</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">CardPayment</span><span class="op">(</span><span class="dt">string</span> title<span class="op">,</span> <span class="dt">decimal</span> amount<span class="op">)</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>        <span class="op">:</span> <span class="kw">base</span><span class="op">(</span>title<span class="op">,</span> amount<span class="op">)</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">string</span> Kind <span class="op">=&gt;</span> <span class="st">&quot;картой&quot;</span><span class="op">;</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">decimal</span> <span class="fu">Fee</span><span class="op">()</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> Math<span class="op">.</span><span class="fu">Round</span><span class="op">(</span><span class="fu">Amount</span><span class="op">()</span> <span class="op">*</span> AcquiringRate<span class="op">,</span> <span class="dv">2</span><span class="op">,</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>            MidpointRounding<span class="op">.</span><span class="fu">AwayFromZero</span><span class="op">);</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> создайте файл <code>src/Payments/OnlinePayment.cs</code> с наследником карточного платежа.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Payments<span class="op">;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> <span class="kw">class</span> OnlinePayment <span class="op">:</span> CardPayment</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">const</span> <span class="dt">decimal</span> ServiceFee <span class="op">=</span> <span class="dv">20</span>m<span class="op">;</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">OnlinePayment</span><span class="op">(</span><span class="dt">string</span> title<span class="op">,</span> <span class="dt">decimal</span> amount<span class="op">)</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>        <span class="op">:</span> <span class="kw">base</span><span class="op">(</span>title<span class="op">,</span> amount<span class="op">)</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">string</span> Kind <span class="op">=&gt;</span> <span class="st">&quot;онлайн&quot;</span><span class="op">;</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">decimal</span> <span class="fu">Fee</span><span class="op">()</span> <span class="op">=&gt;</span> <span class="kw">base</span><span class="op">.</span><span class="fu">Fee</span><span class="op">()</span> <span class="op">+</span> ServiceFee<span class="op">;</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> замените <code>src/Payments/Program.cs</code> на три платежа.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Payments<span class="op">;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> cash <span class="op">=</span> <span class="kw">new</span> <span class="fu">CashPayment</span><span class="op">(</span><span class="st">&quot;Оплата обучения&quot;</span><span class="op">,</span> <span class="dv">12000</span>m<span class="op">);</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> card <span class="op">=</span> <span class="kw">new</span> <span class="fu">CardPayment</span><span class="op">(</span><span class="st">&quot;Учебники&quot;</span><span class="op">,</span> <span class="dv">2450</span>m<span class="op">);</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> online <span class="op">=</span> <span class="kw">new</span> <span class="fu">OnlinePayment</span><span class="op">(</span><span class="st">&quot;Доступ к курсу&quot;</span><span class="op">,</span> <span class="dv">3990</span>m<span class="op">);</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>cash<span class="op">.</span><span class="fu">Report</span><span class="op">());</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>card<span class="op">.</span><span class="fu">Report</span><span class="op">());</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>online<span class="op">.</span><span class="fu">Report</span><span class="op">());</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Payments</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>наличные «Оплата обучения»: 12000.00 (сумма 12000.00, комиссия 0.00)
+картой «Учебники»: 2486.75 (сумма 2450.00, комиссия 36.75)
+онлайн «Доступ к курсу»: 4069.85 (сумма 3990.00, комиссия 79.85)</code></pre>
+<p><strong>Проверка:</strong> посчитайте комиссию на бумаге: 2450 умножить на 0.015 даёт 36.75, а 3990 на 0.015 даёт 59.85, к чему онлайн-платёж добавляет 20 рублей сбора. Три строки сошлись с расчётом, значит <code>Fee()</code> вызывается по фактическому типу объекта, а <code>base.Fee()</code> не потерялся.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p5/step-03.png" alt="Фактический прогон: три платежа с разной комиссией" />
+<figcaption aria-hidden="true">Фактический прогон: три платежа с разной комиссией</figcaption>
+</figure>
+<p>На снимке фактический прогон трёх платежей: у наличного комиссии нет, у карточного она равна проценту эквайринга, у онлайн-платежа к нему добавлен сервисный сбор.</p>
+<p><strong>Если пошло не так:</strong> если онлайн-платёж стоит столько же, сколько карточный, в <code>OnlinePayment</code> потерян вызов <code>base.Fee()</code>; <code>CS0509</code> про <code>sealed</code> означает, что слово попало в объявление <code>CardPayment</code>, а не <code>OnlinePayment</code>; нулевая комиссия у карты говорит, что <code>Fee()</code> в наследнике не переопределён.</p>
+<h3 id="шаг-4.-сложить-платежи-в-полиморфный-список-и-посчитать-итог">Шаг 4. Сложить платежи в полиморфный список и посчитать итог</h3>
+<p><strong>Зачем:</strong> журнал за день — это несколько платежей сразу, и отчёт не должен превращаться в цепочку <code>if</code> по типу. Список <code>List&lt;Payment&gt;</code> и один цикл вызывают <code>Report()</code>, а работают по фактическому типу: строку отчёта и комиссию каждый вид задаёт сам.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/Payments/TransferPayment.cs</code> с четвёртым видом платежа. Комиссия перевода — процент от суммы, но не меньше тридцати рублей, поэтому в формуле стоит <code>Math.Max</code>.</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Payments<span class="op">;</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> <span class="kw">class</span> TransferPayment <span class="op">:</span> Payment</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">const</span> <span class="dt">decimal</span> TransferRate <span class="op">=</span> <span class="fl">0.01m</span><span class="op">;</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">const</span> <span class="dt">decimal</span> MinimumFee <span class="op">=</span> <span class="dv">30</span>m<span class="op">;</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">TransferPayment</span><span class="op">(</span><span class="dt">string</span> title<span class="op">,</span> <span class="dt">decimal</span> amount<span class="op">)</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>        <span class="op">:</span> <span class="kw">base</span><span class="op">(</span>title<span class="op">,</span> amount<span class="op">)</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">string</span> Kind <span class="op">=&gt;</span> <span class="st">&quot;переводом&quot;</span><span class="op">;</span></span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">decimal</span> <span class="fu">Fee</span><span class="op">()</span></span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>        <span class="dt">decimal</span> percent <span class="op">=</span> Math<span class="op">.</span><span class="fu">Round</span><span class="op">(</span><span class="fu">Amount</span><span class="op">()</span> <span class="op">*</span> TransferRate<span class="op">,</span> <span class="dv">2</span><span class="op">,</span></span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>            MidpointRounding<span class="op">.</span><span class="fu">AwayFromZero</span><span class="op">);</span></span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> Math<span class="op">.</span><span class="fu">Max</span><span class="op">(</span>MinimumFee<span class="op">,</span> percent<span class="op">);</span></span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> замените <code>src/Payments/Program.cs</code> на список четырёх платежей.</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Payments<span class="op">;</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> payments <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>Payment<span class="op">&gt;</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> <span class="fu">CashPayment</span><span class="op">(</span><span class="st">&quot;Оплата обучения&quot;</span><span class="op">,</span> <span class="dv">12000</span>m<span class="op">),</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> <span class="fu">CardPayment</span><span class="op">(</span><span class="st">&quot;Учебники&quot;</span><span class="op">,</span> <span class="dv">2450</span>m<span class="op">),</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> <span class="fu">OnlinePayment</span><span class="op">(</span><span class="st">&quot;Доступ к курсу&quot;</span><span class="op">,</span> <span class="dv">3990</span>m<span class="op">),</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> <span class="fu">TransferPayment</span><span class="op">(</span><span class="st">&quot;Оплата общежития&quot;</span><span class="op">,</span> <span class="dv">1500</span>m<span class="op">),</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span>Payment payment <span class="kw">in</span> payments<span class="op">)</span></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>payment<span class="op">.</span><span class="fu">Report</span><span class="op">());</span></span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;без комиссии: {payments.Sum(p =&gt; p.Amount()):0.00}&quot;</span><span class="op">);</span></span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;к оплате: {payments.Sum(p =&gt; p.Total()):0.00}&quot;</span><span class="op">);</span></span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span>Payment payment <span class="kw">in</span> payments<span class="op">)</span></span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>payment <span class="kw">is</span> OnlinePayment online<span class="op">)</span></span>
+<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;онлайн «{online.Title}»: сервисный сбор 20.00&quot;</span><span class="op">);</span></span>
+<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb15-25"><a href="#cb15-25" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Payments</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>наличные «Оплата обучения»: 12000.00 (сумма 12000.00, комиссия 0.00)
+картой «Учебники»: 2486.75 (сумма 2450.00, комиссия 36.75)
+онлайн «Доступ к курсу»: 4069.85 (сумма 3990.00, комиссия 79.85)
+переводом «Оплата общежития»: 1530.00 (сумма 1500.00, комиссия 30.00)
+без комиссии: 19940.00
+к оплате: 20086.60
+онлайн «Доступ к курсу»: сервисный сбор 20.00</code></pre>
+<p><strong>Проверка:</strong> сложите суммы столбиком — 12000, 2450, 3990 и 1500 дают 19940, а комиссии 36.75, 79.85 и 30 дают 146.60; итог 20086.60 совпадает со строкой консоли. Строка о сервисном сборе появилась один раз, потому что условие <code>payment is OnlinePayment online</code> истинно только на онлайн-платеже.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p5/step-04.png" alt="Фактический прогон: четыре платежа и итог по списку" />
+<figcaption aria-hidden="true">Фактический прогон: четыре платежа и итог по списку</figcaption>
+</figure>
+<p>На снимке фактический прогон по списку: четыре строки отчёта, сумма без комиссии, итог к оплате и проверка типа через <code>is</code>.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0246</code> про тип <code>TransferPayment</code> означает, что файл ещё не создан; если каждая строка начинается со слова <code>платёж</code>, в наследниках у свойства <code>Kind</code> потерян <code>override</code>; если строка о сборе отсутствует, условие <code>is</code> называет другой тип или стоит вне цикла.</p>
+<h3 id="шаг-5.-реализовать-контракт-явно-в-классе-вне-иерархии">Шаг 5. Реализовать контракт явно в классе вне иерархии</h3>
+<p><strong>Зачем:</strong> задолженность тоже называет цену, но ни платёжной комиссии, ни вида у неё нет, поэтому наследовать <code>Payment</code> ей незачем. Класс <code>Debt</code> берёт только контракт <code>IPriceable</code> и благодаря этому попадает в один список с платежами; именно здесь интерфейс показывает то, чего абстрактный класс дать не может.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/Payments/Debt.cs</code>. Сумма хранится в свойстве <code>Amount</code>, а член интерфейса реализован явно, поэтому класс обходится без второго члена с тем же именем.</p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Payments<span class="op">;</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> <span class="kw">class</span> Debt <span class="op">:</span> IPriceable</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">Debt</span><span class="op">(</span><span class="dt">string</span> title<span class="op">,</span> <span class="dt">decimal</span> amount<span class="op">)</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>title<span class="op">))</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>            <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentException</span><span class="op">(</span></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;назначение долга не может быть пустым&quot;</span><span class="op">,</span> <span class="fu">nameof</span><span class="op">(</span>title<span class="op">));</span></span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>amount <span class="op">&lt;=</span> <span class="dv">0</span>m<span class="op">)</span></span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>            <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span></span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>                <span class="fu">nameof</span><span class="op">(</span>amount<span class="op">),</span> amount<span class="op">,</span> <span class="st">&quot;сумма долга должна быть больше нуля&quot;</span><span class="op">);</span></span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>        Title <span class="op">=</span> title<span class="op">.</span><span class="fu">Trim</span><span class="op">();</span></span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>        Amount <span class="op">=</span> amount<span class="op">;</span></span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Title <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Amount <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a>    <span class="dt">decimal</span> IPriceable<span class="op">.</span><span class="fu">Amount</span><span class="op">()</span> <span class="op">=&gt;</span> Amount<span class="op">;</span></span>
+<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Проверка суммы у <code>Debt</code> повторена, потому что интерфейс не даёт ни конструктора, ни общего кода: это и есть цена независимости от <code>Payment</code>.</p>
+<p><strong>Выполните:</strong> замените <code>src/Payments/Program.cs</code> на общий список записей.</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Payments<span class="op">;</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> ledger <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>IPriceable<span class="op">&gt;</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> <span class="fu">CashPayment</span><span class="op">(</span><span class="st">&quot;Оплата обучения&quot;</span><span class="op">,</span> <span class="dv">12000</span>m<span class="op">),</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> <span class="fu">CardPayment</span><span class="op">(</span><span class="st">&quot;Учебники&quot;</span><span class="op">,</span> <span class="dv">2450</span>m<span class="op">),</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> <span class="fu">OnlinePayment</span><span class="op">(</span><span class="st">&quot;Доступ к курсу&quot;</span><span class="op">,</span> <span class="dv">3990</span>m<span class="op">),</span></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> <span class="fu">TransferPayment</span><span class="op">(</span><span class="st">&quot;Оплата общежития&quot;</span><span class="op">,</span> <span class="dv">1500</span>m<span class="op">),</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> <span class="fu">Debt</span><span class="op">(</span><span class="st">&quot;Задолженность по общежитию&quot;</span><span class="op">,</span> <span class="dv">3200</span>m<span class="op">),</span></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span>IPriceable item <span class="kw">in</span> ledger<span class="op">)</span></span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span> line <span class="op">=</span> $<span class="st">&quot;{item.Title}: {item.Amount():0.00}&quot;</span><span class="op">;</span></span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>item <span class="kw">is</span> Payment payment<span class="op">)</span></span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>        line <span class="op">+=</span> $<span class="st">&quot; + комиссия {payment.Fee():0.00}&quot;</span><span class="op">;</span></span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>line<span class="op">);</span></span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;записей: {ledger.Count}&quot;</span><span class="op">);</span></span>
+<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;сумма записей: {ledger.Sum(i =&gt; i.Amount()):0.00}&quot;</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Payments</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Оплата обучения: 12000.00 + комиссия 0.00
+Учебники: 2450.00 + комиссия 36.75
+Доступ к курсу: 3990.00 + комиссия 79.85
+Оплата общежития: 1500.00 + комиссия 30.00
+Задолженность по общежитию: 3200.00
+записей: 5
+сумма записей: 23140.00</code></pre>
+<p><strong>Проверка:</strong> у задолженности нет пометки о комиссии, потому что <code>Debt</code> не наследник <code>Payment</code>; сумма 23140 равна 19940 плюс 3200. Убедитесь, что метод виден только через контракт: допишите в конец <code>Program.cs</code> две строки — <code>var debt = new Debt("Иванов", 3200m);</code> и <code>Console.WriteLine(debt.Amount());</code>. Сборка падает с <code>CS1955: Non-invocable member 'Debt.Amount' cannot be used like a method</code>, а вызов <code>((IPriceable)debt).Amount()</code> работает.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p5/step-05.png" alt="Фактический прогон: платёж и долг в одном списке" />
+<figcaption aria-hidden="true">Фактический прогон: платёж и долг в одном списке</figcaption>
+</figure>
+<p>На снимке фактический прогон общего списка: четыре платежа с комиссией, задолженность без комиссии, число записей и их сумма.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0535</code> про член <code>IPriceable.Amount()</code> означает, что метод интерфейса не объявлен вовсе; <code>CS0102</code> — что рядом со свойством <code>Amount</code> в <code>Debt</code> появился метод с тем же именем; если долг попал в список с комиссией, в условии <code>is Payment</code> стоит другой тип.</p>
+<h3 id="шаг-6.-разобрать-строки-журнала-и-напечатать-сводку">Шаг 6. Разобрать строки журнала и напечатать сводку</h3>
+<p><strong>Зачем:</strong> записи приходят строками из файла или из консоли, и выбор класса по виду записи должен жить в одном месте. Метод <code>TryCreate</code> возвращает контракт <code>IPriceable</code>, поэтому вызывающему коду не важно, платёж перед ним или долг, а неверную строку он отдаёт вместе с причиной отказа.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/Payments/Ledger.cs</code>.</p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> System<span class="op">.</span><span class="fu">Globalization</span><span class="op">;</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Payments<span class="op">;</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> Ledger</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> IPriceable<span class="op">?</span> <span class="fu">TryCreate</span><span class="op">(</span><span class="dt">string</span><span class="op">?</span> line<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">)</span></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>        error <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>line<span class="op">))</span></span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> <span class="st">&quot;пустая строка&quot;</span><span class="op">;</span></span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span><span class="op">[]</span> parts <span class="op">=</span> line<span class="op">.</span><span class="fu">Split</span><span class="op">(</span><span class="ch">&#39;;&#39;</span><span class="op">);</span></span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>parts<span class="op">.</span><span class="fu">Length</span> <span class="op">!=</span> <span class="dv">3</span><span class="op">)</span></span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb22-19"><a href="#cb22-19" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> <span class="st">&quot;нужно ровно три поля через точку с запятой&quot;</span><span class="op">;</span></span>
+<span id="cb22-20"><a href="#cb22-20" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb22-21"><a href="#cb22-21" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb22-22"><a href="#cb22-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-23"><a href="#cb22-23" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span> kind <span class="op">=</span> parts<span class="op">[</span><span class="dv">0</span><span class="op">].</span><span class="fu">Trim</span><span class="op">().</span><span class="fu">ToLowerInvariant</span><span class="op">();</span></span>
+<span id="cb22-24"><a href="#cb22-24" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span> title <span class="op">=</span> parts<span class="op">[</span><span class="dv">1</span><span class="op">].</span><span class="fu">Trim</span><span class="op">();</span></span>
+<span id="cb22-25"><a href="#cb22-25" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span> sumText <span class="op">=</span> parts<span class="op">[</span><span class="dv">2</span><span class="op">].</span><span class="fu">Trim</span><span class="op">();</span></span>
+<span id="cb22-26"><a href="#cb22-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a>        <span class="dt">decimal</span> sum <span class="op">=</span> <span class="dv">0</span>m<span class="op">;</span></span>
+<span id="cb22-28"><a href="#cb22-28" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> parsed <span class="op">=</span> <span class="dt">decimal</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>sumText<span class="op">.</span><span class="fu">Replace</span><span class="op">(</span><span class="ch">&#39;,&#39;</span><span class="op">,</span> <span class="ch">&#39;.&#39;</span><span class="op">),</span></span>
+<span id="cb22-29"><a href="#cb22-29" aria-hidden="true" tabindex="-1"></a>            NumberStyles<span class="op">.</span><span class="fu">Number</span><span class="op">,</span> CultureInfo<span class="op">.</span><span class="fu">InvariantCulture</span><span class="op">,</span> <span class="kw">out</span> sum<span class="op">);</span></span>
+<span id="cb22-30"><a href="#cb22-30" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(!</span>parsed<span class="op">)</span></span>
+<span id="cb22-31"><a href="#cb22-31" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb22-32"><a href="#cb22-32" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> $<span class="st">&quot;сумма не разобрана: «{sumText}»&quot;</span><span class="op">;</span></span>
+<span id="cb22-33"><a href="#cb22-33" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb22-34"><a href="#cb22-34" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb22-35"><a href="#cb22-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-36"><a href="#cb22-36" aria-hidden="true" tabindex="-1"></a>        <span class="kw">try</span></span>
+<span id="cb22-37"><a href="#cb22-37" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb22-38"><a href="#cb22-38" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> kind <span class="kw">switch</span></span>
+<span id="cb22-39"><a href="#cb22-39" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
+<span id="cb22-40"><a href="#cb22-40" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;наличные&quot;</span> <span class="op">=&gt;</span> <span class="kw">new</span> <span class="fu">CashPayment</span><span class="op">(</span>title<span class="op">,</span> sum<span class="op">),</span></span>
+<span id="cb22-41"><a href="#cb22-41" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;карта&quot;</span> <span class="op">=&gt;</span> <span class="kw">new</span> <span class="fu">CardPayment</span><span class="op">(</span>title<span class="op">,</span> sum<span class="op">),</span></span>
+<span id="cb22-42"><a href="#cb22-42" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;онлайн&quot;</span> <span class="op">=&gt;</span> <span class="kw">new</span> <span class="fu">OnlinePayment</span><span class="op">(</span>title<span class="op">,</span> sum<span class="op">),</span></span>
+<span id="cb22-43"><a href="#cb22-43" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;перевод&quot;</span> <span class="op">=&gt;</span> <span class="kw">new</span> <span class="fu">TransferPayment</span><span class="op">(</span>title<span class="op">,</span> sum<span class="op">),</span></span>
+<span id="cb22-44"><a href="#cb22-44" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;долг&quot;</span> <span class="op">=&gt;</span> <span class="kw">new</span> <span class="fu">Debt</span><span class="op">(</span>title<span class="op">,</span> sum<span class="op">),</span></span>
+<span id="cb22-45"><a href="#cb22-45" aria-hidden="true" tabindex="-1"></a>                _ <span class="op">=&gt;</span> <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentException</span><span class="op">(</span></span>
+<span id="cb22-46"><a href="#cb22-46" aria-hidden="true" tabindex="-1"></a>                    $<span class="st">&quot;неизвестный вид записи: «{kind}»&quot;</span><span class="op">,</span> <span class="fu">nameof</span><span class="op">(</span>kind<span class="op">)),</span></span>
+<span id="cb22-47"><a href="#cb22-47" aria-hidden="true" tabindex="-1"></a>            <span class="op">};</span></span>
+<span id="cb22-48"><a href="#cb22-48" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb22-49"><a href="#cb22-49" aria-hidden="true" tabindex="-1"></a>        <span class="kw">catch</span> <span class="op">(</span>ArgumentException problem<span class="op">)</span></span>
+<span id="cb22-50"><a href="#cb22-50" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb22-51"><a href="#cb22-51" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> problem<span class="op">.</span><span class="fu">Message</span><span class="op">.</span><span class="fu">Split</span><span class="op">(</span><span class="ch">&#39;\n&#39;</span><span class="op">)[</span><span class="dv">0</span><span class="op">].</span><span class="fu">Trim</span><span class="op">();</span></span>
+<span id="cb22-52"><a href="#cb22-52" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb22-53"><a href="#cb22-53" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb22-54"><a href="#cb22-54" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb22-55"><a href="#cb22-55" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Выражение <code>switch</code> выбирает класс по названию вида, ветвь <code>_</code> отвечает за неизвестное слово. Проверки конструкторов не отброшены: их исключения ловит <code>catch</code> вокруг выбора, поэтому наружу уходит только текст причины.</p>
+<p><strong>Выполните:</strong> замените <code>src/Payments/Program.cs</code> на чтение строк до пустой строки.</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Payments<span class="op">;</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">OutputEncoding</span> <span class="op">=</span> System<span class="op">.</span><span class="fu">Text</span><span class="op">.</span><span class="fu">Encoding</span><span class="op">.</span><span class="fu">UTF8</span><span class="op">;</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;Записи в формате «вид;назначение;сумма», &quot;</span></span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">+</span> <span class="st">&quot;пустая строка завершает ввод.&quot;</span><span class="op">);</span></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> ledger <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>IPriceable<span class="op">&gt;();</span></span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> rejected <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a><span class="kw">while</span> <span class="op">(</span><span class="kw">true</span><span class="op">)</span></span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span><span class="op">?</span> line <span class="op">=</span> Console<span class="op">.</span><span class="fu">ReadLine</span><span class="op">();</span></span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>line<span class="op">))</span></span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>        <span class="kw">break</span><span class="op">;</span></span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>    IPriceable<span class="op">?</span> item <span class="op">=</span> Ledger<span class="op">.</span><span class="fu">TryCreate</span><span class="op">(</span>line<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>item <span class="kw">is</span> <span class="kw">null</span><span class="op">)</span></span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a>        rejected<span class="op">++;</span></span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;отклонено: {line} — {error}&quot;</span><span class="op">);</span></span>
+<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a>        <span class="kw">continue</span><span class="op">;</span></span>
+<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb23-25"><a href="#cb23-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-26"><a href="#cb23-26" aria-hidden="true" tabindex="-1"></a>    ledger<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>item<span class="op">);</span></span>
+<span id="cb23-27"><a href="#cb23-27" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;принято: {item.Title}: {item.Amount():0.00}&quot;</span><span class="op">);</span></span>
+<span id="cb23-28"><a href="#cb23-28" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb23-29"><a href="#cb23-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-30"><a href="#cb23-30" aria-hidden="true" tabindex="-1"></a><span class="dt">decimal</span> sum <span class="op">=</span> ledger<span class="op">.</span><span class="fu">Sum</span><span class="op">(</span>item <span class="op">=&gt;</span> item<span class="op">.</span><span class="fu">Amount</span><span class="op">());</span></span>
+<span id="cb23-31"><a href="#cb23-31" aria-hidden="true" tabindex="-1"></a><span class="dt">decimal</span> fees <span class="op">=</span> ledger<span class="op">.</span><span class="fu">OfType</span><span class="op">&lt;</span>Payment<span class="op">&gt;().</span><span class="fu">Sum</span><span class="op">(</span>payment <span class="op">=&gt;</span> payment<span class="op">.</span><span class="fu">Fee</span><span class="op">());</span></span>
+<span id="cb23-32"><a href="#cb23-32" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;записей: {ledger.Count}, отклонено: {rejected}&quot;</span><span class="op">);</span></span>
+<span id="cb23-33"><a href="#cb23-33" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;сумма записей: {sum:0.00}&quot;</span><span class="op">);</span></span>
+<span id="cb23-34"><a href="#cb23-34" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;комиссии: {fees:0.00}&quot;</span><span class="op">);</span></span>
+<span id="cb23-35"><a href="#cb23-35" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;к оплате: {sum + fees:0.00}&quot;</span><span class="op">);</span></span></code></pre></div>
+<p><strong>Выполните:</strong> запустите программу на семи строках, две из которых испорчены по-разному.</p>
+<div class="sourceCode" id="cb24"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">&#39;%s\n&#39;</span> <span class="dt">\</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;наличные;Оплата обучения;12000&#39;</span> <span class="dt">\</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;карта;Учебники;2450&#39;</span> <span class="dt">\</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;онлайн;Доступ к курсу;3990&#39;</span> <span class="dt">\</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;перевод;Оплата общежития;1500&#39;</span> <span class="dt">\</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;долг;Задолженность по общежитию;3200&#39;</span> <span class="dt">\</span></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;чек;Оплата кружка;700&#39;</span> <span class="dt">\</span></span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;карта;Учебники;2,4,5&#39;</span> <span class="dt">\</span></span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;&#39;</span> <span class="dt">\</span></span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">|</span> <span class="ex">dotnet</span> run <span class="at">--project</span> src/Payments</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Записи в формате «вид;назначение;сумма», пустая строка завершает ввод.
+принято: Оплата обучения: 12000.00
+принято: Учебники: 2450.00
+принято: Доступ к курсу: 3990.00
+принято: Оплата общежития: 1500.00
+принято: Задолженность по общежитию: 3200.00
+отклонено: чек;Оплата кружка;700 — неизвестный вид записи:
+«чек» (Parameter &#39;kind&#39;)
+отклонено: карта;Учебники;2,4,5 — сумма не разобрана: «2,4,5»
+записей: 5, отклонено: 2
+сумма записей: 23140.00
+комиссии: 146.60
+к оплате: 23286.60</code></pre>
+<p>Длинная строка отказа в консоли печатается целиком; в блоке выше она перенесена, чтобы уложиться в 80 знаков.</p>
+<p><strong>Проверка:</strong> приняты пять строк, у двух отказов разные причины: неизвестное слово <code>чек</code> и текст <code>2,4,5</code> вместо числа. Код возврата команды равен нулю, слов <code>Unhandled exception</code> в выводе нет, а сумма 23286.60 равна 23140 плюс комиссии 146.60.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p5/step-06.png" alt="Фактический прогон: две испорченные строки отклонены" />
+<figcaption aria-hidden="true">Фактический прогон: две испорченные строки отклонены</figcaption>
+</figure>
+<p>На снимке фактический запуск журнала: пять записей приняты, строки с неизвестным видом и с неверной суммой отклонены, в конце напечатана сводка.</p>
+<p><strong>Если пошло не так:</strong> если отрицательная сумма валит программу, <code>catch</code> вокруг выбора класса не ловит <code>ArgumentException</code>; если отказ печатается в две строки, в <code>error</code> попало всё сообщение исключения, а не первая строка после <code>Split</code>. Строка <code>ledger.OfType&lt;Debt&gt;().Sum(item =&gt; item.Amount())</code> не собирается и даёт <code>CS1955</code>: через переменную типа <code>Debt</code> метод интерфейса не виден, для долга нужно свойство <code>Amount</code>.</p>
+<h3 id="шаг-7.-написать-тесты-и-прогнать-их">Шаг 7. Написать тесты и прогнать их</h3>
+<p><strong>Зачем:</strong> тест фиксирует формулы комиссий и правила отказа, чтобы правка ставки не превратила расчёт в догадку, а решения про <code>abstract</code>, интерфейс и явную реализацию не поехали при следующей правке классов.</p>
+<p><strong>Выполните:</strong> создайте проект тестов, свяжите его с программой, добавьте в решение и удалите шаблонный файл.</p>
+<div class="sourceCode" id="cb26"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new xunit <span class="at">-o</span> tests/Payments.Tests <span class="at">-f</span> net10.0 <span class="at">--no-restore</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/Payments.Tests reference src/Payments</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice05.slnx add tests/Payments.Tests/Payments.Tests.csproj</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a><span class="fu">rm</span> tests/Payments.Tests/UnitTest1.cs</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;xUnit Test Project&quot; was created successfully.
+
+Reference `..\..\src\Payments\Payments.csproj` added to the project.
+Project `tests/Payments.Tests/Payments.Tests.csproj` added to the solution.</code></pre>
+<p><strong>Выполните:</strong> создайте файл <code>tests/Payments.Tests/PaymentsTests.cs</code> с проверками комиссий, контракта и разбора строки.</p>
+<div class="sourceCode" id="cb28"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Payments<span class="op">;</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Payments<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> PaymentsTests</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Cash_has_no_fee</span><span class="op">()</span></span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> cash <span class="op">=</span> <span class="kw">new</span> <span class="fu">CashPayment</span><span class="op">(</span><span class="st">&quot;Оплата обучения&quot;</span><span class="op">,</span> <span class="dv">12000</span>m<span class="op">);</span></span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">0</span>m<span class="op">,</span> cash<span class="op">.</span><span class="fu">Fee</span><span class="op">());</span></span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">12000</span>m<span class="op">,</span> cash<span class="op">.</span><span class="fu">Total</span><span class="op">());</span></span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Card_fee_is_acquiring_percent</span><span class="op">()</span></span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> card <span class="op">=</span> <span class="kw">new</span> <span class="fu">CardPayment</span><span class="op">(</span><span class="st">&quot;Учебники&quot;</span><span class="op">,</span> <span class="dv">2450</span>m<span class="op">);</span></span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-21"><a href="#cb28-21" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">36.75m</span><span class="op">,</span> card<span class="op">.</span><span class="fu">Fee</span><span class="op">());</span></span>
+<span id="cb28-22"><a href="#cb28-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-23"><a href="#cb28-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-24"><a href="#cb28-24" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-25"><a href="#cb28-25" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Card_fee_rounds_to_kopecks</span><span class="op">()</span></span>
+<span id="cb28-26"><a href="#cb28-26" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-27"><a href="#cb28-27" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> card <span class="op">=</span> <span class="kw">new</span> <span class="fu">CardPayment</span><span class="op">(</span><span class="st">&quot;Учебники&quot;</span><span class="op">,</span> <span class="fl">1999.90m</span><span class="op">);</span></span>
+<span id="cb28-28"><a href="#cb28-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-29"><a href="#cb28-29" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">30.00m</span><span class="op">,</span> card<span class="op">.</span><span class="fu">Fee</span><span class="op">());</span></span>
+<span id="cb28-30"><a href="#cb28-30" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-31"><a href="#cb28-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-32"><a href="#cb28-32" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-33"><a href="#cb28-33" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Online_fee_adds_service_fee_to_card_fee</span><span class="op">()</span></span>
+<span id="cb28-34"><a href="#cb28-34" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-35"><a href="#cb28-35" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> online <span class="op">=</span> <span class="kw">new</span> <span class="fu">OnlinePayment</span><span class="op">(</span><span class="st">&quot;Доступ к курсу&quot;</span><span class="op">,</span> <span class="dv">3990</span>m<span class="op">);</span></span>
+<span id="cb28-36"><a href="#cb28-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-37"><a href="#cb28-37" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">79.85m</span><span class="op">,</span> online<span class="op">.</span><span class="fu">Fee</span><span class="op">());</span></span>
+<span id="cb28-38"><a href="#cb28-38" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-39"><a href="#cb28-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-40"><a href="#cb28-40" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-41"><a href="#cb28-41" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Transfer_fee_uses_percent_above_minimum</span><span class="op">()</span></span>
+<span id="cb28-42"><a href="#cb28-42" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-43"><a href="#cb28-43" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> transfer <span class="op">=</span> <span class="kw">new</span> <span class="fu">TransferPayment</span><span class="op">(</span><span class="st">&quot;Оплата общежития&quot;</span><span class="op">,</span> <span class="dv">5000</span>m<span class="op">);</span></span>
+<span id="cb28-44"><a href="#cb28-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-45"><a href="#cb28-45" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">50.00m</span><span class="op">,</span> transfer<span class="op">.</span><span class="fu">Fee</span><span class="op">());</span></span>
+<span id="cb28-46"><a href="#cb28-46" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-47"><a href="#cb28-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-48"><a href="#cb28-48" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-49"><a href="#cb28-49" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Transfer_fee_keeps_minimum_for_small_sum</span><span class="op">()</span></span>
+<span id="cb28-50"><a href="#cb28-50" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-51"><a href="#cb28-51" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> transfer <span class="op">=</span> <span class="kw">new</span> <span class="fu">TransferPayment</span><span class="op">(</span><span class="st">&quot;Оплата общежития&quot;</span><span class="op">,</span> <span class="dv">1500</span>m<span class="op">);</span></span>
+<span id="cb28-52"><a href="#cb28-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-53"><a href="#cb28-53" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">30.00m</span><span class="op">,</span> transfer<span class="op">.</span><span class="fu">Fee</span><span class="op">());</span></span>
+<span id="cb28-54"><a href="#cb28-54" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-55"><a href="#cb28-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-56"><a href="#cb28-56" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-57"><a href="#cb28-57" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Total_is_amount_plus_fee</span><span class="op">()</span></span>
+<span id="cb28-58"><a href="#cb28-58" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-59"><a href="#cb28-59" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> card <span class="op">=</span> <span class="kw">new</span> <span class="fu">CardPayment</span><span class="op">(</span><span class="st">&quot;Учебники&quot;</span><span class="op">,</span> <span class="dv">2450</span>m<span class="op">);</span></span>
+<span id="cb28-60"><a href="#cb28-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-61"><a href="#cb28-61" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">2486.75m</span><span class="op">,</span> card<span class="op">.</span><span class="fu">Total</span><span class="op">());</span></span>
+<span id="cb28-62"><a href="#cb28-62" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-63"><a href="#cb28-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-64"><a href="#cb28-64" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-65"><a href="#cb28-65" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Report_uses_kind_of_actual_type</span><span class="op">()</span></span>
+<span id="cb28-66"><a href="#cb28-66" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-67"><a href="#cb28-67" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> transfer <span class="op">=</span> <span class="kw">new</span> <span class="fu">TransferPayment</span><span class="op">(</span><span class="st">&quot;Оплата общежития&quot;</span><span class="op">,</span> <span class="dv">1500</span>m<span class="op">);</span></span>
+<span id="cb28-68"><a href="#cb28-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-69"><a href="#cb28-69" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span></span>
+<span id="cb28-70"><a href="#cb28-70" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;переводом «Оплата общежития»: 1530.00 &quot;</span></span>
+<span id="cb28-71"><a href="#cb28-71" aria-hidden="true" tabindex="-1"></a>            <span class="op">+</span> <span class="st">&quot;(сумма 1500.00, комиссия 30.00)&quot;</span><span class="op">,</span></span>
+<span id="cb28-72"><a href="#cb28-72" aria-hidden="true" tabindex="-1"></a>            transfer<span class="op">.</span><span class="fu">Report</span><span class="op">());</span></span>
+<span id="cb28-73"><a href="#cb28-73" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-74"><a href="#cb28-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-75"><a href="#cb28-75" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-76"><a href="#cb28-76" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">List_of_payments_is_total_of_actual_types</span><span class="op">()</span></span>
+<span id="cb28-77"><a href="#cb28-77" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-78"><a href="#cb28-78" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> payments <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>Payment<span class="op">&gt;</span></span>
+<span id="cb28-79"><a href="#cb28-79" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb28-80"><a href="#cb28-80" aria-hidden="true" tabindex="-1"></a>            <span class="kw">new</span> <span class="fu">CashPayment</span><span class="op">(</span><span class="st">&quot;Оплата обучения&quot;</span><span class="op">,</span> <span class="dv">12000</span>m<span class="op">),</span></span>
+<span id="cb28-81"><a href="#cb28-81" aria-hidden="true" tabindex="-1"></a>            <span class="kw">new</span> <span class="fu">CardPayment</span><span class="op">(</span><span class="st">&quot;Учебники&quot;</span><span class="op">,</span> <span class="dv">2450</span>m<span class="op">),</span></span>
+<span id="cb28-82"><a href="#cb28-82" aria-hidden="true" tabindex="-1"></a>            <span class="kw">new</span> <span class="fu">OnlinePayment</span><span class="op">(</span><span class="st">&quot;Доступ к курсу&quot;</span><span class="op">,</span> <span class="dv">3990</span>m<span class="op">),</span></span>
+<span id="cb28-83"><a href="#cb28-83" aria-hidden="true" tabindex="-1"></a>            <span class="kw">new</span> <span class="fu">TransferPayment</span><span class="op">(</span><span class="st">&quot;Оплата общежития&quot;</span><span class="op">,</span> <span class="dv">1500</span>m<span class="op">),</span></span>
+<span id="cb28-84"><a href="#cb28-84" aria-hidden="true" tabindex="-1"></a>        <span class="op">};</span></span>
+<span id="cb28-85"><a href="#cb28-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-86"><a href="#cb28-86" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">20086.60m</span><span class="op">,</span> payments<span class="op">.</span><span class="fu">Sum</span><span class="op">(</span>payment <span class="op">=&gt;</span> payment<span class="op">.</span><span class="fu">Total</span><span class="op">()));</span></span>
+<span id="cb28-87"><a href="#cb28-87" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-88"><a href="#cb28-88" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-89"><a href="#cb28-89" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-90"><a href="#cb28-90" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Contract_is_visible_through_interface</span><span class="op">()</span></span>
+<span id="cb28-91"><a href="#cb28-91" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-92"><a href="#cb28-92" aria-hidden="true" tabindex="-1"></a>        IPriceable item <span class="op">=</span> <span class="kw">new</span> <span class="fu">CardPayment</span><span class="op">(</span><span class="st">&quot;Учебники&quot;</span><span class="op">,</span> <span class="dv">2450</span>m<span class="op">);</span></span>
+<span id="cb28-93"><a href="#cb28-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-94"><a href="#cb28-94" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;Учебники&quot;</span><span class="op">,</span> item<span class="op">.</span><span class="fu">Title</span><span class="op">);</span></span>
+<span id="cb28-95"><a href="#cb28-95" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">2450</span>m<span class="op">,</span> item<span class="op">.</span><span class="fu">Amount</span><span class="op">());</span></span>
+<span id="cb28-96"><a href="#cb28-96" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">IsType</span><span class="op">&lt;</span>CardPayment<span class="op">&gt;(</span>item<span class="op">);</span></span>
+<span id="cb28-97"><a href="#cb28-97" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-98"><a href="#cb28-98" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-99"><a href="#cb28-99" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-100"><a href="#cb28-100" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Debt_is_priceable_without_inheriting_payment</span><span class="op">()</span></span>
+<span id="cb28-101"><a href="#cb28-101" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-102"><a href="#cb28-102" aria-hidden="true" tabindex="-1"></a>        IPriceable item <span class="op">=</span> <span class="kw">new</span> <span class="fu">Debt</span><span class="op">(</span><span class="st">&quot;Задолженность по общежитию&quot;</span><span class="op">,</span> <span class="dv">3200</span>m<span class="op">);</span></span>
+<span id="cb28-103"><a href="#cb28-103" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-104"><a href="#cb28-104" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">3200</span>m<span class="op">,</span> item<span class="op">.</span><span class="fu">Amount</span><span class="op">());</span></span>
+<span id="cb28-105"><a href="#cb28-105" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">IsType</span><span class="op">&lt;</span>Debt<span class="op">&gt;(</span>item<span class="op">);</span></span>
+<span id="cb28-106"><a href="#cb28-106" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>item <span class="kw">is</span> Payment<span class="op">);</span></span>
+<span id="cb28-107"><a href="#cb28-107" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-108"><a href="#cb28-108" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-109"><a href="#cb28-109" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-110"><a href="#cb28-110" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Abstract_payment_rejects_empty_title</span><span class="op">()</span></span>
+<span id="cb28-111"><a href="#cb28-111" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-112"><a href="#cb28-112" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>ArgumentException<span class="op">&gt;(</span></span>
+<span id="cb28-113"><a href="#cb28-113" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> <span class="kw">new</span> <span class="fu">CashPayment</span><span class="op">(</span><span class="st">&quot;   &quot;</span><span class="op">,</span> <span class="dv">12000</span>m<span class="op">));</span></span>
+<span id="cb28-114"><a href="#cb28-114" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-115"><a href="#cb28-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-116"><a href="#cb28-116" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
+<span id="cb28-117"><a href="#cb28-117" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">0</span><span class="op">)]</span></span>
+<span id="cb28-118"><a href="#cb28-118" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(-</span><span class="dv">250</span><span class="op">)]</span></span>
+<span id="cb28-119"><a href="#cb28-119" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Abstract_payment_rejects_bad_amount</span><span class="op">(</span><span class="dt">decimal</span> amount<span class="op">)</span></span>
+<span id="cb28-120"><a href="#cb28-120" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-121"><a href="#cb28-121" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>ArgumentOutOfRangeException<span class="op">&gt;(</span></span>
+<span id="cb28-122"><a href="#cb28-122" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> <span class="kw">new</span> <span class="fu">CardPayment</span><span class="op">(</span><span class="st">&quot;Учебники&quot;</span><span class="op">,</span> amount<span class="op">));</span></span>
+<span id="cb28-123"><a href="#cb28-123" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-124"><a href="#cb28-124" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-125"><a href="#cb28-125" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-126"><a href="#cb28-126" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Debt_rejects_bad_amount</span><span class="op">()</span></span>
+<span id="cb28-127"><a href="#cb28-127" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-128"><a href="#cb28-128" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>ArgumentOutOfRangeException<span class="op">&gt;(</span></span>
+<span id="cb28-129"><a href="#cb28-129" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> <span class="kw">new</span> <span class="fu">Debt</span><span class="op">(</span><span class="st">&quot;Задолженность по общежитию&quot;</span><span class="op">,</span> <span class="dv">0</span>m<span class="op">));</span></span>
+<span id="cb28-130"><a href="#cb28-130" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-131"><a href="#cb28-131" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-132"><a href="#cb28-132" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-133"><a href="#cb28-133" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">TryCreate_builds_card_from_line</span><span class="op">()</span></span>
+<span id="cb28-134"><a href="#cb28-134" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-135"><a href="#cb28-135" aria-hidden="true" tabindex="-1"></a>        IPriceable<span class="op">?</span> item <span class="op">=</span> Ledger<span class="op">.</span><span class="fu">TryCreate</span><span class="op">(</span></span>
+<span id="cb28-136"><a href="#cb28-136" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;карта;Учебники;2450&quot;</span><span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb28-137"><a href="#cb28-137" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-138"><a href="#cb28-138" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">NotNull</span><span class="op">(</span>item<span class="op">);</span></span>
+<span id="cb28-139"><a href="#cb28-139" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">,</span> error<span class="op">);</span></span>
+<span id="cb28-140"><a href="#cb28-140" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">IsType</span><span class="op">&lt;</span>CardPayment<span class="op">&gt;(</span>item<span class="op">);</span></span>
+<span id="cb28-141"><a href="#cb28-141" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">2450</span>m<span class="op">,</span> item<span class="op">!.</span><span class="fu">Amount</span><span class="op">());</span></span>
+<span id="cb28-142"><a href="#cb28-142" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-143"><a href="#cb28-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-144"><a href="#cb28-144" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-145"><a href="#cb28-145" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">TryCreate_builds_debt_from_line</span><span class="op">()</span></span>
+<span id="cb28-146"><a href="#cb28-146" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-147"><a href="#cb28-147" aria-hidden="true" tabindex="-1"></a>        IPriceable<span class="op">?</span> item <span class="op">=</span> Ledger<span class="op">.</span><span class="fu">TryCreate</span><span class="op">(</span></span>
+<span id="cb28-148"><a href="#cb28-148" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;долг;Задолженность по общежитию;3200&quot;</span><span class="op">,</span> <span class="kw">out</span> _<span class="op">);</span></span>
+<span id="cb28-149"><a href="#cb28-149" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-150"><a href="#cb28-150" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">NotNull</span><span class="op">(</span>item<span class="op">);</span></span>
+<span id="cb28-151"><a href="#cb28-151" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">IsType</span><span class="op">&lt;</span>Debt<span class="op">&gt;(</span>item<span class="op">);</span></span>
+<span id="cb28-152"><a href="#cb28-152" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-153"><a href="#cb28-153" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-154"><a href="#cb28-154" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb28-155"><a href="#cb28-155" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">TryCreate_parses_comma_sum</span><span class="op">()</span></span>
+<span id="cb28-156"><a href="#cb28-156" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-157"><a href="#cb28-157" aria-hidden="true" tabindex="-1"></a>        IPriceable<span class="op">?</span> item <span class="op">=</span> Ledger<span class="op">.</span><span class="fu">TryCreate</span><span class="op">(</span></span>
+<span id="cb28-158"><a href="#cb28-158" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;онлайн;Доступ к курсу;3990,50&quot;</span><span class="op">,</span> <span class="kw">out</span> _<span class="op">);</span></span>
+<span id="cb28-159"><a href="#cb28-159" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-160"><a href="#cb28-160" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">NotNull</span><span class="op">(</span>item<span class="op">);</span></span>
+<span id="cb28-161"><a href="#cb28-161" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">3990.50m</span><span class="op">,</span> item<span class="op">!.</span><span class="fu">Amount</span><span class="op">());</span></span>
+<span id="cb28-162"><a href="#cb28-162" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-163"><a href="#cb28-163" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-164"><a href="#cb28-164" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
+<span id="cb28-165"><a href="#cb28-165" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;чек;Оплата кружка;700&quot;</span><span class="op">)]</span></span>
+<span id="cb28-166"><a href="#cb28-166" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;карта;Учебники;2,4,5&quot;</span><span class="op">)]</span></span>
+<span id="cb28-167"><a href="#cb28-167" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;карта;Учебники&quot;</span><span class="op">)]</span></span>
+<span id="cb28-168"><a href="#cb28-168" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;долг;;100&quot;</span><span class="op">)]</span></span>
+<span id="cb28-169"><a href="#cb28-169" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;наличные;Оплата обучения;-5&quot;</span><span class="op">)]</span></span>
+<span id="cb28-170"><a href="#cb28-170" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">TryCreate_reports_bad_line</span><span class="op">(</span><span class="dt">string</span> line<span class="op">)</span></span>
+<span id="cb28-171"><a href="#cb28-171" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb28-172"><a href="#cb28-172" aria-hidden="true" tabindex="-1"></a>        IPriceable<span class="op">?</span> item <span class="op">=</span> Ledger<span class="op">.</span><span class="fu">TryCreate</span><span class="op">(</span>line<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb28-173"><a href="#cb28-173" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-174"><a href="#cb28-174" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Null</span><span class="op">(</span>item<span class="op">);</span></span>
+<span id="cb28-175"><a href="#cb28-175" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">NotEmpty</span><span class="op">(</span>error<span class="op">);</span></span>
+<span id="cb28-176"><a href="#cb28-176" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb28-177"><a href="#cb28-177" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Шаблон <code>net10.0</code> подключает пространство <code>Xunit</code> глобально, поэтому <code>[Fact]</code>, <code>[Theory]</code> и <code>Assert</code> видны без отдельной директивы.</p>
+<div class="sourceCode" id="cb29"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Practice05.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Passed!  - Failed:     0, Passed:    23, Skipped:     0, Total:    23,
+Duration: 163 ms - Payments.Tests.dll (net10.0)</code></pre>
+<p>В консоли итоговая строка печатается одной строкой; здесь она перенесена, чтобы не выходить за 80 знаков. Число миллисекунд зависит от запуска.</p>
+<p><strong>Проверка:</strong> в строке <code>Passed!</code> стоит <code>Failed: 0</code> и <code>Passed: 23</code>, а код возврата команды равен нулю. Двадцать три проверки складываются из восемнадцати методов: у двух теорий два и пять случаев, шестнадцать одиночных методов проверяют по одному правилу.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p5/step-07.png" alt="Фактический прогон: тесты эталона зелёные" />
+<figcaption aria-hidden="true">Фактический прогон: тесты эталона зелёные</figcaption>
+</figure>
+<p>На снимке фактический вывод <code>dotnet test</code> для решения практики: одна тестовая сборка, двадцать три пройденные проверки, ноль упавших.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0246</code> про тип <code>IPriceable</code> означает, что не выполнена команда <code>dotnet add tests/Payments.Tests reference src/Payments</code>; проверка <code>Assert.Equal(36.75m, card.Fee())</code> не собирается, если у литерала потерян суффикс <code>m</code>; красный тест на явной реализации говорит, что <code>Debt</code> получил публичный метод вместо реализации через интерфейс.</p>
+<h2 id="варианты-заданий">Варианты заданий</h2>
+<p>Контракт во всех вариантах один: строки <code>вид;назначение;сумма</code>, где вид — <code>наличные</code>, <code>карта</code>, <code>онлайн</code>, <code>перевод</code> или <code>долг</code>; сумма больше нуля; ставки те же, что в шагах: 1.5 процента у карты, плюс 20 рублей у онлайна, 1 процент у перевода, но не меньше 30 рублей, ноль у наличных и у долга. Меняются предметная область и набор строк. Столбец «Ожидаемый результат» показывает три числа из сводки: принятые записи, отклонённые строки и итог к оплате.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>№</th>
+<th>Данные и предметная область</th>
+<th>Ожидаемый результат для данных варианта</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Стройматериалы на объект: <code>наличные;Оплата бетона;45000</code>, <code>карта;Оплата арматуры;18000</code>, <code>перевод;Оплата доставки;7000</code>, <code>чек;Оплата песка;3000</code></td>
+<td>записей 3, отклонено 1, к оплате 70340.00</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Оплата обучения: <code>наличные;Оплата семестра;62000</code>, <code>онлайн;Оплата общежития;8500</code>, <code>карта;Продление библиотеки;300</code></td>
+<td>записей 3, отклонено 0, к оплате 70952.00</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Медицинский центр: <code>карта;Приём терапевта;1800</code>, <code>онлайн;Анализы крови;3400</code>, <code>наличные;Справка для работы;500</code>, <code>карта;;1200</code></td>
+<td>записей 3, отклонено 1, к оплате 5798.00</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Детский сад: <code>наличные;Питание за март;3200</code>, <code>перевод;Охрана территории;2400</code>, <code>онлайн;Кружок рисования;1600</code>, <code>долг;Задолженность по питанию;1200</code></td>
+<td>записей 4, отклонено 0, к оплате 8474.00</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Автосервис: <code>карта;Ремонт тормозов;12500</code>, <code>наличные;Замена масла;3400</code>, <code>перевод;Шиномонтаж;1800</code>, <code>карта;Ремонт двигателя;сорок</code></td>
+<td>записей 3, отклонено 1, к оплате 17917.50</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Аренда квартиры: <code>наличные;Аренда за декабрь;35000</code>, <code>онлайн;Коммунальные услуги;5400</code>, <code>долг;Задолженность за ноябрь;3500</code>, <code>карта;Аренда за январь;35000</code></td>
+<td>записей 4, отклонено 0, к оплате 79526.00</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Библиотека: <code>наличные;Штраф за просрочку;150</code>, <code>карта;Читательский взнос;400</code>, <code>перевод;Копирование документов;1200</code>, <code>онлайн;Дистанционный доступ;900</code></td>
+<td>записей 4, отклонено 0, к оплате 2719.50</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Спортивная секция: <code>онлайн;Годовой абонемент;24000</code>, <code>наличные;Аренда инвентаря;1500</code>, <code>долг;Задолженность за секцию;2000</code>, <code>аренда;Разовое занятие;500</code></td>
+<td>записей 3, отклонено 1, к оплате 27880.00</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Химчистка: <code>карта;Чистка пуховика;2100</code>, <code>наличные;Чистка ковра;1300</code>, <code>перевод;Срочная чистка;4500</code>, <code>онлайн;Чистка костюма;1800</code></td>
+<td>записей 4, отклонено 0, к оплате 9823.50</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Столовая: <code>наличные;Обеды за неделю;2800</code>, <code>карта;Банкет;15600</code>, <code>онлайн;Доставка кофе;1350</code>, <code>карта;Обеды за день;99,9</code></td>
+<td>записей 4, отклонено 0, к оплате 20125.65</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>Ремонт техники: <code>карта;Замена экрана;7400</code>, <code>наличные;Чистка ноутбука;1200</code>, <code>перевод;Установка программы;5600</code>, <code>онлайн;Диагностика;900</code>, <code>долг;Задолженность по ремонту;-1500</code></td>
+<td>записей 4, отклонено 1, к оплате 15300.50</td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td>Связь и интернет: <code>онлайн;Домашний интернет;850</code>, <code>карта;Сотовая связь;600</code>, <code>наличные;Пополнение счёта;300</code>, <code>перевод;Оплата телевидения;1200</code></td>
+<td>записей 4, отклонено 0, к оплате 3021.75</td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td>Детский лагерь: <code>перевод;Путёвка в лагерь;28000</code>, <code>онлайн;Экскурсия;2400</code>, <code>наличные;Сувениры;900</code>, <code>карта;Питание;4000</code></td>
+<td>записей 4, отклонено 0, к оплате 35696.00</td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td>Пункт выдачи заказов: <code>наличные;Выкуп посылки;2300</code>, <code>карта;Выкуп посылки;4700</code>, <code>онлайн;Доставка курьером;600</code>, <code>долг;Задолженность за хранение;350</code>, <code>карта;Доставка до двери;8,5,0</code></td>
+<td>записей 4, отклонено 1, к оплате 8049.50</td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td>Коммунальные платежи ТСЖ: <code>наличные;Взнос на капремонт;4500</code>, <code>карта;Взнос на содержание;6200</code>, <code>онлайн;Взнос на охрану;1100</code>, <code>перевод;Пени за просрочку;3800</code>, <code>долг;Задолженность за отопление;5600</code></td>
+<td>записей 5, отклонено 0, к оплате 21367.50</td>
+</tr>
+</tbody>
+</table>
+<p>Приёмочный критерий варианта: программа, запущенная на строках своего варианта, печатает те же числа, что в столбце «Ожидаемый результат», а команда <code>dotnet test Practice05.slnx --nologo -v q</code> остаётся зелёной.</p>
+<h2 id="критерии-оценки">Критерии оценки</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Критерий</th>
+<th>Баллы</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Решение собирается, <code>dotnet run</code> запускается</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>Контракт <code>IPriceable</code> объявлен интерфейсом и реализован двумя способами</td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>Абстрактный класс <code>Payment</code> хранит общее состояние, проверяет его и требует <code>Fee()</code></td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td>Четыре вида платежа считают комиссию по своим правилам, <code>OnlinePayment</code> надстраивает <code>base.Fee()</code></td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>Список <code>List&lt;IPriceable&gt;</code> смешивает платежи и долг, сводка считается без ветвления по типу</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td><code>Debt</code> реализует интерфейс явно, метод виден только через <code>IPriceable</code></td>
+<td>10</td>
+</tr>
+<tr class="odd">
+<td><code>Ledger.TryCreate</code> строит запись по виду строки и возвращает причину отказа</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>Тесты добавлены, <code>dotnet test</code> зелёный</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Почему <code>Total()</code> и <code>Report()</code> объявлены в абстрактном классе, а в интерфейсе <code>IPriceable</code> их нет?</li>
+<li>Что нужно добавить в <code>Debt</code>, чтобы обойтись без явной реализации интерфейса, и чем за это придётся заплатить?</li>
+<li>Почему <code>Fee()</code> в <code>Payment</code> объявлен абстрактным, а <code>Kind</code> — виртуальным свойством с реализацией по умолчанию?</li>
+<li>Что напечатает <code>Report()</code> для онлайн-платежа, если в <code>OnlinePayment</code> заменить <code>base.Fee() + ServiceFee</code> на <code>ServiceFee</code>?</li>
+<li>Зачем <code>Ledger.TryCreate</code> возвращает <code>IPriceable</code>, а не <code>Payment</code>?</li>
+</ol>
+<h2 id="требования-к-репозиторию">Требования к репозиторию</h2>
+<ul>
+<li>Проекты <code>src/Payments</code> и <code>tests/Payments.Tests</code> в решении <code>Practice05.slnx</code>.</li>
+<li><code>dotnet build</code> и <code>dotnet test</code> проходят без ошибок.</li>
+<li>В <code>README.md</code> указаны номер варианта и команда запуска.</li>
+<li>Сообщения об отказах написаны по-русски: тот, кто вводит строки, понимает причину без чтения кода.</li>
+</ul>
+<h2 id="материалы">Материалы</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/types/interfaces">Интерфейсы в C#</a> — контракт, неявная и явная реализация члена интерфейса.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/object-oriented/">Объектно-ориентированное программирование в C#</a> — абстрактный класс и полиморфизм.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/object-oriented/inheritance">Наследование в C#</a> — <code>abstract</code> и <code>override</code> в производных классах.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/classes-and-structs/properties">Свойства в C#</a> — свойство только для чтения и проверка значения.</li>
+<li>Эталон решения есть у преподавателя: <code>solutions/practice-05/</code>.</li>
+</ul>
+
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>

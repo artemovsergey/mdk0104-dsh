@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Объектно-ориентированное программирование</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<h1 id="объектно-ориентированное-программирование">Объектно-ориентированное программирование</h1>
+<p><strong>Цель лекции:</strong> к концу занятия вы описываете предметную область классами, закрываете данные проверками в свойствах и выбираете между наследованием, абстрактным классом и интерфейсом, объясняя выбор.</p>
+<p><strong>Аудитория:</strong> группа ИБ-243, 3 курс. Опираемся на лекции 1 и 2: типы, циклы, массивы и <code>List&lt;T&gt;</code>.</p>
+<h2 id="план-лекции">План лекции</h2>
+<ol type="1">
+<li>Зачем данные и поведение держать вместе.</li>
+<li>Класс и объект: поля, свойства, конструктор.</li>
+<li>Инкапсуляция: свойство с проверкой значения и неизменяемые поля.</li>
+<li>Наследование: <code>base</code>, <code>virtual</code>, <code>override</code>, <code>sealed</code>.</li>
+<li>Абстрактный класс и интерфейс: когда что.</li>
+<li>Полиморфизм: список базового типа и проверка типа через <code>is</code>.</li>
+<li>Обработка исключений в объектной модели.</li>
+</ol>
+<h2 id="зачем-данные-и-поведение-держать-вместе">1. Зачем данные и поведение держать вместе</h2>
+<p>В журнале оценок из практики 2 каждый предмет хранился парой «строка плюс число». Когда понадобилось проверять, что оценка от 1 до 5, проверка появилась в трёх местах, и в одном из них её забыли. Причина не в невнимательности: у данных не было места, где правила хранятся один раз.</p>
+<p>Класс — это описание того, из чего состоит объект и что он умеет. Объект — конкретный экземпляр класса. Данные объекта называются полями, его действия — методами. Класс даёт одно место, куда складывают проверки, и одно место, где меняют правила.</p>
+<p>Главное следствие для практики: если правило проверки живёт в классе, все, кто создаёт объект, получают проверку бесплатно. Если правило живёт в вызывающем коде, его рано или поздно забудут.</p>
+<p><strong>Проверьте себя.</strong> Почему проверка «оценка от 1 до 5» внутри класса надёжнее, чем такая же проверка в трёх местах вызывающего кода?</p>
+<h2 id="класс-и-объект-поля-свойства-конструктор">2. Класс и объект: поля, свойства, конструктор</h2>
+<p>Объект без начальных значений бесполезен: у него нулевые поля, и первое же использование даёт неверный результат. Конструктор решает эту проблему — он выполняется при создании объекта и обязан привести его в пригодное состояние.</p>
+<p>Поле — переменная внутри объекта, обычно <code>private</code>. Свойство — пара методов <code>get</code> и <code>set</code>, которая выглядит как поле, но позволяет добавлять проверку. Конструктор — метод с именем класса, без возвращаемого типа. Если у класса есть свойство только для чтения, его значение задают в конструкторе и дальше не меняют.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> pen <span class="op">=</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Ручка&quot;</span><span class="op">,</span> <span class="fl">45.50m</span><span class="op">);</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>pen<span class="op">);</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Product</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="dt">decimal</span> _price<span class="op">;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">Product</span><span class="op">(</span><span class="dt">string</span> name<span class="op">,</span> <span class="dt">decimal</span> price<span class="op">)</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        Name <span class="op">=</span> name<span class="op">;</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        Price <span class="op">=</span> price<span class="op">;</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Name <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Price</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>        get <span class="op">=&gt;</span> _price<span class="op">;</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>        set <span class="op">=&gt;</span> _price <span class="op">=</span> value<span class="op">;</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">string</span> <span class="fu">ToString</span><span class="op">()</span> <span class="op">=&gt;</span> $<span class="st">&quot;{Name}: {Price:0.00}&quot;</span><span class="op">;</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<pre class="text"><code>Ручка: 45.50</code></pre>
+<p>Класс объявлен после точки входа — так допускает синтаксис верхнего уровня в C# 9 и новее. Свойство <code>Name</code> доступно только на чтение: значение задаётся в конструкторе и не меняется. Переопределённый <code>ToString</code> даёт читаемый вывод: без него в консоль попало бы имя типа вместе с пространством имён.</p>
+<p>Типичная ошибка — задавать поля публично: <code>public decimal Price;</code>. Поле не может проверить значение и не может измениться позже без переписывания всех вызовов. Свойство стоит на замену так же, как поле, поэтому начинать всегда стоит со свойства.</p>
+<p><strong>Проверьте себя.</strong> Чем свойство <code>public string Name { get; }</code> отличается от поля <code>public string Name;</code> для того, кто использует класс?</p>
+<h2 id="инкапсуляция-свойство-с-проверкой-значения-и-неизменяемые-поля">3. Инкапсуляция: свойство с проверкой значения и неизменяемые поля</h2>
+<p>На практике вам приносят задачу: цена не может быть отрицательной. Если проверку сделать в конструкторе, обойти её можно через присваивание свойства. Инкапсуляция закрывает оба пути сразу.</p>
+<p>Идея в том, что все изменения поля проходят через одно место. Для этого поле делают <code>private</code>, а доступ дают через свойство. В <code>set</code> проверяют <code>value</code> — неявный параметр присваивания. Если значение недопустимо, свойство бросает исключение: тихо подставлять ноль хуже, потому что ошибка станет незаметной.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> pen <span class="op">=</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Ручка&quot;</span><span class="op">,</span> <span class="fl">45.50m</span><span class="op">);</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    pen<span class="op">.</span><span class="fu">Price</span> <span class="op">=</span> <span class="op">-</span><span class="dv">1</span>m<span class="op">;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>ArgumentOutOfRangeException error<span class="op">)</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;ArgumentOutOfRangeException: {error.Message}&quot;</span><span class="op">);</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Product</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="dt">decimal</span> _price<span class="op">;</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">Product</span><span class="op">(</span><span class="dt">string</span> name<span class="op">,</span> <span class="dt">decimal</span> price<span class="op">)</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>        Name <span class="op">=</span> name<span class="op">;</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>        Price <span class="op">=</span> price<span class="op">;</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Name <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Price</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>        get <span class="op">=&gt;</span> _price<span class="op">;</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>        set</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>            <span class="kw">if</span> <span class="op">(</span>value <span class="op">&lt;</span> <span class="dv">0</span><span class="op">)</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>                <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span><span class="fu">nameof</span><span class="op">(</span>value<span class="op">),</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>                    <span class="st">&quot;Цена не может быть отрицательной&quot;</span><span class="op">);</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>            _price <span class="op">=</span> value<span class="op">;</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<pre class="text"><code>ArgumentOutOfRangeException: Цена не может быть отрицательной
+(Parameter &#39;value&#39;)</code></pre>
+<p>Проверка сработала и при создании объекта, и при присваивании: оба пути идут через одно свойство. В тексте сообщения указано имя параметра, поэтому стек вызова сразу показывает, чьё значение неверно.</p>
+<p>Отдельный приём — <code>readonly</code> для полей-коллекций: <code>private readonly List&lt;Product&gt; _items = new();</code>. Ссылку изменить нельзя, а содержимое меняется через <code>Add</code>, и это защищает от случайной перезаписи списка целиком.</p>
+<p>Типичная ошибка — проверять значение только в конструкторе. Тогда <code>pen.Price = -1m</code> пройдёт, и объект окажется в состоянии, которое «не бывает».</p>
+<p><strong>Проверьте себя.</strong> Почему проверку в <code>set</code> нельзя заменить проверкой в конструкторе?</p>
+<h2 id="наследование-base-virtual-override-sealed">4. Наследование: <code>base</code>, <code>virtual</code>, <code>override</code>, <code>sealed</code></h2>
+<p>Складской учёт считает налог по-разному для разных категорий товара. Копировать класс ради одного метода — плохая идея: две копии разойдутся при первой же правке общих полей.</p>
+<p>Наследование позволяет описать общее в базовом классе, а различие — в производном. Конструктор производного класса вызывает конструктор базового через <code>base</code>. Метод, который можно заменить, помечают <code>virtual</code>; замену — <code>override</code>. Класс, от которого больше не наследуются, помечают <code>sealed</code>: компилятор запретит наследование и этим зафиксирует решение.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Product</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Price <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> init<span class="op">;</span> <span class="op">}</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">virtual</span> <span class="dt">decimal</span> <span class="fu">Tax</span><span class="op">()</span> <span class="op">=&gt;</span> <span class="dv">0</span>m<span class="op">;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> <span class="kw">class</span> Pen <span class="op">:</span> Product</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">decimal</span> <span class="fu">Tax</span><span class="op">()</span> <span class="op">=&gt;</span> Price <span class="op">*</span> <span class="fl">0.10m</span><span class="op">;</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Для ручки налог 10 %, для тетради 20 %; в базовом классе налог нулевой, потому что «базовый товар» без категории — понятие служебное. Проверка выбора: <code>new Pen { Price = 45.50m }.Tax()</code> вернёт <code>4.55</code>.</p>
+<p>Типичная ошибка — забыть <code>virtual</code> в базовом методе: тогда <code>override</code> в производном классе не компилируется, а если добавить <code>new</code> вместо <code>override</code>, вызов через базовый тип попадёт в базовую версию, и налог окажется нулевым.</p>
+<p><strong>Проверьте себя.</strong> Что выведет вызов <code>Tax()</code> через переменную базового типа, если в производном классе написано <code>new</code> вместо <code>override</code>?</p>
+<h2 id="абстрактный-класс-и-интерфейс-когда-что">5. Абстрактный класс и интерфейс: когда что</h2>
+<p>Разработка упирается в вопрос: как заставить всех наследников реализовать метод, но не писать тело в базовом классе. Здесь нужен абстрактный класс — класс, объект которого нельзя создать.</p>
+<p>Абстрактный класс описывает общее состояние и общий код, а часть методов оставляет без тела: <code>public abstract decimal Tax();</code>. Наследник обязан их реализовать. Интерфейс описывает только контракт: набор свойств и методов, без полей и конструкторов. Класс может реализовать много интерфейсов, но наследовать только один класс.</p>
+<p>Правило выбора простое: есть общие поля и общий код — абстрактный класс; нужен только контракт, чтобы разные несвязанные классы работали одинаково, — интерфейс.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">interface</span> IPriceSource</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span> Title <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">decimal</span> <span class="fu">Total</span><span class="op">();</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Inventory <span class="op">:</span> IPriceSource</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">readonly</span> List<span class="op">&lt;</span><span class="dt">decimal</span><span class="op">&gt;</span> _prices <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Title <span class="op">=&gt;</span> <span class="st">&quot;склад&quot;</span><span class="op">;</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Add</span><span class="op">(</span><span class="dt">decimal</span> price<span class="op">)</span> <span class="op">=&gt;</span> _prices<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>price<span class="op">);</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> <span class="fu">Total</span><span class="op">()</span> <span class="op">=&gt;</span> _prices<span class="op">.</span><span class="fu">Sum</span><span class="op">();</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Типичная ошибка — делать абстрактный класс ради одного метода и потом упираться в запрет на множественное наследование. Если общего состояния нет, начинайте с интерфейса.</p>
+<p><strong>Проверьте себя.</strong> Сколько интерфейсов может реализовать класс и сколько классов может наследовать?</p>
+<h2 id="полиморфизм-список-базового-типа-и-проверка-типа-через-is">6. Полиморфизм: список базового типа и проверка типа через <code>is</code></h2>
+<p>Складской отчёт получает товары разных категорий, и разбирать их циклом с проверкой типа на каждом шаге неудобно. Полиморфизм позволяет вызвать один метод у разных объектов и получить разное поведение.</p>
+<p>Механизм опирается на две вещи: переменная базового типа может хранить объект производного класса, а вызов виртуального метода идёт по фактическому типу объекта. Коллекция <code>List&lt;Product&gt;</code> хранит разные категории, а цикл вызывает <code>Tax()</code> без ветвления.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> items <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>Product<span class="op">&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> <span class="fu">Pen</span><span class="op">(</span><span class="st">&quot;Синяя ручка&quot;</span><span class="op">,</span> <span class="fl">45.50m</span><span class="op">),</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> <span class="fu">Notebook</span><span class="op">(</span><span class="st">&quot;Тетрадь 48 листов&quot;</span><span class="op">,</span> <span class="fl">89.00m</span><span class="op">),</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span>Product product <span class="kw">in</span> items<span class="op">)</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;{product.Name}: налог {product.Tax():0.00}&quot;</span><span class="op">);</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>Product chosen <span class="op">=</span> <span class="kw">new</span> <span class="fu">Pen</span><span class="op">(</span><span class="st">&quot;Синяя ручка&quot;</span><span class="op">,</span> <span class="fl">45.50m</span><span class="op">);</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="op">(</span>chosen <span class="kw">is</span> Pen pen<span class="op">)</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;это ручка: {pen.Name}&quot;</span><span class="op">);</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">abstract</span> <span class="kw">class</span> Product</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>    <span class="kw">protected</span> <span class="fu">Product</span><span class="op">(</span><span class="dt">string</span> name<span class="op">,</span> <span class="dt">decimal</span> price<span class="op">)</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>        Name <span class="op">=</span> name<span class="op">;</span></span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>        Price <span class="op">=</span> price<span class="op">;</span></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Name <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Price <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">abstract</span> <span class="dt">decimal</span> <span class="fu">Tax</span><span class="op">();</span></span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> <span class="kw">class</span> Pen <span class="op">:</span> Product</span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">Pen</span><span class="op">(</span><span class="dt">string</span> name<span class="op">,</span> <span class="dt">decimal</span> price<span class="op">)</span> <span class="op">:</span> <span class="kw">base</span><span class="op">(</span>name<span class="op">,</span> price<span class="op">)</span> <span class="op">{</span> <span class="op">}</span></span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">decimal</span> <span class="fu">Tax</span><span class="op">()</span> <span class="op">=&gt;</span> Price <span class="op">*</span> <span class="fl">0.10m</span><span class="op">;</span></span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> <span class="kw">class</span> Notebook <span class="op">:</span> Product</span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">Notebook</span><span class="op">(</span><span class="dt">string</span> name<span class="op">,</span> <span class="dt">decimal</span> price<span class="op">)</span> <span class="op">:</span> <span class="kw">base</span><span class="op">(</span>name<span class="op">,</span> price<span class="op">)</span> <span class="op">{</span> <span class="op">}</span></span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">decimal</span> <span class="fu">Tax</span><span class="op">()</span> <span class="op">=&gt;</span> Price <span class="op">*</span> <span class="fl">0.20m</span><span class="op">;</span></span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<pre class="text"><code>Синяя ручка: налог 4.55
+Тетрадь 48 листов: налог 17.80
+это ручка: Синяя ручка</code></pre>
+<p>Цикл не знает, что перед ним ручка или тетрадь: он вызывает <code>Tax()</code> и получает верный налог. Конструкция <code>is Pen pen</code> совмещает проверку и присваивание переменной нужного типа; если объект другого типа, условие ложно и переменная не появляется.</p>
+<p>Типичная ошибка — приводить тип жёстко: <code>(Pen)item</code> для тетради бросит <code>InvalidCastException</code>. Для необязательного приведения используют <code>as</code>, который возвращает <code>null</code>, и <code>is</code>, который возвращает <code>false</code>.</p>
+<p><strong>Проверьте себя.</strong> Почему вызов <code>Tax()</code> в цикле попадает в разные реализации, а <code>item.Name</code> — всегда в базовое свойство?</p>
+<h2 id="обработка-исключений-в-объектной-модели">7. Обработка исключений в объектной модели</h2>
+<p>Класс, который забывает проверять входные данные, перекладывает проблему на вызывающий код. Но и вызывающий код не обязан знать всё: часть ошибок класс обязан сообщать сам.</p>
+<p>Правило такое: если объект нельзя создать в корректном состоянии, конструктор бросает исключение. Если операцию нельзя выполнить, метод бросает исключение. <code>ArgumentNullException</code> и <code>ArgumentOutOfRangeException</code> — стандартные для неверных аргументов, собственный тип исключения нужен, когда вызывающему коду полезно различать ошибку по типу.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Inventory</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">readonly</span> List<span class="op">&lt;</span>Product<span class="op">&gt;</span> _items <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Add</span><span class="op">(</span>Product product<span class="op">)</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>        ArgumentNullException<span class="op">.</span><span class="fu">ThrowIfNull</span><span class="op">(</span>product<span class="op">);</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>        _items<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>product<span class="op">);</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><code>ThrowIfNull</code> заменяет три строки проверки и не требует своего сообщения: имя параметра подставляется автоматически. Если передать <code>null</code>, получим <code>ArgumentNullException</code> с именем <code>product</code> и без отдельного <code>if</code>.</p>
+<p>Типичная ошибка — ловить всё подряд через <code>catch (Exception)</code>: так вместе с ожидаемой ошибкой проглатывается и ошибка программиста, например <code>NullReference</code>. Ловите конкретные типы, которые класс действительно обещает бросать.</p>
+<p><strong>Проверьте себя.</strong> Почему <code>catch (Exception)</code> в коде склада опаснее, чем <code>catch (ArgumentNullException)</code>?</p>
+<h2 id="соответствие-результатам-освоения">Соответствие результатам освоения</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Результат</th>
+<th>Где раскрывается в лекции</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ПК 1.2 — разрабатывать программные модули по техническому заданию</td>
+<td>Разделы 2, 3, 6: класс, контракт, полиморфизм, использование в коллекциях</td>
+</tr>
+<tr class="even">
+<td>ОК 2 — использовать современные средства поиска и анализа информации</td>
+<td>Раздел 7 и раздел «Материалы»: стандартные типы исключений платформы</td>
+</tr>
+</tbody>
+</table>
+<h2 id="резюме">Резюме</h2>
+<ul>
+<li>Класс держит данные и правила вместе, объект создаётся конструктором.</li>
+<li>Свойство с проверкой в <code>set</code> закрывает оба пути изменения: конструктор и присваивание.</li>
+<li>Наследование выносит общее в базу, различие в производный класс; замена метода требует <code>virtual</code> и <code>override</code>.</li>
+<li>Абстрактный класс нужен для общего кода, интерфейс — для контракта.</li>
+<li>Полиморфизм даёт вызов одного метода с разным поведением по фактическому типу.</li>
+<li>Ошибки в объектной модели сообщают исключениями, ловить нужно конкретные типы.</li>
+</ul>
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Зачем держать проверку значения в свойстве, а не в вызывающем коде?</li>
+<li>Чем свойство только для чтения отличается от поля только для чтения?</li>
+<li>Что произойдёт, если в базовом классе метод не помечен <code>virtual</code>, а в производном написано <code>override</code>?</li>
+<li>Когда выбирают абстрактный класс, а когда интерфейс?</li>
+<li>Почему вызов виртуального метода в цикле работает без ветвления по типу?</li>
+<li>Чем <code>is</code> отличается от <code>as</code> при приведении типа?</li>
+<li>Почему <code>catch (Exception)</code> скрывает ошибки программиста?</li>
+</ol>
+<h2 id="материалы">Материалы</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/object-oriented/">Объектно-ориентированное программирование в C#</a></li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/classes-and-structs/properties">Свойства</a></li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/object-oriented/inheritance">Наследование</a></li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/types/interfaces">Интерфейсы</a></li>
+<li>Эталон предыдущей работы: <code>solutions/practice-02/</code></li>
+</ul>
+
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>

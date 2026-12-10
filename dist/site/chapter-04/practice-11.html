@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Разработка REST API</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<h1 id="практическая-работа-11.-разработка-rest-api">Практическая работа 11. Разработка REST API</h1>
+<p><strong>Тема:</strong> минимальный API ASP.NET Core поверх EF Core: чтение списка заказов, создание записи, коды ответов и проверка полей. <strong>Аудитория:</strong> группа ИБ-243, 3 курс, 5 семестр. <strong>Время:</strong> 2 часа. <strong>Пререквизиты:</strong> лекция 5 «Entity Framework Core. ORM для C#» — разделы 2, 3, 6: модель, контекст, <code>EnsureCreated</code>, минимальный API; практика 10 «Конфигурирование базы данных» — подключение базы и регистрация контекста.</p>
+<h2 id="цель-работы">Цель работы</h2>
+<p>Собрать сервис учёта заказов: адрес <code>/api/orders</code> отдаёт список из базы, тот же адрес принимает новый заказ, проверяет поля и отвечает кодом 201 или 400. Наружу уходит DTO, а не класс модели базы.</p>
+<h2 id="что-должно-получиться">Что должно получиться</h2>
+<p>К концу занятия в вашем репозитории лежит решение <code>Practice11.slnx</code> с проектами <code>src/OrdersApi</code> и <code>tests/OrdersApi.Tests</code>. Сервис отвечает на запрос списком заказов в JSON, создаёт заказ по <code>POST</code> и отказывает в создании, если номер, заказчик или сумма не годятся. Команда <code>dotnet test</code> завершается зелёным: тринадцать тестов проверяют разбор запроса, коды ответов и сохранение строки в базу.</p>
+<h2 id="теоретическая-часть">Теоретическая часть</h2>
+<p>Минимальный API описывает обработчик HTTP одной строкой: <code>MapGet</code> читает, <code>MapPost</code> создаёт. Контекст базы попадает в обработчик параметром, потому что зарегистрирован в <code>builder.Services</code> вызовом <code>AddDbContext</code> (лекция 5, раздел 6). Схему учебной базы создаёт <code>EnsureCreated</code> (раздел 3). Журнал SQL, который EF Core печатает при старте, показывает таблицу, построенную по вашей модели (раздел 5).</p>
+<p>Код ответа — трёхзначное число в первой строке HTTP-ответа. 200 значит «всё хорошо, вот данные», 201 — «создано, адрес записи в заголовке <code>Location</code>», 400 — «в запросе ошибка, вот какая». Клиент различает успех и отказ по коду, поэтому код — часть контракта, а не украшение ответа.</p>
+<p>DTO (data transfer object) — класс только для обмена с клиентом. Модель базы меняется по своим причинам, формат ответа — по своим, и отдельный класс не даёт одной правке тянуть за собой другую (лекция 5, раздел 6, последний абзац).</p>
+<h2 id="пошаговая-реализация">Пошаговая реализация</h2>
+<h3 id="шаг-1.-создать-решение-и-проект-сервиса">Шаг 1. Создать решение и проект сервиса</h3>
+<p><strong>Зачем:</strong> сервис и тесты живут в разных проектах одного решения, чтобы одна команда собирала и проверяла всё сразу.</p>
+<p><strong>Выполните:</strong></p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new sln <span class="at">-n</span> Practice11</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new console <span class="at">-o</span> src/OrdersApi <span class="at">-f</span> net10.0</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice11.slnx add src/OrdersApi/OrdersApi.csproj</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;Solution File&quot; was created successfully.
+The template &quot;Console App&quot; was created successfully.
+Project `src/OrdersApi/OrdersApi.csproj` added to the solution.</code></pre>
+<p>Шаблон печатает ещё строки о восстановлении пакетов; в блоке оставлены только сообщения о созданных файлах.</p>
+<p><strong>Выполните:</strong> откройте <code>src/OrdersApi/OrdersApi.csproj</code> и добавьте два <code>ItemGroup</code> после блока <code>PropertyGroup</code>.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode xml"><code class="sourceCode xml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">ItemGroup</span>&gt;</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    &lt;<span class="kw">FrameworkReference</span><span class="ot"> Include=</span><span class="st">&quot;Microsoft.AspNetCore.App&quot;</span> /&gt;</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  &lt;/<span class="kw">ItemGroup</span>&gt;</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">ItemGroup</span>&gt;</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    &lt;<span class="kw">PackageReference</span><span class="ot"> Include=</span><span class="st">&quot;Microsoft.EntityFrameworkCore.Sqlite&quot;</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="ot">                      Version=</span><span class="st">&quot;10.0.0&quot;</span> /&gt;</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>  &lt;/<span class="kw">ItemGroup</span>&gt;</span></code></pre></div>
+<p><code>FrameworkReference</code> подключает веб-часть платформы: без неё в проекте нет <code>WebApplication</code> и <code>MapGet</code>. Пакет EF Core в платформу не входит, поэтому его добавляют отдельной ссылкой на пакет.</p>
+<p><strong>Проверка:</strong> команда <code>dotnet sln Practice11.slnx list</code> перечисляет проект сервиса, а первая сборка создаёт каталог <code>obj</code> с файлом <code>project.assets.json</code>: пакет восстановлен.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p11/step-01.png" alt="Фактический прогон: список проектов решения после первого шага" />
+<figcaption aria-hidden="true">Фактический прогон: список проектов решения после первого шага</figcaption>
+</figure>
+<p>На снимке фактический вывод <code>dotnet sln list</code> сразу после создания проекта: в решении одна строка, тестовый проект появится только в шаге 7.</p>
+<p><strong>Если пошло не так:</strong> <code>MSBUILD : error MSB1003</code> значит, что команда запущена вне каталога с решением. Ошибка <code>CS0246</code> про <code>WebApplication</code> через шаг говорит, что <code>FrameworkReference</code> не добавлен. <code>NU1101</code> означает, что пакет не скачался: проверьте сеть и номер версии.</p>
+<h3 id="шаг-2.-описать-заказ-и-контекст-базы">Шаг 2. Описать заказ и контекст базы</h3>
+<p><strong>Зачем:</strong> ORM строит таблицу по классу, поэтому сначала появляется модель, а схема рождается из неё при первом запуске.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/OrdersApi/Order.cs</code>.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> OrdersApi<span class="op">;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Order</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> Id <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Number <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span> <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Customer <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span> <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Amount <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> ManagerComment <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span> <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> создайте файл <code>src/OrdersApi/OrdersContext.cs</code>.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> OrdersApi<span class="op">;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> OrdersContext <span class="op">:</span> DbContext</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">OrdersContext</span><span class="op">(</span>DbContextOptions<span class="op">&lt;</span>OrdersContext<span class="op">&gt;</span> options<span class="op">)</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>        <span class="op">:</span> <span class="kw">base</span><span class="op">(</span>options<span class="op">)</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> DbSet<span class="op">&lt;</span>Order<span class="op">&gt;</span> Orders <span class="op">=&gt;</span> Set<span class="op">&lt;</span>Order<span class="op">&gt;();</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Поле <code>ManagerComment</code> — внутренняя пометка менеджера. В шаге 4 вы увидите, что оно попадает в ответ клиенту, если отдавать наружу <code>Order</code> целиком.</p>
+<p><strong>Выполните:</strong> соберите проект.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> build src/OrdersApi <span class="at">--nologo</span></span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Build succeeded.
+    0 Error(s)</code></pre>
+<p>Строку о предупреждениях NuGet здесь не показываем: она сообщает о версии SQLite-пакета, а не о вашем коде. Смотрите на <code>0 Error(s)</code>.</p>
+<p><strong>Проверка:</strong> сборка дошла до конца, в консоли есть <code>Build succeeded.</code>, а файлы <code>Order.cs</code> и <code>OrdersContext.cs</code> лежат рядом с <code>Program.cs</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p11/step-02.png" alt="Фактический прогон: сборка после добавления модели и контекста" />
+<figcaption aria-hidden="true">Фактический прогон: сборка после добавления модели и контекста</figcaption>
+</figure>
+<p>На снимке фактическая сборка проекта сервиса: одна строка об успехе и строка об отсутствии ошибок.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0246</code> про <code>DbContext</code> значит, что в файле нет <code>using Microsoft.EntityFrameworkCore;</code>. <code>CS0111</code> про повторное объявление типа — класс <code>Order</code> уже существует, вероятно вы создали два файла с одной моделью.</p>
+<h3 id="шаг-3.-зарегистрировать-контекст-и-отдать-список-через-mapget">Шаг 3. Зарегистрировать контекст и отдать список через MapGet</h3>
+<p><strong>Зачем:</strong> первый адрес сервиса показывает, что данные приходят из базы, а не из массива в памяти.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/OrdersApi/OrderEndpoints.cs</code> с обработчиком в отдельном классе — так его можно вызвать из теста, не поднимая веб-сервер.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">AspNetCore</span><span class="op">.</span><span class="fu">Http</span><span class="op">;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> OrdersApi<span class="op">;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> OrderEndpoints</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> IResult <span class="fu">List</span><span class="op">(</span>OrdersContext db<span class="op">)</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>        List<span class="op">&lt;</span>Order<span class="op">&gt;</span> orders <span class="op">=</span> db<span class="op">.</span><span class="fu">Orders</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">OrderBy</span><span class="op">(</span>order <span class="op">=&gt;</span> order<span class="op">.</span><span class="fu">Id</span><span class="op">)</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">ToList</span><span class="op">();</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> Results<span class="op">.</span><span class="fu">Ok</span><span class="op">(</span>orders<span class="op">);</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><code>IResult</code> — описание ответа. <code>Results.Ok(orders)</code> превращается в код 200 и JSON с объектами.</p>
+<p><strong>Выполните:</strong> замените содержимое <code>src/OrdersApi/Program.cs</code> целиком.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> System<span class="op">.</span><span class="fu">Text</span><span class="op">.</span><span class="fu">Encodings</span><span class="op">.</span><span class="fu">Web</span><span class="op">;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">AspNetCore</span><span class="op">.</span><span class="fu">Builder</span><span class="op">;</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">AspNetCore</span><span class="op">.</span><span class="fu">Http</span><span class="op">;</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">Extensions</span><span class="op">.</span><span class="fu">DependencyInjection</span><span class="op">;</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> OrdersApi<span class="op">;</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>WebApplicationBuilder builder <span class="op">=</span> WebApplication<span class="op">.</span><span class="fu">CreateBuilder</span><span class="op">(</span>args<span class="op">);</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>builder<span class="op">.</span><span class="fu">Services</span><span class="op">.</span><span class="fu">AddDbContext</span><span class="op">&lt;</span>OrdersContext<span class="op">&gt;(</span>options <span class="op">=&gt;</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    options<span class="op">.</span><span class="fu">UseSqlite</span><span class="op">(</span><span class="st">&quot;Data Source=orders.db&quot;</span><span class="op">));</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>builder<span class="op">.</span><span class="fu">Services</span><span class="op">.</span><span class="fu">ConfigureHttpJsonOptions</span><span class="op">(</span>options <span class="op">=&gt;</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>    options<span class="op">.</span><span class="fu">SerializerOptions</span><span class="op">.</span><span class="fu">Encoder</span> <span class="op">=</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>        JavaScriptEncoder<span class="op">.</span><span class="fu">UnsafeRelaxedJsonEscaping</span><span class="op">);</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>WebApplication app <span class="op">=</span> builder<span class="op">.</span><span class="fu">Build</span><span class="op">();</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> <span class="op">(</span>IServiceScope scope <span class="op">=</span> app<span class="op">.</span><span class="fu">Services</span><span class="op">.</span><span class="fu">CreateScope</span><span class="op">())</span></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>    OrdersContext db <span class="op">=</span> scope<span class="op">.</span><span class="fu">ServiceProvider</span></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">GetRequiredService</span><span class="op">&lt;</span>OrdersContext<span class="op">&gt;();</span></span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>    db<span class="op">.</span><span class="fu">Database</span><span class="op">.</span><span class="fu">EnsureCreated</span><span class="op">();</span></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(!</span>db<span class="op">.</span><span class="fu">Orders</span><span class="op">.</span><span class="fu">Any</span><span class="op">())</span></span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>        db<span class="op">.</span><span class="fu">Orders</span><span class="op">.</span><span class="fu">Add</span><span class="op">(</span><span class="kw">new</span> Order</span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a>            Number <span class="op">=</span> <span class="st">&quot;ORD-1001&quot;</span><span class="op">,</span></span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>            Customer <span class="op">=</span> <span class="st">&quot;ИП Петров&quot;</span><span class="op">,</span></span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>            Amount <span class="op">=</span> <span class="fl">1250.00m</span><span class="op">,</span></span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a>            ManagerComment <span class="op">=</span> <span class="st">&quot;срочная отгрузка&quot;</span><span class="op">,</span></span>
+<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a>        <span class="op">});</span></span>
+<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a>        db<span class="op">.</span><span class="fu">SaveChanges</span><span class="op">();</span></span>
+<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a>app<span class="op">.</span><span class="fu">MapGet</span><span class="op">(</span><span class="st">&quot;/api/orders&quot;</span><span class="op">,</span> <span class="op">(</span>OrdersContext db<span class="op">)</span> <span class="op">=&gt;</span> OrderEndpoints<span class="op">.</span><span class="fu">List</span><span class="op">(</span>db<span class="op">));</span></span>
+<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a>app<span class="op">.</span><span class="fu">Run</span><span class="op">();</span></span></code></pre></div>
+<p>Разберём три места в этом файле. <code>AddDbContext</code> регистрирует контекст: теперь платформа создаёт его на каждый запрос и подставляет в обработчик. Блок с <code>EnsureCreated</code> и одной записью выполняется один раз при старте, чтобы список не был пустым. <code>ConfigureHttpJsonOptions</code> меняет шифровщик JSON: по умолчанию кириллица уходит в ответ последовательностями вида <code>\u0418</code>, и читать такой ответ в консоли невозможно.</p>
+<p><strong>Выполните:</strong> запустите сервис и оставьте этот терминал открытым.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/OrdersApi <span class="at">--urls</span> http://localhost:5080</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:5080
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.</code></pre>
+<p>Перед этими строками EF Core печатает в журнал команды <code>CREATE TABLE "Orders"</code> и <code>INSERT INTO "Orders"</code>: таблица создана по модели, образец записан.</p>
+<p><strong>Выполните:</strong> во втором терминале запросите список заказов.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-w</span> <span class="st">&quot;\nкод: %{http_code}\n&quot;</span> http://localhost:5080/api/orders</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>[{&quot;id&quot;:1,&quot;number&quot;:&quot;ORD-1001&quot;,&quot;customer&quot;:&quot;ИП Петров&quot;,&quot;amount&quot;:1250.0,
+&quot;managerComment&quot;:&quot;срочная отгрузка&quot;}]
+код: 200</code></pre>
+<p>В консоли ответ печатается одной строкой; в блоке он перенесён по границе полей, чтобы строки не выходили за 80 знаков.</p>
+<p><strong>Проверка:</strong> в ответе видны все пять полей класса <code>Order</code>, включая <code>managerComment</code>, а код 200 подтверждает, что адрес найден. Лишнее поле в ответе — тот самый дефект, который вы уберёте в шаге 4.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p11/step-03.png" alt="Фактический прогон: список заказов из модели базы" />
+<figcaption aria-hidden="true">Фактический прогон: список заказов из модели базы</figcaption>
+</figure>
+<p>На снимке фактический ответ <code>curl</code> на запущенном сервисе: один заказ в JSON, внутренняя пометка <code>managerComment</code> и код 200.</p>
+<p><strong>Если пошло не так:</strong> ответ 500 и сообщение в консоли сервиса о том, что сервис <code>OrdersContext</code> не зарегистрирован, значит, <code>AddDbContext</code> пропущен или обработчик объявлен без параметра <code>OrdersContext</code>. <code>curl: (7) Failed to connect</code> — сервис ещё не поднялся или слушает другой порт. <code>SqliteException</code> с текстом <code>no such table: Orders</code> — не выполнился <code>EnsureCreated</code>.</p>
+<h3 id="шаг-4.-отдавать-dto-вместо-модели-базы">Шаг 4. Отдавать DTO вместо модели базы</h3>
+<p><strong>Зачем:</strong> пометка менеджера — внутреннее дело сервиса, а формат ответа должен меняться независимо от таблицы.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/OrdersApi/Dtos.cs</code>.</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> OrdersApi<span class="op">;</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> record <span class="fu">OrderDto</span><span class="op">(</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> Id<span class="op">,</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span> Number<span class="op">,</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span> Customer<span class="op">,</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">decimal</span> Amount<span class="op">);</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> record <span class="fu">CreateOrderRequest</span><span class="op">(</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span><span class="op">?</span> Number<span class="op">,</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span><span class="op">?</span> Customer<span class="op">,</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">decimal</span> Amount<span class="op">);</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> record <span class="fu">ErrorDto</span><span class="op">(</span><span class="dt">string</span> Error<span class="op">);</span></span></code></pre></div>
+<p><code>OrderDto</code> — то, что уходит клиенту. <code>CreateOrderRequest</code> — то, что придёт в <code>POST</code> (понадобится в шаге 5), <code>ErrorDto</code> — тело ответа с кодом 400.</p>
+<p><strong>Выполните:</strong> замените метод <code>List</code> в <code>OrderEndpoints.cs</code>.</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> IResult <span class="fu">List</span><span class="op">(</span>OrdersContext db<span class="op">)</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>        List<span class="op">&lt;</span>OrderDto<span class="op">&gt;</span> orders <span class="op">=</span> db<span class="op">.</span><span class="fu">Orders</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">OrderBy</span><span class="op">(</span>order <span class="op">=&gt;</span> order<span class="op">.</span><span class="fu">Id</span><span class="op">)</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">Select</span><span class="op">(</span>order <span class="op">=&gt;</span> <span class="kw">new</span> <span class="fu">OrderDto</span><span class="op">(</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>                order<span class="op">.</span><span class="fu">Id</span><span class="op">,</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>                order<span class="op">.</span><span class="fu">Number</span><span class="op">,</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>                order<span class="op">.</span><span class="fu">Customer</span><span class="op">,</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>                order<span class="op">.</span><span class="fu">Amount</span><span class="op">))</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">ToList</span><span class="op">();</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> Results<span class="op">.</span><span class="fu">Ok</span><span class="op">(</span>orders<span class="op">);</span></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<p><code>Select</code> уходит в базу: SQLite вернёт четыре колонки вместо пяти. Остановите сервис по <code>Ctrl+C</code> и запустите его той же командой.</p>
+<p><strong>Выполните:</strong> повторите запрос из шага 3.</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-w</span> <span class="st">&quot;\nкод: %{http_code}\n&quot;</span> http://localhost:5080/api/orders</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>[{&quot;id&quot;:1,&quot;number&quot;:&quot;ORD-1001&quot;,&quot;customer&quot;:&quot;ИП Петров&quot;,&quot;amount&quot;:1250.0}]
+код: 200</code></pre>
+<p><strong>Проверка:</strong> поле <code>managerComment</code> из ответа исчезло, остальные четыре остались на месте, код по-прежнему 200.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p11/step-04.png" alt="Фактический прогон: ответ собран из DTO без служебного поля" />
+<figcaption aria-hidden="true">Фактический прогон: ответ собран из DTO без служебного поля</figcaption>
+</figure>
+<p>На снимке фактический ответ после правки: тот же заказ, но ровно четыре поля и код 200.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0246</code> про <code>OrderDto</code> значит, что файл <code>Dtos.cs</code> не создан или объявлен в другом пространстве имён. Если ответ не изменился, сервис не перезапущен: <code>dotnet run</code> держит в памяти старую сборку.</p>
+<h3 id="шаг-5.-принять-заказ-через-mappost">Шаг 5. Принять заказ через MapPost</h3>
+<p><strong>Зачем:</strong> чтение без записи — половина сервиса; второй адрес принимает заказ от клиента и сохраняет его в базу.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/OrdersApi/OrderRules.cs</code>.</p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> OrdersApi<span class="op">;</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> OrderRules</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">const</span> <span class="dt">decimal</span> MinimalAmount <span class="op">=</span> <span class="fl">0.01m</span><span class="op">;</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> <span class="dt">bool</span> <span class="fu">TryValidate</span><span class="op">(</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>        CreateOrderRequest<span class="op">?</span> request<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">)</span></span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>        error <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>request <span class="kw">is</span> <span class="kw">null</span><span class="op">)</span></span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> <span class="st">&quot;тело запроса не разобрано&quot;</span><span class="op">;</span></span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>request<span class="op">.</span><span class="fu">Number</span><span class="op">))</span></span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> <span class="st">&quot;номер заказа не указан&quot;</span><span class="op">;</span></span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>request<span class="op">.</span><span class="fu">Customer</span><span class="op">))</span></span>
+<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> <span class="st">&quot;заказчик не указан&quot;</span><span class="op">;</span></span>
+<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>request<span class="op">.</span><span class="fu">Amount</span> <span class="op">&lt;</span> MinimalAmount<span class="op">)</span></span>
+<span id="cb18-31"><a href="#cb18-31" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb18-32"><a href="#cb18-32" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> <span class="st">&quot;сумма должна быть больше нуля&quot;</span><span class="op">;</span></span>
+<span id="cb18-33"><a href="#cb18-33" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb18-34"><a href="#cb18-34" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb18-35"><a href="#cb18-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-36"><a href="#cb18-36" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb18-37"><a href="#cb18-37" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb18-38"><a href="#cb18-38" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Проверка возвращает <code>false</code> и текст причины вместо исключения: обработчик превратит это в код 400, а не в падение сервиса.</p>
+<p><strong>Выполните:</strong> добавьте в <code>OrderEndpoints.cs</code> метод <code>Create</code>.</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> IResult <span class="fu">Create</span><span class="op">(</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>        OrdersContext db<span class="op">,</span> CreateOrderRequest<span class="op">?</span> request<span class="op">)</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(!</span>OrderRules<span class="op">.</span><span class="fu">TryValidate</span><span class="op">(</span>request<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">))</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> Results<span class="op">.</span><span class="fu">BadRequest</span><span class="op">(</span><span class="kw">new</span> <span class="fu">ErrorDto</span><span class="op">(</span>error<span class="op">));</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>        Order order <span class="op">=</span> <span class="kw">new</span><span class="op">()</span></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>            Number <span class="op">=</span> request<span class="op">!.</span><span class="fu">Number</span><span class="op">!.</span><span class="fu">Trim</span><span class="op">(),</span></span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>            Customer <span class="op">=</span> request<span class="op">.</span><span class="fu">Customer</span><span class="op">!.</span><span class="fu">Trim</span><span class="op">(),</span></span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>            Amount <span class="op">=</span> request<span class="op">.</span><span class="fu">Amount</span><span class="op">,</span></span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>        <span class="op">};</span></span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>        db<span class="op">.</span><span class="fu">Orders</span><span class="op">.</span><span class="fu">Add</span><span class="op">(</span>order<span class="op">);</span></span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>        db<span class="op">.</span><span class="fu">SaveChanges</span><span class="op">();</span></span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a>        OrderDto created <span class="op">=</span> <span class="kw">new</span><span class="op">(</span></span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a>            order<span class="op">.</span><span class="fu">Id</span><span class="op">,</span> order<span class="op">.</span><span class="fu">Number</span><span class="op">,</span> order<span class="op">.</span><span class="fu">Customer</span><span class="op">,</span> order<span class="op">.</span><span class="fu">Amount</span><span class="op">);</span></span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> Results<span class="op">.</span><span class="fu">Created</span><span class="op">(</span>$<span class="st">&quot;/api/orders/{order.Id}&quot;</span><span class="op">,</span> created<span class="op">);</span></span>
+<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<p><code>Results.Created</code> ставит код 201, пишет в заголовок <code>Location</code> адрес новой записи и сериализует <code>created</code>. <code>db.SaveChanges()</code> отправляет <code>INSERT</code>, после него <code>order.Id</code> заполнен базой.</p>
+<p><strong>Выполните:</strong> добавьте в <code>Program.cs</code> второй адрес сразу после строки с <code>MapGet</code>.</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>app<span class="op">.</span><span class="fu">MapPost</span><span class="op">(</span><span class="st">&quot;/api/orders&quot;</span><span class="op">,</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">(</span>OrdersContext db<span class="op">,</span> CreateOrderRequest<span class="op">?</span> request<span class="op">)</span> <span class="op">=&gt;</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>        OrderEndpoints<span class="op">.</span><span class="fu">Create</span><span class="op">(</span>db<span class="op">,</span> request<span class="op">));</span></span></code></pre></div>
+<p>Перезапустите сервис и отправьте заказ.</p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-w</span> <span class="st">&quot;\nкод: %{http_code}\n&quot;</span> <span class="at">-X</span> POST <span class="dt">\</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    http://localhost:5080/api/orders <span class="dt">\</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">-H</span> <span class="st">&quot;Content-Type: application/json&quot;</span> <span class="dt">\</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">-d</span> <span class="st">&#39;{&quot;number&quot;:&quot;ORD-2002&quot;,&quot;customer&quot;:&quot;ООО «Ромашка»&quot;,&quot;amount&quot;:540.50}&#39;</span></span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>{&quot;id&quot;:2,&quot;number&quot;:&quot;ORD-2002&quot;,&quot;customer&quot;:&quot;ООО «Ромашка»&quot;,&quot;amount&quot;:540.50}
+код: 201</code></pre>
+<p><strong>Проверка:</strong> код 201 и <code>id</code> равный 2 в теле означают, что строка сохранилась и ключ выдала база. Запросите список ещё раз.</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-w</span> <span class="st">&quot;\nкод: %{http_code}\n&quot;</span> http://localhost:5080/api/orders</span></code></pre></div>
+<pre class="text"><code>[{&quot;id&quot;:1,&quot;number&quot;:&quot;ORD-1001&quot;,&quot;customer&quot;:&quot;ИП Петров&quot;,&quot;amount&quot;:1250.0},
+{&quot;id&quot;:2,&quot;number&quot;:&quot;ORD-2002&quot;,&quot;customer&quot;:&quot;ООО «Ромашка»&quot;,&quot;amount&quot;:540.5}]
+код: 200</code></pre>
+<p>Записей стало две. Сумма во второй строке записана как <code>540.5</code>: при чтении из базы хвостовой ноль теряется, а в ответе на создание число брали из памяти. Перенос в блоке сделан по границе элементов массива.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p11/step-05.png" alt="Фактический прогон: создание заказа с кодом 201" />
+<figcaption aria-hidden="true">Фактический прогон: создание заказа с кодом 201</figcaption>
+</figure>
+<p>На снимке фактический ответ <code>curl</code> на <code>POST</code>: тело с новым заказом и код 201.</p>
+<p><strong>Если пошло не так:</strong> код 405 значит, что <code>MapPost</code> не добавлен и адрес принимает только <code>GET</code>. Ответ 400 с пустым телом означает, что тело не разобрано как JSON: проверьте кавычки и запятые. <code>NullReferenceException</code> в <code>Create</code> — вы обратились к полям <code>request</code> до вызова <code>TryValidate</code>.</p>
+<h3 id="шаг-6.-проверить-валидацию-и-коды-ответов">Шаг 6. Проверить валидацию и коды ответов</h3>
+<p><strong>Зачем:</strong> клиент с ошибкой в данных должен получить понятный отказ и код 400, а не запись с нулевой суммой и не падение сервиса.</p>
+<p><strong>Выполните:</strong> отправьте три испорченных заказа по очереди.</p>
+<div class="sourceCode" id="cb25"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-w</span> <span class="st">&quot;\nкод: %{http_code}\n&quot;</span> <span class="at">-X</span> POST <span class="dt">\</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    http://localhost:5080/api/orders <span class="dt">\</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">-H</span> <span class="st">&quot;Content-Type: application/json&quot;</span> <span class="dt">\</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">-d</span> <span class="st">&#39;{&quot;number&quot;:&quot;ORD-2003&quot;,&quot;amount&quot;:0}&#39;</span></span></code></pre></div>
+<div class="sourceCode" id="cb26"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-w</span> <span class="st">&quot;\nкод: %{http_code}\n&quot;</span> <span class="at">-X</span> POST <span class="dt">\</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    http://localhost:5080/api/orders <span class="dt">\</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">-H</span> <span class="st">&quot;Content-Type: application/json&quot;</span> <span class="dt">\</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">-d</span> <span class="st">&#39;{&quot;number&quot;:&quot;ORD-2004&quot;,&quot;customer&quot;:&quot;ИП Сидоров&quot;,&quot;amount&quot;:0}&#39;</span></span></code></pre></div>
+<div class="sourceCode" id="cb27"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-w</span> <span class="st">&quot;\nкод: %{http_code}\n&quot;</span> <span class="at">-X</span> POST <span class="dt">\</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    http://localhost:5080/api/orders <span class="dt">\</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">-H</span> <span class="st">&quot;Content-Type: application/json&quot;</span> <span class="dt">\</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">-d</span> <span class="st">&#39;{&quot;number&quot;:&quot;   &quot;,&quot;customer&quot;:&quot;ИП Сидоров&quot;,&quot;amount&quot;:100}&#39;</span></span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>{&quot;error&quot;:&quot;заказчик не указан&quot;}
+код: 400</code></pre>
+<pre class="text"><code>{&quot;error&quot;:&quot;сумма должна быть больше нуля&quot;}
+код: 400</code></pre>
+<pre class="text"><code>{&quot;error&quot;:&quot;номер заказа не указан&quot;}
+код: 400</code></pre>
+<p><strong>Проверка:</strong> все три ответа пришли с кодом 400 и разными объяснениями; запросите список — в нём по-прежнему две записи из шага 5. Отказ не создаёт строку.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p11/step-06.png" alt="Фактический прогон: отказ с кодом 400 и объяснением" />
+<figcaption aria-hidden="true">Фактический прогон: отказ с кодом 400 и объяснением</figcaption>
+</figure>
+<p>На снимке фактический ответ на заказ без заказчика: сообщение об ошибке в теле и код 400.</p>
+<p><strong>Если пошло не так:</strong> вместо тела с полем <code>error</code> пришло пустое тело с кодом 500 — обработчик бросил исключение, чаще всего из-за обращения к <code>request</code>, которого нет. Если неверный заказ всё-таки создан, проверка в <code>Create</code> стоит после <code>SaveChanges</code>, а должна стоять до неё.</p>
+<h3 id="шаг-7.-закрепить-поведение-тестами">Шаг 7. Закрепить поведение тестами</h3>
+<p><strong>Зачем:</strong> тесты фиксируют контракт: код 201 у создания, код 400 у отказа, лишних полей в ответе нет.</p>
+<p><strong>Выполните:</strong> создайте проект тестов и свяжите его с сервисом.</p>
+<div class="sourceCode" id="cb31"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new xunit <span class="at">-o</span> tests/OrdersApi.Tests <span class="at">-f</span> net10.0</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/OrdersApi.Tests reference src/OrdersApi</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice11.slnx add tests/OrdersApi.Tests/OrdersApi.Tests.csproj</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;xUnit Test Project&quot; was created successfully.
+Project `tests/OrdersApi.Tests/OrdersApi.Tests.csproj` added to the solution.</code></pre>
+<p>Вторая команда тоже печатает строку, но в ней путь с обратными слешами, поэтому в блоке её нет.</p>
+<p><strong>Выполните:</strong> удалите файл <code>tests/OrdersApi.Tests/UnitTest1.cs</code> и создайте <code>tests/OrdersApi.Tests/TestDatabase.cs</code> — базу в памяти для тестов.</p>
+<div class="sourceCode" id="cb33"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">Data</span><span class="op">.</span><span class="fu">Sqlite</span><span class="op">;</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> OrdersApi<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">sealed</span> <span class="kw">class</span> TestDatabase <span class="op">:</span> IDisposable</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">readonly</span> SqliteConnection _connection<span class="op">;</span></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">TestDatabase</span><span class="op">()</span></span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a>        _connection <span class="op">=</span> <span class="kw">new</span> <span class="fu">SqliteConnection</span><span class="op">(</span><span class="st">&quot;Data Source=:memory:&quot;</span><span class="op">);</span></span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>        _connection<span class="op">.</span><span class="fu">Open</span><span class="op">();</span></span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a>        Options <span class="op">=</span> <span class="kw">new</span> DbContextOptionsBuilder<span class="op">&lt;</span>OrdersContext<span class="op">&gt;()</span></span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">UseSqlite</span><span class="op">(</span>_connection<span class="op">)</span></span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">Options</span><span class="op">;</span></span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> OrdersContext db <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a>        db<span class="op">.</span><span class="fu">Database</span><span class="op">.</span><span class="fu">EnsureCreated</span><span class="op">();</span></span>
+<span id="cb33-20"><a href="#cb33-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-22"><a href="#cb33-22" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> DbContextOptions<span class="op">&lt;</span>OrdersContext<span class="op">&gt;</span> Options <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb33-23"><a href="#cb33-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-24"><a href="#cb33-24" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> OrdersContext <span class="fu">NewContext</span><span class="op">()</span></span>
+<span id="cb33-25"><a href="#cb33-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb33-26"><a href="#cb33-26" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">new</span> <span class="fu">OrdersContext</span><span class="op">(</span>Options<span class="op">);</span></span>
+<span id="cb33-27"><a href="#cb33-27" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb33-28"><a href="#cb33-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-29"><a href="#cb33-29" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Dispose</span><span class="op">()</span></span>
+<span id="cb33-30"><a href="#cb33-30" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb33-31"><a href="#cb33-31" aria-hidden="true" tabindex="-1"></a>        _connection<span class="op">.</span><span class="fu">Dispose</span><span class="op">();</span></span>
+<span id="cb33-32"><a href="#cb33-32" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb33-33"><a href="#cb33-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-34"><a href="#cb33-34" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> CreateOrderRequest <span class="fu">Request</span><span class="op">(</span></span>
+<span id="cb33-35"><a href="#cb33-35" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span><span class="op">?</span> number <span class="op">=</span> <span class="st">&quot;ORD-2002&quot;</span><span class="op">,</span></span>
+<span id="cb33-36"><a href="#cb33-36" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span><span class="op">?</span> customer <span class="op">=</span> <span class="st">&quot;ООО «Ромашка»&quot;</span><span class="op">,</span></span>
+<span id="cb33-37"><a href="#cb33-37" aria-hidden="true" tabindex="-1"></a>        <span class="dt">decimal</span> amount <span class="op">=</span> <span class="fl">540.50m</span><span class="op">)</span></span>
+<span id="cb33-38"><a href="#cb33-38" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb33-39"><a href="#cb33-39" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">new</span> <span class="fu">CreateOrderRequest</span><span class="op">(</span>number<span class="op">,</span> customer<span class="op">,</span> amount<span class="op">);</span></span>
+<span id="cb33-40"><a href="#cb33-40" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb33-41"><a href="#cb33-41" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> создайте <code>tests/OrdersApi.Tests/OrderRulesTests.cs</code>.</p>
+<div class="sourceCode" id="cb34"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> OrdersApi<span class="op">;</span></span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> OrdersApi<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> OrderRulesTests</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Correct_request_is_accepted</span><span class="op">()</span></span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> valid <span class="op">=</span> OrderRules<span class="op">.</span><span class="fu">TryValidate</span><span class="op">(</span></span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>            TestDatabase<span class="op">.</span><span class="fu">Request</span><span class="op">(),</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>valid<span class="op">);</span></span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">,</span> error<span class="op">);</span></span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-17"><a href="#cb34-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb34-18"><a href="#cb34-18" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Request_without_number_is_rejected</span><span class="op">()</span></span>
+<span id="cb34-19"><a href="#cb34-19" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb34-20"><a href="#cb34-20" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> valid <span class="op">=</span> OrderRules<span class="op">.</span><span class="fu">TryValidate</span><span class="op">(</span></span>
+<span id="cb34-21"><a href="#cb34-21" aria-hidden="true" tabindex="-1"></a>            TestDatabase<span class="op">.</span><span class="fu">Request</span><span class="op">(</span>number<span class="op">:</span> <span class="st">&quot;  &quot;</span><span class="op">),</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb34-22"><a href="#cb34-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-23"><a href="#cb34-23" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>valid<span class="op">);</span></span>
+<span id="cb34-24"><a href="#cb34-24" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;номер заказа не указан&quot;</span><span class="op">,</span> error<span class="op">);</span></span>
+<span id="cb34-25"><a href="#cb34-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb34-26"><a href="#cb34-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-27"><a href="#cb34-27" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb34-28"><a href="#cb34-28" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Request_without_customer_is_rejected</span><span class="op">()</span></span>
+<span id="cb34-29"><a href="#cb34-29" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb34-30"><a href="#cb34-30" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> valid <span class="op">=</span> OrderRules<span class="op">.</span><span class="fu">TryValidate</span><span class="op">(</span></span>
+<span id="cb34-31"><a href="#cb34-31" aria-hidden="true" tabindex="-1"></a>            TestDatabase<span class="op">.</span><span class="fu">Request</span><span class="op">(</span>customer<span class="op">:</span> <span class="kw">null</span><span class="op">),</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb34-32"><a href="#cb34-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-33"><a href="#cb34-33" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>valid<span class="op">);</span></span>
+<span id="cb34-34"><a href="#cb34-34" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;заказчик не указан&quot;</span><span class="op">,</span> error<span class="op">);</span></span>
+<span id="cb34-35"><a href="#cb34-35" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb34-36"><a href="#cb34-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-37"><a href="#cb34-37" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
+<span id="cb34-38"><a href="#cb34-38" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">0</span><span class="op">)]</span></span>
+<span id="cb34-39"><a href="#cb34-39" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(-</span><span class="dv">15</span><span class="op">)]</span></span>
+<span id="cb34-40"><a href="#cb34-40" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Request_without_money_is_rejected</span><span class="op">(</span><span class="dt">decimal</span> amount<span class="op">)</span></span>
+<span id="cb34-41"><a href="#cb34-41" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb34-42"><a href="#cb34-42" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> valid <span class="op">=</span> OrderRules<span class="op">.</span><span class="fu">TryValidate</span><span class="op">(</span></span>
+<span id="cb34-43"><a href="#cb34-43" aria-hidden="true" tabindex="-1"></a>            TestDatabase<span class="op">.</span><span class="fu">Request</span><span class="op">(</span>amount<span class="op">:</span> amount<span class="op">),</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb34-44"><a href="#cb34-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-45"><a href="#cb34-45" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>valid<span class="op">);</span></span>
+<span id="cb34-46"><a href="#cb34-46" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;сумма должна быть больше нуля&quot;</span><span class="op">,</span> error<span class="op">);</span></span>
+<span id="cb34-47"><a href="#cb34-47" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb34-48"><a href="#cb34-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-49"><a href="#cb34-49" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb34-50"><a href="#cb34-50" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Missing_body_is_rejected</span><span class="op">()</span></span>
+<span id="cb34-51"><a href="#cb34-51" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb34-52"><a href="#cb34-52" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> valid <span class="op">=</span> OrderRules<span class="op">.</span><span class="fu">TryValidate</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb34-53"><a href="#cb34-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-54"><a href="#cb34-54" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>valid<span class="op">);</span></span>
+<span id="cb34-55"><a href="#cb34-55" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;тело запроса не разобрано&quot;</span><span class="op">,</span> error<span class="op">);</span></span>
+<span id="cb34-56"><a href="#cb34-56" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb34-57"><a href="#cb34-57" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> создайте <code>tests/OrdersApi.Tests/OrderEndpointsTests.cs</code>.</p>
+<div class="sourceCode" id="cb35"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">AspNetCore</span><span class="op">.</span><span class="fu">Http</span><span class="op">;</span></span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> OrdersApi<span class="op">;</span></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> OrdersApi<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> OrderEndpointsTests</span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">List_returns_empty_array_for_empty_database</span><span class="op">()</span></span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> OrdersContext db <span class="op">=</span> database<span class="op">.</span><span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb35-13"><a href="#cb35-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-14"><a href="#cb35-14" aria-hidden="true" tabindex="-1"></a>        IResult result <span class="op">=</span> OrderEndpoints<span class="op">.</span><span class="fu">List</span><span class="op">(</span>db<span class="op">);</span></span>
+<span id="cb35-15"><a href="#cb35-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-16"><a href="#cb35-16" aria-hidden="true" tabindex="-1"></a>        IValueHttpResult payload <span class="op">=</span></span>
+<span id="cb35-17"><a href="#cb35-17" aria-hidden="true" tabindex="-1"></a>            Assert<span class="op">.</span><span class="fu">IsAssignableFrom</span><span class="op">&lt;</span>IValueHttpResult<span class="op">&gt;(</span>result<span class="op">);</span></span>
+<span id="cb35-18"><a href="#cb35-18" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Empty</span><span class="op">(</span>Assert<span class="op">.</span><span class="fu">IsAssignableFrom</span><span class="op">&lt;</span>List<span class="op">&lt;</span>OrderDto<span class="op">&gt;&gt;(</span>payload<span class="op">.</span><span class="fu">Value</span><span class="op">));</span></span>
+<span id="cb35-19"><a href="#cb35-19" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb35-20"><a href="#cb35-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-21"><a href="#cb35-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb35-22"><a href="#cb35-22" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">List_returns_orders_in_id_order</span><span class="op">()</span></span>
+<span id="cb35-23"><a href="#cb35-23" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-24"><a href="#cb35-24" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb35-25"><a href="#cb35-25" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> OrdersContext db <span class="op">=</span> database<span class="op">.</span><span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb35-26"><a href="#cb35-26" aria-hidden="true" tabindex="-1"></a>        OrderEndpoints<span class="op">.</span><span class="fu">Create</span><span class="op">(</span>db<span class="op">,</span> TestDatabase<span class="op">.</span><span class="fu">Request</span><span class="op">(</span>number<span class="op">:</span> <span class="st">&quot;ORD-3003&quot;</span><span class="op">));</span></span>
+<span id="cb35-27"><a href="#cb35-27" aria-hidden="true" tabindex="-1"></a>        OrderEndpoints<span class="op">.</span><span class="fu">Create</span><span class="op">(</span>db<span class="op">,</span> TestDatabase<span class="op">.</span><span class="fu">Request</span><span class="op">(</span>number<span class="op">:</span> <span class="st">&quot;ORD-2002&quot;</span><span class="op">));</span></span>
+<span id="cb35-28"><a href="#cb35-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-29"><a href="#cb35-29" aria-hidden="true" tabindex="-1"></a>        IResult result <span class="op">=</span> OrderEndpoints<span class="op">.</span><span class="fu">List</span><span class="op">(</span>db<span class="op">);</span></span>
+<span id="cb35-30"><a href="#cb35-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-31"><a href="#cb35-31" aria-hidden="true" tabindex="-1"></a>        List<span class="op">&lt;</span>OrderDto<span class="op">&gt;</span> orders <span class="op">=</span> Assert<span class="op">.</span><span class="fu">IsAssignableFrom</span><span class="op">&lt;</span>List<span class="op">&lt;</span>OrderDto<span class="op">&gt;&gt;(</span></span>
+<span id="cb35-32"><a href="#cb35-32" aria-hidden="true" tabindex="-1"></a>            Assert<span class="op">.</span><span class="fu">IsAssignableFrom</span><span class="op">&lt;</span>IValueHttpResult<span class="op">&gt;(</span>result<span class="op">).</span><span class="fu">Value</span><span class="op">);</span></span>
+<span id="cb35-33"><a href="#cb35-33" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">2</span><span class="op">,</span> orders<span class="op">.</span><span class="fu">Count</span><span class="op">);</span></span>
+<span id="cb35-34"><a href="#cb35-34" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;ORD-3003&quot;</span><span class="op">,</span> orders<span class="op">[</span><span class="dv">0</span><span class="op">].</span><span class="fu">Number</span><span class="op">);</span></span>
+<span id="cb35-35"><a href="#cb35-35" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;ORD-2002&quot;</span><span class="op">,</span> orders<span class="op">[</span><span class="dv">1</span><span class="op">].</span><span class="fu">Number</span><span class="op">);</span></span>
+<span id="cb35-36"><a href="#cb35-36" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb35-37"><a href="#cb35-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-38"><a href="#cb35-38" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb35-39"><a href="#cb35-39" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Create_answers_with_201_and_created_order</span><span class="op">()</span></span>
+<span id="cb35-40"><a href="#cb35-40" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-41"><a href="#cb35-41" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb35-42"><a href="#cb35-42" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> OrdersContext db <span class="op">=</span> database<span class="op">.</span><span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb35-43"><a href="#cb35-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-44"><a href="#cb35-44" aria-hidden="true" tabindex="-1"></a>        IResult result <span class="op">=</span> OrderEndpoints<span class="op">.</span><span class="fu">Create</span><span class="op">(</span>db<span class="op">,</span> TestDatabase<span class="op">.</span><span class="fu">Request</span><span class="op">());</span></span>
+<span id="cb35-45"><a href="#cb35-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-46"><a href="#cb35-46" aria-hidden="true" tabindex="-1"></a>        IStatusCodeHttpResult status <span class="op">=</span></span>
+<span id="cb35-47"><a href="#cb35-47" aria-hidden="true" tabindex="-1"></a>            Assert<span class="op">.</span><span class="fu">IsAssignableFrom</span><span class="op">&lt;</span>IStatusCodeHttpResult<span class="op">&gt;(</span>result<span class="op">);</span></span>
+<span id="cb35-48"><a href="#cb35-48" aria-hidden="true" tabindex="-1"></a>        OrderDto created <span class="op">=</span> Assert<span class="op">.</span><span class="fu">IsType</span><span class="op">&lt;</span>OrderDto<span class="op">&gt;(</span></span>
+<span id="cb35-49"><a href="#cb35-49" aria-hidden="true" tabindex="-1"></a>            Assert<span class="op">.</span><span class="fu">IsAssignableFrom</span><span class="op">&lt;</span>IValueHttpResult<span class="op">&gt;(</span>result<span class="op">).</span><span class="fu">Value</span><span class="op">);</span></span>
+<span id="cb35-50"><a href="#cb35-50" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">201</span><span class="op">,</span> status<span class="op">.</span><span class="fu">StatusCode</span><span class="op">);</span></span>
+<span id="cb35-51"><a href="#cb35-51" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;ORD-2002&quot;</span><span class="op">,</span> created<span class="op">.</span><span class="fu">Number</span><span class="op">);</span></span>
+<span id="cb35-52"><a href="#cb35-52" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">540.50m</span><span class="op">,</span> created<span class="op">.</span><span class="fu">Amount</span><span class="op">);</span></span>
+<span id="cb35-53"><a href="#cb35-53" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">True</span><span class="op">(</span>created<span class="op">.</span><span class="fu">Id</span> <span class="op">&gt;</span> <span class="dv">0</span><span class="op">);</span></span>
+<span id="cb35-54"><a href="#cb35-54" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb35-55"><a href="#cb35-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-56"><a href="#cb35-56" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb35-57"><a href="#cb35-57" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Create_saves_order_to_database</span><span class="op">()</span></span>
+<span id="cb35-58"><a href="#cb35-58" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-59"><a href="#cb35-59" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb35-60"><a href="#cb35-60" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> OrdersContext db <span class="op">=</span> database<span class="op">.</span><span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb35-61"><a href="#cb35-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-62"><a href="#cb35-62" aria-hidden="true" tabindex="-1"></a>        OrderEndpoints<span class="op">.</span><span class="fu">Create</span><span class="op">(</span>db<span class="op">,</span> TestDatabase<span class="op">.</span><span class="fu">Request</span><span class="op">());</span></span>
+<span id="cb35-63"><a href="#cb35-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-64"><a href="#cb35-64" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> OrdersContext check <span class="op">=</span> database<span class="op">.</span><span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb35-65"><a href="#cb35-65" aria-hidden="true" tabindex="-1"></a>        Order saved <span class="op">=</span> Assert<span class="op">.</span><span class="fu">Single</span><span class="op">(</span>check<span class="op">.</span><span class="fu">Orders</span><span class="op">.</span><span class="fu">ToList</span><span class="op">());</span></span>
+<span id="cb35-66"><a href="#cb35-66" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;ООО «Ромашка»&quot;</span><span class="op">,</span> saved<span class="op">.</span><span class="fu">Customer</span><span class="op">);</span></span>
+<span id="cb35-67"><a href="#cb35-67" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">540.50m</span><span class="op">,</span> saved<span class="op">.</span><span class="fu">Amount</span><span class="op">);</span></span>
+<span id="cb35-68"><a href="#cb35-68" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb35-69"><a href="#cb35-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-70"><a href="#cb35-70" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb35-71"><a href="#cb35-71" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Create_trims_spaces_around_text</span><span class="op">()</span></span>
+<span id="cb35-72"><a href="#cb35-72" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-73"><a href="#cb35-73" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb35-74"><a href="#cb35-74" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> OrdersContext db <span class="op">=</span> database<span class="op">.</span><span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb35-75"><a href="#cb35-75" aria-hidden="true" tabindex="-1"></a>        CreateOrderRequest request <span class="op">=</span> TestDatabase<span class="op">.</span><span class="fu">Request</span><span class="op">(</span></span>
+<span id="cb35-76"><a href="#cb35-76" aria-hidden="true" tabindex="-1"></a>            number<span class="op">:</span> <span class="st">&quot; ORD-4004 &quot;</span><span class="op">,</span> customer<span class="op">:</span> <span class="st">&quot; ИП Сидоров &quot;</span><span class="op">);</span></span>
+<span id="cb35-77"><a href="#cb35-77" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-78"><a href="#cb35-78" aria-hidden="true" tabindex="-1"></a>        IResult result <span class="op">=</span> OrderEndpoints<span class="op">.</span><span class="fu">Create</span><span class="op">(</span>db<span class="op">,</span> request<span class="op">);</span></span>
+<span id="cb35-79"><a href="#cb35-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-80"><a href="#cb35-80" aria-hidden="true" tabindex="-1"></a>        OrderDto created <span class="op">=</span> Assert<span class="op">.</span><span class="fu">IsType</span><span class="op">&lt;</span>OrderDto<span class="op">&gt;(</span></span>
+<span id="cb35-81"><a href="#cb35-81" aria-hidden="true" tabindex="-1"></a>            Assert<span class="op">.</span><span class="fu">IsAssignableFrom</span><span class="op">&lt;</span>IValueHttpResult<span class="op">&gt;(</span>result<span class="op">).</span><span class="fu">Value</span><span class="op">);</span></span>
+<span id="cb35-82"><a href="#cb35-82" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;ORD-4004&quot;</span><span class="op">,</span> created<span class="op">.</span><span class="fu">Number</span><span class="op">);</span></span>
+<span id="cb35-83"><a href="#cb35-83" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;ИП Сидоров&quot;</span><span class="op">,</span> created<span class="op">.</span><span class="fu">Customer</span><span class="op">);</span></span>
+<span id="cb35-84"><a href="#cb35-84" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb35-85"><a href="#cb35-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-86"><a href="#cb35-86" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb35-87"><a href="#cb35-87" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Create_answers_with_400_for_bad_request</span><span class="op">()</span></span>
+<span id="cb35-88"><a href="#cb35-88" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-89"><a href="#cb35-89" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb35-90"><a href="#cb35-90" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> OrdersContext db <span class="op">=</span> database<span class="op">.</span><span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb35-91"><a href="#cb35-91" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-92"><a href="#cb35-92" aria-hidden="true" tabindex="-1"></a>        IResult result <span class="op">=</span> OrderEndpoints<span class="op">.</span><span class="fu">Create</span><span class="op">(</span></span>
+<span id="cb35-93"><a href="#cb35-93" aria-hidden="true" tabindex="-1"></a>            db<span class="op">,</span> TestDatabase<span class="op">.</span><span class="fu">Request</span><span class="op">(</span>customer<span class="op">:</span> <span class="st">&quot; &quot;</span><span class="op">));</span></span>
+<span id="cb35-94"><a href="#cb35-94" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-95"><a href="#cb35-95" aria-hidden="true" tabindex="-1"></a>        IStatusCodeHttpResult status <span class="op">=</span></span>
+<span id="cb35-96"><a href="#cb35-96" aria-hidden="true" tabindex="-1"></a>            Assert<span class="op">.</span><span class="fu">IsAssignableFrom</span><span class="op">&lt;</span>IStatusCodeHttpResult<span class="op">&gt;(</span>result<span class="op">);</span></span>
+<span id="cb35-97"><a href="#cb35-97" aria-hidden="true" tabindex="-1"></a>        ErrorDto error <span class="op">=</span> Assert<span class="op">.</span><span class="fu">IsType</span><span class="op">&lt;</span>ErrorDto<span class="op">&gt;(</span></span>
+<span id="cb35-98"><a href="#cb35-98" aria-hidden="true" tabindex="-1"></a>            Assert<span class="op">.</span><span class="fu">IsAssignableFrom</span><span class="op">&lt;</span>IValueHttpResult<span class="op">&gt;(</span>result<span class="op">).</span><span class="fu">Value</span><span class="op">);</span></span>
+<span id="cb35-99"><a href="#cb35-99" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">400</span><span class="op">,</span> status<span class="op">.</span><span class="fu">StatusCode</span><span class="op">);</span></span>
+<span id="cb35-100"><a href="#cb35-100" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;заказчик не указан&quot;</span><span class="op">,</span> error<span class="op">.</span><span class="fu">Error</span><span class="op">);</span></span>
+<span id="cb35-101"><a href="#cb35-101" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb35-102"><a href="#cb35-102" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-103"><a href="#cb35-103" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb35-104"><a href="#cb35-104" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Bad_request_does_not_add_a_row</span><span class="op">()</span></span>
+<span id="cb35-105"><a href="#cb35-105" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb35-106"><a href="#cb35-106" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> TestDatabase database <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb35-107"><a href="#cb35-107" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> OrdersContext db <span class="op">=</span> database<span class="op">.</span><span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb35-108"><a href="#cb35-108" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-109"><a href="#cb35-109" aria-hidden="true" tabindex="-1"></a>        OrderEndpoints<span class="op">.</span><span class="fu">Create</span><span class="op">(</span>db<span class="op">,</span> TestDatabase<span class="op">.</span><span class="fu">Request</span><span class="op">(</span>amount<span class="op">:</span> <span class="dv">0</span>m<span class="op">));</span></span>
+<span id="cb35-110"><a href="#cb35-110" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-111"><a href="#cb35-111" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> OrdersContext check <span class="op">=</span> database<span class="op">.</span><span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb35-112"><a href="#cb35-112" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Empty</span><span class="op">(</span>check<span class="op">.</span><span class="fu">Orders</span><span class="op">.</span><span class="fu">ToList</span><span class="op">());</span></span>
+<span id="cb35-113"><a href="#cb35-113" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb35-114"><a href="#cb35-114" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><code>IStatusCodeHttpResult</code> и <code>IValueHttpResult</code> дают доступ к коду и телу ответа: тест проверяет контракт, а не строку JSON.</p>
+<p><strong>Выполните:</strong> прогоните тесты.</p>
+<div class="sourceCode" id="cb36"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Practice11.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Passed!  - Failed:     0, Passed:    13, Skipped:     0, Total:    13,
+Duration: 1 s - OrdersApi.Tests.dll (net10.0)</code></pre>
+<p>В консоли итоговая строка печатается одной строкой; здесь она перенесена, чтобы не выходить за 80 знаков.</p>
+<p><strong>Проверка:</strong> в строке <code>Passed!</code> стоит <code>Failed: 0</code> и <code>Passed: 13</code>, а код возврата команды равен 0 — это видно по <code>echo $?</code> сразу после запуска.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/4-p11/step-07.png" alt="Фактический прогон: тесты эталона зелёные" />
+<figcaption aria-hidden="true">Фактический прогон: тесты эталона зелёные</figcaption>
+</figure>
+<p>На снимке фактический вывод <code>dotnet test</code> для решения практики: одна тестовая сборка, тринадцать пройденных тестов, ноль упавших. Сборка к этому моменту уже выполнена, поэтому на снимке команда запущена с ключом <code>--no-build</code>.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0246</code> про <code>OrderEndpoints</code> значит, что не выполнена команда <code>dotnet add</code> с ключевым словом <code>reference</code>. Красный тест <code>Create_saves_order_to_database</code> говорит, что в <code>Create</code> пропал <code>db.SaveChanges()</code>. Красный тест на код ответа — в обработчике стоит <code>Results.Ok</code> вместо <code>Results.Created</code> или вместо <code>Results.BadRequest</code>.</p>
+<h2 id="варианты-заданий">Варианты заданий</h2>
+<p>Контракт во всех вариантах один: адрес <code>/api/orders</code> отдаёт список и принимает <code>POST</code> с полями <code>number</code>, <code>customer</code>, <code>amount</code>; годный заказ получает код 201, испорченный — код 400 и объяснение. Меняются предметная область и данные заказа. В таблице записано, что должно прийти в ответ на ваш заказ; после успешного создания в списке две записи (образец из шага 3 и ваша), после отказа — одна.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>№</th>
+<th>Данные и предметная область</th>
+<th>Ожидаемый результат для данных варианта</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Канцтовары: <code>ORD-2001</code>, «ООО «Ромашка»», сумма 1850.53</td>
+<td>код 201, в списке две записи, сумма второй <code>1850.53</code></td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Аптека: <code>ORD-2002</code>, «ИП Сидорова», сумма 640.25</td>
+<td>код 201, две записи, сумма <code>640.25</code></td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Кофейня: <code>ORD-2003</code>, «Кофейня «Зерно»», сумма 320.47</td>
+<td>код 201, две записи, сумма <code>320.47</code></td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Автосервис: <code>ORD-2004</code>, «Автодом», сумма 12500.68</td>
+<td>код 201, две записи, сумма <code>12500.68</code></td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Книжный магазин: <code>ORD-2005</code>, «Читай-город», сумма 799.99</td>
+<td>код 201, две записи, сумма <code>799.99</code></td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Спорттовары: <code>ORD-2006</code>, «Спортмастер», сумма 4300.15</td>
+<td>код 201, две записи, сумма <code>4300.15</code></td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Электроника: <code>ORD-2007</code>, «ТехноМир», сумма 59999.42</td>
+<td>код 201, две записи, сумма <code>59999.42</code></td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Зоомагазин: <code>ORD-2008</code>, «Кот и пёс», сумма 1250.75</td>
+<td>код 201, две записи, сумма <code>1250.75</code></td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Такси: <code>ORD-2009</code>, поле <code>customer</code> пустое, сумма 320.11</td>
+<td>код 400, <code>{"error":"заказчик не указан"}</code>, одна запись</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Доставка продуктов: <code>ORD-2010</code>, «Самокат», сумма 2349.93</td>
+<td>код 201, две записи, сумма <code>2349.93</code></td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>Химчистка: <code>ORD-2011</code>, «Чистота», сумма 950.64</td>
+<td>код 201, две записи, сумма <code>950.64</code></td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td>Прокат велосипедов: в поле <code>number</code> три пробела, «ВелоПрокат», сумма 1100.37</td>
+<td>код 400, <code>{"error":"номер заказа не указан"}</code>, одна запись</td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td>Билетная касса: <code>ORD-2013</code>, «Театр оперы», сумма 3600.27</td>
+<td>код 201, две записи, сумма <code>3600.27</code></td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td>Ремонт техники: <code>ORD-2014</code>, «МастерБыт», сумма 0</td>
+<td>код 400, <code>{"error":"сумма должна быть больше нуля"}</code>, одна запись</td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td>Цветочный магазин: <code>ORD-2015</code>, «Флора», сумма 2100.38</td>
+<td>код 201, две записи, сумма <code>2100.38</code></td>
+</tr>
+</tbody>
+</table>
+<p>Приёмочный критерий варианта: <code>curl</code> с данными вашего варианта возвращает код и тело из столбца «Ожидаемый результат», а последующий запрос списка показывает ожидаемое число записей. Суммы в вариантах записаны с двумя значащими цифрами после запятой, поэтому они совпадают и в ответе на создание, и в списке.</p>
+<h2 id="критерии-оценки">Критерии оценки</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Критерий</th>
+<th>Баллы</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Решение собирается, сервис запускается</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td><code>AddDbContext</code> регистрирует контекст, таблица создаётся по модели</td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td><code>MapGet</code> отдаёт список из базы с кодом 200</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td><code>MapPost</code> создаёт запись и отвечает кодом 201 с телом</td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td>Проверка полей возвращает код 400 и понятное сообщение</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td>Ответ собран из DTO, служебных полей в нём нет</td>
+<td>10</td>
+</tr>
+<tr class="odd">
+<td>Тесты добавлены, <code>dotnet test</code> зелёный</td>
+<td>10</td>
+</tr>
+</tbody>
+</table>
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Почему контекст базы приходит в обработчик параметром, а не создаётся через <code>new</code> внутри метода?</li>
+<li>Что изменится в ответе, если вернуть из <code>List</code> объекты <code>Order</code> вместо <code>OrderDto</code>?</li>
+<li>Чем <code>Results.Created</code> отличается от <code>Results.Ok</code> и что попадает в заголовок <code>Location</code>?</li>
+<li>Почему проверка полей возвращает <code>false</code> и текст ошибки, а не бросает исключение?</li>
+<li>Почему сумма <code>540.50</code> в ответе на создание и в списке выглядит по-разному?</li>
+</ol>
+<h2 id="требования-к-репозиторию">Требования к репозиторию</h2>
+<ul>
+<li>Проекты <code>src/OrdersApi</code> и <code>tests/OrdersApi.Tests</code> в решении <code>Practice11.slnx</code>.</li>
+<li><code>dotnet build</code> и <code>dotnet test</code> проходят без ошибок.</li>
+<li>В <code>README.md</code> указаны номер варианта, адрес сервиса и команда запуска.</li>
+<li>Файл <code>orders.db</code> не добавлен в репозиторий: база создаётся при первом запуске.</li>
+</ul>
+<h2 id="материалы">Материалы</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/ru-ru/ef/core/dbcontext-configuration/">Настройка DbContext</a> — регистрация контекста и время жизни.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/ef/core/querying/">Запросы в EF Core</a> — проекция <code>Select</code> и сортировка.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/aspnet/core/web-api/">Веб-API ASP.NET Core</a> — обработчики, коды ответов, JSON.</li>
+<li>Эталон решения есть у преподавателя: <code>solutions/practice-11/</code>.</li>
+</ul>
+
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>

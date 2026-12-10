@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Презентация к занятию 4-l5</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<section class="slide" id="slide-1">
+<h1 id="entity-framework-core.-orm-для-c">Entity Framework Core. ORM для C</h1>
+<p>МДК 01.04 Системное программирование · занятие 4-l5 · 2 часа</p>
+</section>
+<section class="slide" id="slide-2">
+<h2 id="orm-связывает-классы-с-таблицами">ORM связывает классы с таблицами</h2>
+<ul>
+<li>Вы пишете запрос на C#, ORM строит SQL</li>
+<li>Компилятор проверяет имена свойств и типы</li>
+<li>Цена — скрытая работа: запрос может быть неоптимальным</li>
+<li>Правило курса: видеть SQL, который получился</li>
+</ul>
+</section>
+<section class="slide" id="slide-3">
+<h2 id="модель-класс-посредник-dbcontext">Модель — класс, посредник — <code>DbContext</code></h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Product</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> Id <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Name <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span> <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Price <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> ShopContext <span class="op">:</span> DbContext</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">ShopContext</span><span class="op">(</span>DbContextOptions<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> options<span class="op">)</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">:</span> <span class="kw">base</span><span class="op">(</span>options<span class="op">)</span> <span class="op">{</span> <span class="op">}</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> DbSet<span class="op">&lt;</span>Product<span class="op">&gt;</span> Products <span class="op">=&gt;</span> Set<span class="op">&lt;</span>Product<span class="op">&gt;();</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+</section>
+<section class="slide" id="slide-4">
+<h2 id="строка-подключения-приходит-извне">Строка подключения приходит извне</h2>
+<ul>
+<li>Контекст принимает <code>DbContextOptions</code> в конструкторе</li>
+<li>Строку задаёт вызывающий код</li>
+<li>В тестах подставляют базу в памяти</li>
+<li>Зашитая строка подключения — ошибка проектирования</li>
+</ul>
+</section>
+<section class="slide" id="slide-5">
+<h2 id="ensurecreated-для-примера-миграции-для-проекта"><code>EnsureCreated</code> для примера, миграции для проекта</h2>
+<ul>
+<li><code>EnsureCreated</code> строит схему по модели, изменять её не умеет</li>
+<li>Миграции — версии схемы, применяются командой <code>dotnet ef database update</code></li>
+<li>Файлы миграций хранят в репозитории</li>
+<li>Смешивать два подхода нельзя</li>
+</ul>
+</section>
+<section class="slide" id="slide-6">
+<h2 id="запросы-превращаются-в-sql-а-не-выполняются-в-памяти">Запросы превращаются в SQL, а не выполняются в памяти</h2>
+<div class="sourceCode" id="cb2"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> query <span class="op">=</span> db<span class="op">.</span><span class="fu">Products</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">Where</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Name</span><span class="op">.</span><span class="fu">Contains</span><span class="op">(</span>search<span class="op">))</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">OrderBy</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Price</span><span class="op">)</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">Skip</span><span class="op">((</span>page <span class="op">-</span> <span class="dv">1</span><span class="op">)</span> <span class="op">*</span> size<span class="op">)</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">Take</span><span class="op">(</span>size<span class="op">);</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>List<span class="op">&lt;</span>Product<span class="op">&gt;</span> items <span class="op">=</span> query<span class="op">.</span><span class="fu">ToList</span><span class="op">();</span></span></code></pre></div>
+</section>
+<section class="slide" id="slide-7">
+<h2 id="журнал-sql-показывает-цену-запроса">Журнал SQL показывает цену запроса</h2>
+<pre class="text"><code>      SELECT &quot;p&quot;.&quot;Id&quot;, &quot;p&quot;.&quot;Name&quot;, &quot;p&quot;.&quot;Price&quot;
+      FROM &quot;Products&quot; AS &quot;p&quot;
+      ORDER BY &quot;p&quot;.&quot;Price&quot; COLLATE EF_DECIMAL</code></pre>
+<ul>
+<li><code>COLLATE EF_DECIMAL</code> появляется потому, что SQLite хранит <code>decimal</code> как текст</li>
+<li>Десять однотипных <code>SELECT</code> в журнале — проблема N+1</li>
+<li>Журнал включают в разработке, а не в проде</li>
+</ul>
+</section>
+<section class="slide" id="slide-8">
+<h2 id="минимальный-api-отдаёт-модель-по-http">Минимальный API отдаёт модель по HTTP</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> builder <span class="op">=</span> WebApplication<span class="op">.</span><span class="fu">CreateBuilder</span><span class="op">(</span>args<span class="op">);</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>builder<span class="op">.</span><span class="fu">Services</span><span class="op">.</span><span class="fu">AddDbContext</span><span class="op">&lt;</span>ShopContext<span class="op">&gt;(</span>options <span class="op">=&gt;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    options<span class="op">.</span><span class="fu">UseSqlite</span><span class="op">(</span><span class="st">&quot;Data Source=shop.db&quot;</span><span class="op">));</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> app <span class="op">=</span> builder<span class="op">.</span><span class="fu">Build</span><span class="op">();</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>app<span class="op">.</span><span class="fu">MapGet</span><span class="op">(</span><span class="st">&quot;/api/products&quot;</span><span class="op">,</span> <span class="op">(</span>ShopContext db<span class="op">)</span> <span class="op">=&gt;</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    db<span class="op">.</span><span class="fu">Products</span><span class="op">.</span><span class="fu">OrderBy</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Price</span><span class="op">).</span><span class="fu">ToList</span><span class="op">());</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>app<span class="op">.</span><span class="fu">Run</span><span class="op">();</span></span></code></pre></div>
+</section>
+<section class="slide" id="slide-9">
+<h2 id="ответ-api-отделяют-от-модели-базы">Ответ API отделяют от модели базы</h2>
+<ul>
+<li>Модель базы меняется вслед за схемой</li>
+<li>Формат ответа меняется вслед за клиентом</li>
+<li>DTO разводит эти две причины изменений</li>
+<li>Лишние поля наружу не отдают</li>
+</ul>
+</section>
+<section class="slide" id="slide-10">
+<h2 id="четыре-дефекта-orm">Четыре дефекта ORM</h2>
+<ul>
+<li>N+1: связь читается в цикле</li>
+<li><code>ToList</code> в середине цепочки: фильтрация уехала в память</li>
+<li><code>EnsureCreated</code> в рабочем проекте: схема не обновляется</li>
+<li>Общий <code>DbContext</code> на всё приложение: не потокобезопасен</li>
+</ul>
+</section>
+<section class="slide" id="slide-11">
+<h2 id="резюме">Резюме</h2>
+<ul>
+<li>ORM экономит код и проверяет имена на компиляции</li>
+<li>Модель и <code>DbContext</code> — основа работы с базой</li>
+<li>Миграции вместо <code>EnsureCreated</code> в проекте</li>
+<li>Цепочка запроса превращается в SQL: смотрите журнал</li>
+<li>API отдаёт DTO, а не модель базы</li>
+<li>Четыре дефекта ORM ловятся на ревью</li>
+</ul>
+</section>
+<section class="slide" id="slide-12">
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Какую ошибку ловит компилятор при работе через ORM?</li>
+<li>Чем <code>EnsureCreated</code> отличается от миграций?</li>
+<li>Что произойдёт, если вызвать <code>ToList</code> перед <code>Where</code>?</li>
+<li>Почему <code>Skip</code> и <code>Take</code> ставят после <code>OrderBy</code>?</li>
+<li>Как заметить N+1 в журнале SQL?</li>
+<li>Почему <code>DbContext</code> не делают общим на всё приложение?</li>
+</ol>
+</section>
+<section class="slide" id="slide-13">
+<h2 id="дальше-практики-912">Дальше: практики 9–12</h2>
+<ul>
+<li>Практика 9: Code First и Database First</li>
+<li>Практика 10: конфигурирование базы</li>
+<li>Практика 11: REST API</li>
+<li>Практика 12: сортировка, фильтрация, поиск, пагинация</li>
+</ul>
+</section>
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>

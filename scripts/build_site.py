@@ -106,7 +106,8 @@ PAGE = """\
 """
 
 ASSET_MAP = {
-    "../../course/chapter-01/assets/": "chapter-01/assets/",
+    f"../../course/{chapter}/assets/": f"{chapter}/assets/"
+    for chapter in ("chapter-01", "chapter-02", "chapter-03", "chapter-04")
 }
 
 MD_HREF = re.compile(r'(href=")(?!https?://|#|mailto:)([^"]+?)\.md(#[^"]*)?"')
@@ -223,8 +224,9 @@ def index_page(plan: dict, meta: dict) -> str:
                 title = lessons_title(lesson)
             else:
                 stem = Path(file).stem
-                title = f'<a href="chapter-01/{stem}.html">{lessons_title(lesson)}</a>'
-                links.append((lid, f"chapter-01/{stem}.html", lessons_title(lesson)))
+                chapter = Path(file).parent.name
+                title = f'<a href="{chapter}/{stem}.html">{lessons_title(lesson)}</a>'
+                links.append((lid, f"{chapter}/{stem}.html", lessons_title(lesson)))
                 built = ROOT / "presentations" / "built" / lid
                 deck = str(lesson.get("presentation") or "")
                 if (built / "course.pdf").exists():
@@ -232,7 +234,8 @@ def index_page(plan: dict, meta: dict) -> str:
                                   f"Презентация (PDF) к занятию {lid}"))
                 elif deck and (ROOT / deck).exists():
                     deck_stem = Path(deck).stem
-                    links.append((lid, f"chapter-01/{deck_stem}.html",
+                    chapter = Path(deck).parent.name
+                    links.append((lid, f"{chapter}/{deck_stem}.html",
                                   f"Презентация к занятию {lid}"))
                 if (built / "board.png").exists():
                     links.append((lid, f"presentations/{lid}/board.png",
@@ -362,14 +365,16 @@ def main() -> int:
             if lesson_state(lid, file, bool(lesson.get("planned", True))) == "planned":
                 continue
             stem = Path(file).stem
+            chapter = Path(file).parent.name
             body = material_page(file, lessons_title(lesson), meta, "../")
-            write_page(f"chapter-01/{stem}.html", lessons_title(lesson), body, meta, "../")
+            write_page(f"{chapter}/{stem}.html", lessons_title(lesson), body, meta, "../")
             pages += 1
             deck = str(lesson.get("presentation") or "")
             if deck and (ROOT / deck).exists():
                 deck_name = Path(deck).stem
+                deck_chapter = Path(deck).parent.name
                 body = presentation_page(deck)
-                write_page(f"chapter-01/{deck_name}.html",
+                write_page(f"{deck_chapter}/{deck_name}.html",
                            f"Презентация к занятию {lid}", body, meta, "../")
                 pages += 1
 
