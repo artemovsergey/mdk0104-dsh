@@ -391,11 +391,14 @@ sections:
     outcomes:
     - ПК 1.2
     - ОК 2
-    sources: []
+    sources:
+    - efcore-dbcontext
+    - efcore-querying
+    - aspnet-web-api
     file: course/chapter-04/practice-11.md
     presentation: ''
     slides: ''
-    planned: true
+    planned: false
   - id: 4-p12
     kind: practice
     number: 18

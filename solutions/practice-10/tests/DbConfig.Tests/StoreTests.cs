@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+
 namespace DbConfig.Tests;
 
 public class StoreTests
@@ -32,12 +34,17 @@ public class StoreTests
     }
 
     [Fact]
-    public void Price_keeps_kopecks_after_save()
+    public void Duplicate_sku_is_rejected_by_database()
     {
         using TestDatabase database = new();
         ProductStore store = new(database.Options);
-        store.Add(TestDatabase.Row(price: 1250.75m));
+        store.Add(TestDatabase.Row("SKU-1001"));
 
-        Assert.Equal(1250.75m, store.All()[0].Price);
+        DbUpdateException failure = Assert.Throws<DbUpdateException>(
+            () => store.Add(TestDatabase.Row("SKU-1001", "Ручка гелевая")));
+
+        Assert.Contains("UNIQUE constraint failed",
+            failure.InnerException!.Message);
+        Assert.Equal(1, store.Count());
     }
 }

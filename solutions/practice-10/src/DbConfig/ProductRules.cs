@@ -1,3 +1,5 @@
+using static DbConfig.ShopContext;
+
 namespace DbConfig;
 
 public static class ProductRules
@@ -11,9 +13,9 @@ public static class ProductRules
             return false;
         }
 
-        if (product.Sku.Length > ShopContext.SkuMaxLength)
+        if (product.Sku.Length > SkuMaxLength)
         {
-            error = $"артикул длиннее {ShopContext.SkuMaxLength} символов";
+            error = $"артикул длиннее {SkuMaxLength} символов";
             return false;
         }
 
@@ -23,9 +25,9 @@ public static class ProductRules
             return false;
         }
 
-        if (product.Name.Length > ShopContext.NameMaxLength)
+        if (product.Name.Length > NameMaxLength)
         {
-            error = $"название длиннее {ShopContext.NameMaxLength} символов";
+            error = $"название длиннее {NameMaxLength} символов";
             return false;
         }
 
@@ -35,9 +37,9 @@ public static class ProductRules
             return false;
         }
 
-        if (product.Category.Length > ShopContext.CategoryMaxLength)
+        if (product.Category.Length > CategoryMaxLength)
         {
-            error = $"категория длиннее {ShopContext.CategoryMaxLength} символов";
+            error = $"категория длиннее {CategoryMaxLength} символов";
             return false;
         }
 

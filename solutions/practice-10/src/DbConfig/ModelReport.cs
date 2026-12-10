@@ -18,7 +18,10 @@ public static class ModelReport
 
         foreach (IIndex index in entity.GetIndexes())
         {
-            lines.Add(DescribeIndex(index));
+            string columns = string.Join(", ",
+                index.Properties.Select(p => p.Name));
+            string kind = index.IsUnique ? "уникальный" : "поисковый";
+            lines.Add($"{kind} индекс: {columns}");
         }
 
         return lines;
@@ -44,12 +47,5 @@ public static class ModelReport
         }
 
         return string.Join(", ", parts);
-    }
-
-    private static string DescribeIndex(IIndex index)
-    {
-        string columns = string.Join(", ", index.Properties.Select(p => p.Name));
-        string kind = index.IsUnique ? "уникальный индекс" : "индекс поиска";
-        return $"{kind}: {columns}";
     }
 }

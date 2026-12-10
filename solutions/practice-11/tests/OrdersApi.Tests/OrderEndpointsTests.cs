@@ -73,8 +73,10 @@ public class OrderEndpointsTests
         using TestDatabase database = new();
         using OrdersContext db = database.NewContext();
 
-        IResult result = OrderEndpoints.Create(
-            db, TestDatabase.Request(number: " ORD-4004 ", customer: " ИП Сидоров "));
+        CreateOrderRequest request = TestDatabase.Request(
+            number: " ORD-4004 ", customer: " ИП Сидоров ");
+
+        IResult result = OrderEndpoints.Create(db, request);
 
         OrderDto created = Assert.IsType<OrderDto>(
             Assert.IsAssignableFrom<IValueHttpResult>(result).Value);

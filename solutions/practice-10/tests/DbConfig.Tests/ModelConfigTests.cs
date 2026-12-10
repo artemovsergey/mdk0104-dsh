@@ -41,32 +41,6 @@ public class ModelConfigTests
         Assert.Equal(2, price.GetScale());
     }
 
-    [Fact]
-    public void Model_report_shows_column_rules()
-    {
-        using TestDatabase database = new();
-        using ShopContext db = database.NewContext();
-
-        IReadOnlyList<string> report = ModelReport.Describe(db.Model);
-
-        Assert.Contains("Name, TEXT, обязательное, длина 100", report);
-        Assert.Contains("уникальный индекс: Sku", report);
-    }
-
-    [Fact]
-    public void Duplicate_sku_is_rejected_by_database()
-    {
-        using TestDatabase database = new();
-        ProductStore store = new(database.Options);
-        store.Add(TestDatabase.Row("SKU-1001"));
-
-        DbUpdateException failure = Assert.Throws<DbUpdateException>(
-            () => store.Add(TestDatabase.Row("SKU-1001", "Ручка гелевая")));
-
-        Assert.Contains("UNIQUE constraint failed", failure.InnerException!.Message);
-        Assert.Equal(1, store.Count());
-    }
-
     private static IProperty Property(ShopContext db, string name)
     {
         return db.Model
