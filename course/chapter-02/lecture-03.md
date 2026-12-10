@@ -274,15 +274,44 @@ var items = new List<Product>
     new Notebook("Тетрадь 48 листов", 89.00m),
 };
 
-foreach (Product item in items)
+foreach (Product product in items)
 {
-    Console.WriteLine($"{item.Name}: налог {item.Tax():0.00}");
+    Console.WriteLine($"{product.Name}: налог {product.Tax():0.00}");
 }
 
-Product item = new Pen("Синяя ручка", 45.50m);
-if (item is Pen pen)
+Product chosen = new Pen("Синяя ручка", 45.50m);
+if (chosen is Pen pen)
 {
     Console.WriteLine($"это ручка: {pen.Name}");
+}
+
+public abstract class Product
+{
+    protected Product(string name, decimal price)
+    {
+        Name = name;
+        Price = price;
+    }
+
+    public string Name { get; }
+
+    public decimal Price { get; }
+
+    public abstract decimal Tax();
+}
+
+public sealed class Pen : Product
+{
+    public Pen(string name, decimal price) : base(name, price) { }
+
+    public override decimal Tax() => Price * 0.10m;
+}
+
+public sealed class Notebook : Product
+{
+    public Notebook(string name, decimal price) : base(name, price) { }
+
+    public override decimal Tax() => Price * 0.20m;
 }
 ```
 

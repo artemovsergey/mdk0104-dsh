@@ -101,7 +101,11 @@ public class ShopContext : DbContext
 единственный способ применить изменение — удалить базу.
 
 ```csharp
-using var db = new ShopContext();
+var options = new DbContextOptionsBuilder<ShopContext>()
+    .UseSqlite("Data Source=shop.db")
+    .Options;
+
+using var db = new ShopContext(options);
 db.Database.EnsureCreated();
 
 db.Products.Add(new Product { Name = "Ручка", Price = 45.50m });
@@ -122,7 +126,9 @@ foreach (Product product in db.Products.OrderBy(p => p.Price))
 сохранения читает уже из базы, поэтому `Id` заполнен.
 
 Миграции создают командой `dotnet ef migrations add <Имя>` и применяют командой
-`dotnet ef database update`. В проект добавляется папка `Migrations` с файлами,
+`dotnet ef database update`. Команда `dotnet ef` — отдельный инструмент: его
+ставят командой `dotnet tool install --global dotnet-ef`, а в проект добавляют
+пакет `Microsoft.EntityFrameworkCore.Design`. В проект добавляется папка `Migrations` с файлами,
 описывающими изменение схемы; они входят в репозиторий и применяются на любой
 машине.
 
@@ -226,8 +232,8 @@ app.Run();
 ```
 
 ORM вернул объекты, платформа превратила их в JSON по именам свойств. Обратите
-внимание: `45.50` в JSON стало `45.5` — тип `decimal` сериализуется как число,
-а хвостовой ноль не хранится.
+внимание: `45.50` в JSON стало `45.5` — сериализатор записывает число в
+кратчайшем виде, и хвостовой ноль в значение не попадает.
 
 Типичная ошибка — отдавать наружу класс модели со всеми полями, включая
 служебные. Для API заводят отдельный класс ответа (`DTO`), чтобы модель базы и

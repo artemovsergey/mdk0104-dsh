@@ -113,19 +113,22 @@ dotnet run --project src/TypesPractice
 **Скриншот:** `assets/screenshots/1-p1/step-02.png` — фактический прогон команды
 `dotnet run --project src/TypesPractice` с той же строкой вывода.
 
-**Если пошло не так:** если вы написали `9 / 5` без `.0`, компилятор выполнит
-целочисленное деление и результат будет `68` вместо `97.88`; проверьте, что хотя
-бы одно слагаемое имеет тип `double`.
+**Если пошло не так:** если вы написали `celsius * (9 / 5) + 32` со скобками, деление
+выполнится по целым и результат будет `68.6` вместо `97.88`; проверьте, что
+умножение и деление идут без целочисленного шага.
 
 ### Шаг 3. Разобрать цену из строки
 
 **Зачем:** цена приходит из поля ввода или из файла строкой, и формат записи
 бывает русским и английским.
 
-**Выполните:** добавьте функцию разбора и вызовите её.
+**Выполните:** добавьте функцию разбора и вызовите её. Директиву `using`
+поставьте первой строкой файла: после инструкций она даёт ошибку `CS1529`.
 
 ```csharp
+// первая строка файла Program.cs
 using System.Globalization;
+
 
 bool TryParsePrice(string text, out decimal price)
 {
@@ -259,8 +262,10 @@ OverflowException: Arithmetic operation resulted in an overflow.
 **Зачем:** тест фиксирует ожидаемое поведение и защищает от случайной правки
 формулы на следующем занятии.
 
-**Выполните:** создайте проект тестов, сослайтесь на основной проект и добавьте
-тест скидки.
+**Выполните:** вынесите `ApplyDiscount` из `Program.cs` в класс
+`Calculator` того же проекта, затем создайте проект тестов, сослайтесь на
+основной проект и напишите тест — тест должен вызывать код программы, а не
+повторять формулу у себя.
 
 ```bash
 dotnet new xunit -o tests/TypesPractice.Tests -f net10.0
@@ -270,20 +275,28 @@ dotnet sln TypesPractice.slnx add \
 ```
 
 ```csharp
-using Xunit;
-
-public class ConversionsTests
+// src/TypesPractice/Calculator.cs
+public static class Calculator
 {
-    static decimal ApplyDiscount(decimal price, int percent)
+    public static decimal ApplyDiscount(decimal price, int percent)
     {
         decimal factor = (100 - percent) / 100m;
         return Math.Round(price * factor, 2, MidpointRounding.AwayFromZero);
     }
+}
+```
 
+```csharp
+// tests/TypesPractice.Tests/CalculatorTests.cs
+using TypesPractice;
+using Xunit;
+
+public class CalculatorTests
+{
     [Fact]
     public void Discount_rounds_to_kopecks()
     {
-        Assert.Equal(1274.92m, ApplyDiscount(1499.90m, 15));
+        Assert.Equal(1274.92m, Calculator.ApplyDiscount(1499.90m, 15));
     }
 }
 ```
@@ -303,7 +316,8 @@ Duration: 33 ms - TypesPractice.Tests.dll (net10.0)
 перенесена, чтобы не выходить за 80 знаков.
 
 **Проверка:** строка `Passed!` содержит число пройденных тестов и ноль в поле
-`Failed`; код возврата команды равен 0.
+`Failed`; код возврата команды равен 0. Тест должен краснеть, если поменять
+формулу в `Calculator.ApplyDiscount`: иначе он проверяет сам себя, а не программу.
 
 **Скриншот:**
 

@@ -542,10 +542,10 @@ dotnet run --project src/Payments
 
 **Проверка:** у задолженности нет пометки о комиссии, потому что `Debt` не
 наследник `Payment`; сумма 23140 равна 19940 плюс 3200. Убедитесь, что метод
-виден только через контракт: допишите в конец `Program.cs` строку
-`Console.WriteLine(debt.Amount());` с переменной `debt` типа `Debt` — сборка
-падает с `CS1955: Non-invocable member 'Debt.Amount' cannot be used like a
-method`, а вызов `((IPriceable)debt).Amount()` работает.
+виден только через контракт: допишите в конец `Program.cs` две строки —
+`var debt = new Debt("Иванов", 3200m);` и `Console.WriteLine(debt.Amount());`.
+Сборка падает с `CS1955: Non-invocable member 'Debt.Amount' cannot be used like
+a method`, а вызов `((IPriceable)debt).Amount()` работает.
 
 **Скриншот:**
 

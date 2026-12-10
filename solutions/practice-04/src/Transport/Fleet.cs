@@ -43,6 +43,12 @@ public static class Fleet
             return null;
         }
 
+        if (kind != "грузовик" && (amount < 0 || amount > int.MaxValue))
+        {
+            error = $"для вида «{kind}» величина вне допустимого диапазона";
+            return null;
+        }
+
         try
         {
             return kind switch
