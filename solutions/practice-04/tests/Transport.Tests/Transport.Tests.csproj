@@ -18,4 +18,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Transport\Transport.csproj" />
+  </ItemGroup>
+
 </Project>
