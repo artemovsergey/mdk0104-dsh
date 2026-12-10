@@ -62,6 +62,12 @@ public class Account
     {
         lock (_gate)
         {
+            if (amount <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount),
+                    "Сумма перевода должна быть положительной");
+            }
+
             if (_balance < amount)
             {
                 throw new InvalidOperationException("Недостаточно средств");

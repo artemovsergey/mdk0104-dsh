@@ -89,6 +89,19 @@ public class AccountTests
 
     [Theory]
     [InlineData(0)]
+    [InlineData(-100)]
+    public void Non_positive_transfer_is_rejected(decimal amount)
+    {
+        var from = new Account(500m);
+        var to = new Account(0m);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => from.TransferTo(to, "перевод", amount));
+        Assert.Equal(500m, from.Balance);
+    }
+
+    [Theory]
+    [InlineData(0)]
     [InlineData(-50)]
     public void Non_positive_amount_is_refused(decimal amount)
     {

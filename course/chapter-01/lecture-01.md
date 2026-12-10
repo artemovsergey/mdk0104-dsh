@@ -64,10 +64,16 @@ dotnet --version
 работаете, показывает `dotnet --version`; в этом семестре это `10.0.402`.
 
 Типовая ошибка первого занятия — запускать не тот проект. В каталоге с курсовыми
-работами лежит несколько папок, и `dotnet run` в корне сообщает `MSBUILD :
-Couldn't find a project to run` (у сборки это `MSB1003: Specify a project or
-solution file`). Лечится это не настройками, а
-переходом в каталог нужного проекта: команда ищет файл `*.csproj` именно в
+работами лежит несколько папок, и `dotnet run` в корне сообщает:
+
+```text
+Couldn't find a project to run. Ensure a project exists in /путь/к/каталогу,
+or pass the path to the project using --project.
+```
+
+Команда `dotnet build` в том же каталоге отвечает иначе: `MSBUILD : error
+MSB1003: Specify a project or solution file`. Лечится это не настройками, а
+переходом в каталог нужного проекта: обе команды ищут файл `*.csproj` именно в
 текущей папке.
 
 **Проверьте себя.** Чем `dotnet build` отличается от `dotnet run` и почему ошибка

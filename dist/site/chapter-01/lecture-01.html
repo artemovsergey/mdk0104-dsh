@@ -36,28 +36,31 @@
 <pre class="text"><code>dotnet --version
 10.0.402</code></pre>
 <p>Команда <code>dotnet run</code> делает два дела: собирает проект и сразу запускает его. Для нашего курса важны три команды: <code>dotnet new console</code> создаёт проект, <code>dotnet build</code> собирает его без запуска и <code>dotnet run</code> собирает и запускает. Версию платформы, с которой вы работаете, показывает <code>dotnet --version</code>; в этом семестре это <code>10.0.402</code>.</p>
-<p>Типовая ошибка первого занятия — запускать не тот проект. В каталоге с курсовыми работами лежит несколько папок, и <code>dotnet run</code> в корне сообщает <code>MSBUILD : Couldn't find a project to run</code> (у сборки это <code>MSB1003: Specify a project or solution file</code>). Лечится это не настройками, а переходом в каталог нужного проекта: команда ищет файл <code>*.csproj</code> именно в текущей папке.</p>
+<p>Типовая ошибка первого занятия — запускать не тот проект. В каталоге с курсовыми работами лежит несколько папок, и <code>dotnet run</code> в корне сообщает:</p>
+<pre class="text"><code>Couldn&#39;t find a project to run. Ensure a project exists in /путь/к/каталогу,
+or pass the path to the project using --project.</code></pre>
+<p>Команда <code>dotnet build</code> в том же каталоге отвечает иначе: <code>MSBUILD : error MSB1003: Specify a project or solution file</code>. Лечится это не настройками, а переходом в каталог нужного проекта: обе команды ищут файл <code>*.csproj</code> именно в текущей папке.</p>
 <p><strong>Проверьте себя.</strong> Чем <code>dotnet build</code> отличается от <code>dotnet run</code> и почему ошибка <code>CS0029</code> появляется раньше, чем программа выводит первую строку?</p>
 <h2 id="переменная-как-место-хранения-и-как-ярлык">2. Переменная как место хранения и как ярлык</h2>
 <p>На работе вы столкнётесь с кодом, где одно действие над переменной незаметно меняет другую. Классическая ситуация: вы копируете массив или объект, меняете копию, а «испорченный» результат оказывается в исходном объекте. Понять, почему так вышло, без модели памяти невозможно.</p>
 <p>Переменная в C# — имя, за которым закреплено значение. Для чисел, логических значений и структур значение лежит прямо в переменной. Для строк, массивов и классов переменная хранит ссылку, то есть адрес объекта в куче. Значимые типы (значения) копируются целиком, ссылочные типы копируют только ярлык.</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> a <span class="op">=</span> <span class="dv">5</span><span class="op">;</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> b <span class="op">=</span> a<span class="op">;</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> <span class="dv">9</span><span class="op">;</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;a = {a}, b = {b}&quot;</span><span class="op">);</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> s1 <span class="op">=</span> <span class="st">&quot;код&quot;</span><span class="op">;</span></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> s2 <span class="op">=</span> s1<span class="op">;</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>s2 <span class="op">+=</span> <span class="st">&quot;!&quot;</span><span class="op">;</span></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;s1 = {s1}, s2 = {s2}&quot;</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> a <span class="op">=</span> <span class="dv">5</span><span class="op">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> b <span class="op">=</span> a<span class="op">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> <span class="dv">9</span><span class="op">;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;a = {a}, b = {b}&quot;</span><span class="op">);</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> s1 <span class="op">=</span> <span class="st">&quot;код&quot;</span><span class="op">;</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> s2 <span class="op">=</span> s1<span class="op">;</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>s2 <span class="op">+=</span> <span class="st">&quot;!&quot;</span><span class="op">;</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;s1 = {s1}, s2 = {s2}&quot;</span><span class="op">);</span></span></code></pre></div>
 <pre class="text"><code>a = 5, b = 9
 s1 = код, s2 = код!</code></pre>
 <p>Разбор построчно. Строка <code>int b = a</code> копирует число: у <code>b</code> появляется собственная ячейка со значением 5, поэтому присваивание <code>b = 9</code> на <code>a</code> не влияет. Строка <code>string s2 = s1</code> копирует ссылку на тот же текст, но выражение <code>s2 += "!"</code> создаёт новую строку и переприсваивает только <code>s2</code>. В итоге обе строки выводятся разными, и это заслуга неизменяемости строк, о которой пойдёт речь в разделе 5.</p>
 <p>Разница видна на массиве, потому что здесь ссылка ведёт себя как общая дверь:</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span><span class="op">[]</span> first <span class="op">=</span> <span class="op">{</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">3</span> <span class="op">};</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span><span class="op">[]</span> second <span class="op">=</span> first<span class="op">;</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>second<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> <span class="dv">99</span><span class="op">;</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;first[0] = {first[0]}&quot;</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span><span class="op">[]</span> first <span class="op">=</span> <span class="op">{</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">3</span> <span class="op">};</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span><span class="op">[]</span> second <span class="op">=</span> first<span class="op">;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>second<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> <span class="dv">99</span><span class="op">;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;first[0] = {first[0]}&quot;</span><span class="op">);</span></span></code></pre></div>
 <pre class="text"><code>first[0] = 99</code></pre>
 <p>Обе переменные указывают на один массив, поэтому изменение через <code>second</code> видно через <code>first</code>. Если нужна независимая копия, массив копируют явно: <code>int[] second = (int[])first.Clone();</code>.</p>
 <p>Типичная ошибка — считать, что <code>second = first</code> для массива «делает копию». Компилятор не подскажет: типы совпадают, код компилируется, ошибка вылезет позже и в другом месте.</p>
@@ -66,20 +69,20 @@ s1 = код, s2 = код!</code></pre>
 <p>На первой практике студенты считают сумму баллов и получают отрицательный результат. Выглядит как мистика, а причина одна: тип не вместил значение. Такая ошибка опаснее исключения, потому что программа продолжает работать и выдаёт неверный ответ молча.</p>
 <p>Целые типы отличаются диапазоном. <code>int</code> занимает 4 байта и хранит значения от −2 147 483 648 до 2 147 483 647. <code>long</code> занимает 8 байт и покрывает примерно ±9,2 · 10¹⁸. <code>short</code> и <code>byte</code> нужны для компактных структур данных и файлов, но в обычных расчётах их берут редко: арифметика в них всё равно выполняется как для <code>int</code>.</p>
 <p>Выход за границу диапазона называется переполнением (overflow). По умолчанию C# не сообщает о нём, а «заворачивает» значение по кругу:</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> max <span class="op">=</span> <span class="dt">int</span><span class="op">.</span><span class="fu">MaxValue</span><span class="op">;</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;int.MaxValue = {max}&quot;</span><span class="op">);</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> wrapped <span class="op">=</span> max <span class="op">+</span> <span class="dv">1</span><span class="op">;</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;max + 1 = {wrapped}&quot;</span><span class="op">);</span></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> safe <span class="op">=</span> <span class="kw">checked</span><span class="op">(</span>max <span class="op">+</span> <span class="dv">1</span><span class="op">);</span></span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>safe<span class="op">);</span></span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>OverflowException error<span class="op">)</span></span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;OverflowException: {error.Message}&quot;</span><span class="op">);</span></span>
-<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> max <span class="op">=</span> <span class="dt">int</span><span class="op">.</span><span class="fu">MaxValue</span><span class="op">;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;int.MaxValue = {max}&quot;</span><span class="op">);</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> wrapped <span class="op">=</span> max <span class="op">+</span> <span class="dv">1</span><span class="op">;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;max + 1 = {wrapped}&quot;</span><span class="op">);</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> safe <span class="op">=</span> <span class="kw">checked</span><span class="op">(</span>max <span class="op">+</span> <span class="dv">1</span><span class="op">);</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>safe<span class="op">);</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>OverflowException error<span class="op">)</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;OverflowException: {error.Message}&quot;</span><span class="op">);</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <pre class="text"><code>int.MaxValue = 2147483647
 max + 1 = -2147483648
 OverflowException: Arithmetic operation resulted in an overflow.</code></pre>
@@ -89,12 +92,12 @@ OverflowException: Arithmetic operation resulted in an overflow.</code></pre>
 <h2 id="вещественные-числа-почему-double-не-подходит-для-денег">4. Вещественные числа: почему <code>double</code> не подходит для денег</h2>
 <p>В задании на расчёт стоимости заказа половина группы получает итог <code>1499.9999999999998</code> вместо <code>1500.00</code>. Бухгалтерия такой ответ не принимает, а причина не в ошибке программиста, а в устройстве типа.</p>
 <p><code>double</code> хранит число в двоичном формате с плавающей точкой: знак, мантисса и порядок. Двоичная дробь не может точно представить 0.1 — так же как привычная десятичная не может точно записать 1/3. Значит, <code>0.1 + 0.2</code> даёт не <code>0.3</code>, а ближайшее представимое значение. Тип <code>decimal</code> хранит число в десятичной форме и для расчётов с деньгами подходит, потому что именно в десятичной форме эти числа и заданы.</p>
-<div class="sourceCode" id="cb8"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="dt">double</span> sum <span class="op">=</span> <span class="fl">0.1</span> <span class="op">+</span> <span class="fl">0.2</span><span class="op">;</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="dt">decimal</span> money <span class="op">=</span> <span class="fl">0.1m</span> <span class="op">+</span> <span class="fl">0.2m</span><span class="op">;</span></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;double: {sum}&quot;</span><span class="op">);</span></span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;decimal: {money}&quot;</span><span class="op">);</span></span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;равны? {sum == 0.3}&quot;</span><span class="op">);</span></span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;равны? {money == 0.3m}&quot;</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="dt">double</span> sum <span class="op">=</span> <span class="fl">0.1</span> <span class="op">+</span> <span class="fl">0.2</span><span class="op">;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="dt">decimal</span> money <span class="op">=</span> <span class="fl">0.1m</span> <span class="op">+</span> <span class="fl">0.2m</span><span class="op">;</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;double: {sum}&quot;</span><span class="op">);</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;decimal: {money}&quot;</span><span class="op">);</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;равны? {sum == 0.3}&quot;</span><span class="op">);</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;равны? {money == 0.3m}&quot;</span><span class="op">);</span></span></code></pre></div>
 <pre class="text"><code>double: 0.30000000000000004
 decimal: 0.3
 равны? False
@@ -107,16 +110,16 @@ decimal: 0.3
 <p>Отчёт, который печатается минуту вместо секунды, обычно содержит один и тот же дефект: склейку строки в цикле. Чтобы понять, почему это медленно, нужно знать, что строка в C# неизменяема.</p>
 <p>Строка — ссылочный тип, но её содержимое нельзя изменить после создания. Любая операция, «меняющая» строку, создаёт новую строку и возвращает ссылку на неё. Оператор <code>+=</code> в цикле на тысяче итераций создаёт тысячу строк, и каждая следующая копирует предыдущую. Для сборки текста из частей есть <code>StringBuilder</code>: он хранит изменяемый буфер и превращается в строку один раз, по команде <code>ToString()</code>.</p>
 <p>Отдельный сюжет — сравнение строк. Одинаковые литералы в коде компилятор хранит в одном месте (интернирование), поэтому ссылки на них совпадают, но полагаться на это нельзя: строка, собранная во время работы программы, будет уже другим объектом.</p>
-<div class="sourceCode" id="cb10"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> text <span class="op">=</span> <span class="st">&quot;abc&quot;</span><span class="op">;</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> again <span class="op">=</span> <span class="st">&quot;abc&quot;</span><span class="op">;</span></span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;ReferenceEquals: {ReferenceEquals(text, again)}&quot;</span><span class="op">);</span></span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> builder <span class="op">=</span> <span class="kw">new</span> System<span class="op">.</span><span class="fu">Text</span><span class="op">.</span><span class="fu">StringBuilder</span><span class="op">();</span></span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="kw">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> <span class="dv">3</span><span class="op">;</span> i<span class="op">++)</span></span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>    builder<span class="op">.</span><span class="fu">Append</span><span class="op">(</span>i<span class="op">).</span><span class="fu">Append</span><span class="op">(</span><span class="ch">&#39;;&#39;</span><span class="op">);</span></span>
-<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
-<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;builder: {builder}&quot;</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> text <span class="op">=</span> <span class="st">&quot;abc&quot;</span><span class="op">;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> again <span class="op">=</span> <span class="st">&quot;abc&quot;</span><span class="op">;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;ReferenceEquals: {ReferenceEquals(text, again)}&quot;</span><span class="op">);</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> builder <span class="op">=</span> <span class="kw">new</span> System<span class="op">.</span><span class="fu">Text</span><span class="op">.</span><span class="fu">StringBuilder</span><span class="op">();</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="kw">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> <span class="dv">3</span><span class="op">;</span> i<span class="op">++)</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    builder<span class="op">.</span><span class="fu">Append</span><span class="op">(</span>i<span class="op">).</span><span class="fu">Append</span><span class="op">(</span><span class="ch">&#39;;&#39;</span><span class="op">);</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;builder: {builder}&quot;</span><span class="op">);</span></span></code></pre></div>
 <pre class="text"><code>ReferenceEquals: True
 builder: 0;1;2;</code></pre>
 <p><code>ReferenceEquals</code> сравнивает ссылки, а не содержимое: <code>True</code> здесь означает, что оба литерала указывают на один интернированный объект. Сравнение содержимого делает <code>==</code>. В <code>StringBuilder</code> вызов <code>Append</code> возвращает тот же объект, поэтому цепочка вызовов работает и не создаёт промежуточных строк.</p>
@@ -125,26 +128,26 @@ builder: 0;1;2;</code></pre>
 <h2 id="преобразования-типов-и-безопасный-разбор-ввода">6. Преобразования типов и безопасный разбор ввода</h2>
 <p>Программа, которая падает при вводе «7,5» вместо «7.5», — самая частая причина потерянных баллов на лабораторных. Ввод приходит строкой, и его нужно превратить в число, не уронив приложение.</p>
 <p>Преобразования делятся на три группы. Неявное (implicit) компилятор делает сам, если новое значение вмещает все возможные значения исходного: <code>int</code> в <code>long</code>. Явное (explicit) требует приведения в скобках, потому что часть данных теряется: <code>(int)3.99</code> даёт 3, а приведение большого <code>long</code> к <code>int</code> теряет старшие биты: <code>unchecked((int)3_000_000_000)</code> даёт −1 294 967 296. Без <code>unchecked</code> компилятор откажется: константа не помещается в <code>int</code> (<code>CS0221</code>). Разбор строки — отдельный случай: <code>int.Parse</code> бросает исключение при неверном тексте, а <code>int.TryParse</code> возвращает <code>false</code> и подставляет значение по умолчанию.</p>
-<div class="sourceCode" id="cb12"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> input <span class="op">=</span> <span class="st">&quot;7,5&quot;</span><span class="op">;</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> value<span class="op">;</span></span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> ok <span class="op">=</span> <span class="dt">int</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>input<span class="op">,</span> <span class="kw">out</span> value<span class="op">);</span></span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;TryParse(</span><span class="sc">\&quot;</span><span class="st">{input}</span><span class="sc">\&quot;</span><span class="st">) -&gt; {ok}, value = {value}&quot;</span><span class="op">);</span></span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="op">(!</span>ok<span class="op">)</span></span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    value <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;поэтому подставили {value}&quot;</span><span class="op">);</span></span>
-<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
-<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
-<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> bad <span class="op">=</span> <span class="dt">int</span><span class="op">.</span><span class="fu">Parse</span><span class="op">(</span>input<span class="op">);</span></span>
-<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>bad<span class="op">);</span></span>
-<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
-<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>FormatException error<span class="op">)</span></span>
-<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;FormatException: {error.Message}&quot;</span><span class="op">);</span></span>
-<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> input <span class="op">=</span> <span class="st">&quot;7,5&quot;</span><span class="op">;</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> value<span class="op">;</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> ok <span class="op">=</span> <span class="dt">int</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>input<span class="op">,</span> <span class="kw">out</span> value<span class="op">);</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;TryParse(</span><span class="sc">\&quot;</span><span class="st">{input}</span><span class="sc">\&quot;</span><span class="st">) -&gt; {ok}, value = {value}&quot;</span><span class="op">);</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="op">(!</span>ok<span class="op">)</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    value <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;поэтому подставили {value}&quot;</span><span class="op">);</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> bad <span class="op">=</span> <span class="dt">int</span><span class="op">.</span><span class="fu">Parse</span><span class="op">(</span>input<span class="op">);</span></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>bad<span class="op">);</span></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>FormatException error<span class="op">)</span></span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;FormatException: {error.Message}&quot;</span><span class="op">);</span></span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <pre class="text"><code>TryParse(&quot;7,5&quot;) -&gt; False, value = 0
 поэтому подставили 0
 FormatException: The input string &#39;7,5&#39; was not in a correct format.</code></pre>
@@ -154,13 +157,13 @@ FormatException: The input string &#39;7,5&#39; was not in a correct format.</co
 <h2 id="null-как-отдельное-состояние-значения-которое-надо-обработать-заранее">7. <code>null</code> как отдельное состояние значения, которое надо обработать заранее</h2>
 <p>Самая дорогая ошибка в промышленном коде — обращение к пустому значению: приложение падает в момент, когда пользователь оставил поле незаполненным. C# даёт инструменты, чтобы сделать такое поведение явным и проверяемым.</p>
 <p><code>null</code> — значение «ничего нет». У значимых типов его в обычном виде быть не может: <code>int</code> всегда содержит число. Чтобы разрешить отсутствие, объявляют nullable-тип со знаком вопроса: <code>int?</code> может хранить число или <code>null</code>. Для ссылочных типов <code>null</code> допустим, и начиная с .NET 6 компилятор предупреждает о возможной пустой ссылке, если включена проверка nullable.</p>
-<div class="sourceCode" id="cb14"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span><span class="op">?</span> boxed <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;boxed = {boxed ?? -1}&quot;</span><span class="op">);</span></span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>boxed <span class="op">=</span> <span class="dv">42</span><span class="op">;</span></span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;boxed = {boxed}&quot;</span><span class="op">);</span></span>
-<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span><span class="op">?</span> name <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
-<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;длина: {name?.Length ?? 0}&quot;</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span><span class="op">?</span> boxed <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;boxed = {boxed ?? -1}&quot;</span><span class="op">);</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>boxed <span class="op">=</span> <span class="dv">42</span><span class="op">;</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;boxed = {boxed}&quot;</span><span class="op">);</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span><span class="op">?</span> name <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;длина: {name?.Length ?? 0}&quot;</span><span class="op">);</span></span></code></pre></div>
 <pre class="text"><code>boxed = -1
 boxed = 42
 длина: 0</code></pre>

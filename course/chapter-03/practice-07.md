@@ -267,8 +267,10 @@ dotnet test Practice07.slnx --nologo --filter FullyQualifiedName~Concurrent
 На снимке виден фактический прогон одного теста по фильтру имени.
 
 **Если пошло не так:** если тест падает через раз, инвариант держится на
-удачном порядке потоков, а не на замке; уберите `lock` и убедитесь, что тест
-стабильно краснеет.
+удачном порядке потоков, а не на замке. Уберите `lock` и прогоните тест
+несколько раз: гонка проявляется не в каждом запуске — на быстрой машине
+несколько прогонов подряд могут остаться зелёными, и это тоже признак того, что
+проверка держится на удаче, а не на синхронизации.
 
 ### Шаг 5. Ввести атомарный счётчик и перевод между счетами
 
@@ -298,6 +300,12 @@ public void TransferTo(Account other, string name, decimal amount)
 {
     lock (_gate)
     {
+        if (amount <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amount),
+                "Сумма перевода должна быть положительной");
+        }
+
         if (_balance < amount)
         {
             throw new InvalidOperationException("Недостаточно средств");
@@ -318,8 +326,13 @@ public void Deposit(string name, decimal amount)
 }
 ```
 
-**Ожидаемый вывод:** четыре задачи по 25 000 увеличений дают ровно `100000`,
-тест `Interlocked_counter_counts_all_increments` зелёный.
+**Ожидаемый вывод:** четыре задачи по 25 000 увеличений дают ровно `100000`.
+Проверьте счётчик отдельным тестом:
+
+```bash
+dotnet test Practice07.slnx --nologo --filter \
+    FullyQualifiedName~Interlocked_counter
+```
 
 **Проверка:** значение счётчика равно произведению числа задач на число
 увеличений; отклонение означает, что в коде осталось незащищённое `_value++`.
@@ -430,8 +443,8 @@ finally
 }
 ```
 
-Ниже — ещё пять проверок (последняя из них `Theory` с двумя случаями). Вместе с
-тестом шага 4 их получается восемь:
+Ниже — ещё шесть проверок (две последние из них `Theory` с двумя случаями).
+Вместе с тестом шага 4 их получается десять:
 
 ```csharp
 [Fact]
@@ -455,6 +468,19 @@ public void Transfer_above_balance_throws()
 
 [Theory]
 [InlineData(0)]
+[InlineData(-100)]
+public void Non_positive_transfer_is_rejected(decimal amount)
+{
+    var from = new Account(500m);
+    var to = new Account(0m);
+
+    Assert.Throws<ArgumentOutOfRangeException>(
+        () => from.TransferTo(to, "перевод", amount));
+    Assert.Equal(500m, from.Balance);
+}
+
+[Theory]
+[InlineData(0)]
 [InlineData(-50)]
 public void Non_positive_amount_is_refused(decimal amount)
 {
@@ -474,13 +500,13 @@ dotnet test Practice07.slnx --nologo -v q
 **Ожидаемый вывод:**
 
 ```text
-Passed!  - Failed:     0, Passed:     8, Skipped:     0, Total:     8,
-Duration: 107 ms - Sync.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    10, Skipped:     0, Total:    10,
+Duration: 74 ms - Sync.Tests.dll (net10.0)
 ```
 
 В консоли итог печатается одной строкой; здесь она перенесена для читаемости.
 
-**Проверка:** восемь пройденных тестов, ноль упавших, код возврата 0.
+**Проверка:** десять пройденных тестов, ноль упавших, код возврата 0.
 
 **Скриншот:** `assets/screenshots/3-p7/step-04.png` — фактический прогон сборки
 перед тестами.
