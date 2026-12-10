@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DbConfig/DbConfig.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DbConfig.Tests/DbConfig.Tests.csproj" />
+  </Folder>
+</Solution>
