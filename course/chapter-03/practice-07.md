@@ -491,7 +491,8 @@ public void Non_positive_amount_is_refused(decimal amount)
 }
 ```
 
-Две проверки из `Theory` считаются двумя тестами, поэтому итог — восемь.
+Каждая строка `InlineData` считается отдельным тестом: в двух последних
+`Theory` их по две, поэтому итог — десять.
 
 ```bash
 dotnet test Practice07.slnx --nologo -v q
