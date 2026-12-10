@@ -985,4 +985,4 @@ Duration: 1 s - AsyncLoad.Tests.dll (net10.0)
   — когда ждать набор задач, а когда первую.
 - [Класс Thread](https://learn.microsoft.com/ru-ru/dotnet/api/system.threading.thread)
   — сравнение потока с задачей из пула.
-- Эталон: `solutions/practice-08/` — 18 тестов, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-08/`.

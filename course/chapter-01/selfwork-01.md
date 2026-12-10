@@ -292,4 +292,4 @@ Duration: 33 ms - Calc.Tests.dll (net10.0)
 
 - [Операторы выбора](https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/selection-statements)
 - [Операторы итерации](https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/iteration-statements)
-- Эталон: `solutions/selfwork-01/` — 10 тестов, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/selfwork-01/`.

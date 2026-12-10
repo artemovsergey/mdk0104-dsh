@@ -355,4 +355,4 @@ Duration: 107 ms - Sync.Tests.dll (net10.0)
 - [Обзор примитивов синхронизации](https://learn.microsoft.com/ru-ru/dotnet/standard/threading/overview-of-synchronization-primitives)
 - [Класс Thread](https://learn.microsoft.com/ru-ru/dotnet/api/system.threading.thread)
 - [Асинхронное программирование в C#](https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/)
-- Эталон: `solutions/practice-07/` — 8 тестов, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-07/`.

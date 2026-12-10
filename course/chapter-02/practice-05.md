@@ -1044,4 +1044,4 @@ Duration: 163 ms - Payments.Tests.dll (net10.0)
   — `abstract` и `override` в производных классах.
 - [Свойства в C#](https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/classes-and-structs/properties)
   — свойство только для чтения и проверка значения.
-- Эталон: `solutions/practice-05/` — 23 проверки, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-05/`.

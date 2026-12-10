@@ -1037,4 +1037,4 @@ Duration: 3 s - DbConfig.Tests.dll (net10.0)
   — модель, контекст, построение схемы.
 - [Миграции в EF Core](https://learn.microsoft.com/ru-ru/ef/core/managing-schemas/migrations/)
   — что делать со схемой, когда модель меняется.
-- Эталон: `solutions/practice-10/` — 8 тестов, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-10/`.

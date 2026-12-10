@@ -955,4 +955,4 @@ Duration: 1 s - OrdersApi.Tests.dll (net10.0)
   — проекция `Select` и сортировка.
 - [Веб-API ASP.NET Core](https://learn.microsoft.com/ru-ru/aspnet/core/web-api/)
   — обработчики, коды ответов, JSON.
-- Эталон: `solutions/practice-11/` — 13 тестов, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-11/`.

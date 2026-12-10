@@ -941,4 +941,4 @@ Practice06.slnx --nologo -v q` остаётся зелёной.
   — задачи, пул потоков и `Task.WaitAll`.
 - [Сценарии асинхронного программирования](https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/async-scenarios)
   — когда задача лучше отдельного потока.
-- Эталон: `solutions/practice-06/` — 23 теста, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-06/`.

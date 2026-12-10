@@ -360,4 +360,4 @@ Duration: 834 ms - CodeFirst.Tests.dll (net10.0)
 - [Настройка DbContext](https://learn.microsoft.com/ru-ru/ef/core/dbcontext-configuration/)
 - [Миграции в EF Core](https://learn.microsoft.com/ru-ru/ef/core/managing-schemas/migrations/)
 - [Запросы в EF Core](https://learn.microsoft.com/ru-ru/ef/core/querying/)
-- Эталон: `solutions/practice-09/` — 6 тестов, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-09/`.

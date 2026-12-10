@@ -946,4 +946,4 @@ printf '%s\n' \
   — свойство только для чтения и проверка значения.
 - [Тип decimal](https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types)
   — деньги и километры без погрешности.
-- Эталон: `solutions/practice-04/` — 18 проверок, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-04/`.

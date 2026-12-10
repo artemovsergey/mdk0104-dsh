@@ -374,4 +374,4 @@ Duration: 696 ms - CatalogQuery.Tests.dll (net10.0)
 - [Запросы в EF Core](https://learn.microsoft.com/ru-ru/ef/core/querying/)
 - [Настройка DbContext](https://learn.microsoft.com/ru-ru/ef/core/dbcontext-configuration/)
 - [Веб-API ASP.NET Core](https://learn.microsoft.com/ru-ru/aspnet/core/web-api/)
-- Эталон: `solutions/practice-12/` — 9 тестов, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-12/`.

@@ -649,4 +649,4 @@ printf 'Физика:9\nИстория: 5\n:4\nБез оценки\n\navg\nexit\
   — растущий список строк журнала.
 - [Числовые преобразования](https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/builtin-types/numeric-conversions)
   — `TryParse` и явные приведения.
-- Эталон: `solutions/practice-02/` — 13 тестов, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-02/`.

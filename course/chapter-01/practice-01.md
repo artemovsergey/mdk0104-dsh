@@ -269,6 +269,7 @@ OverflowException: Arithmetic operation resulted in an overflow.
 
 ```bash
 dotnet new xunit -o tests/TypesPractice.Tests -f net10.0
+rm tests/TypesPractice.Tests/UnitTest1.cs
 dotnet add tests/TypesPractice.Tests reference src/TypesPractice
 dotnet sln TypesPractice.slnx add \
     tests/TypesPractice.Tests/TypesPractice.Tests.csproj
@@ -276,6 +277,8 @@ dotnet sln TypesPractice.slnx add \
 
 ```csharp
 // src/TypesPractice/Calculator.cs
+namespace TypesPractice;
+
 public static class Calculator
 {
     public static decimal ApplyDiscount(decimal price, int percent)
@@ -389,4 +392,4 @@ Duration: 33 ms - TypesPractice.Tests.dll (net10.0)
 - [Числовые преобразования](https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/builtin-types/numeric-conversions)
 - [Тип decimal](https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types)
 - [Обзор .NET SDK](https://learn.microsoft.com/ru-ru/dotnet/core/sdk)
-- Эталон: `solutions/practice-01/` — 10 тестов, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-01/`.
