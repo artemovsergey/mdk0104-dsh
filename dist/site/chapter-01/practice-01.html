@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Работа с типами данных и преобразованиями</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<h1 id="практическая-работа-1.-работа-с-типами-данных-и-преобразованиями">Практическая работа 1. Работа с типами данных и преобразованиями</h1>
+<p><strong>Тема:</strong> выбор типа под задачу, преобразования и безопасный разбор ввода. <strong>Аудитория:</strong> группа ИБ-243, 3 курс, 5 семестр. <strong>Время:</strong> 2 часа. <strong>Пререквизиты:</strong> лекция 1 «Основы C# и .NET, типы данных» — значимые и ссылочные типы, <code>double</code> и <code>decimal</code>, <code>TryParse</code>, <code>checked</code>.</p>
+<h2 id="цель-работы">Цель работы</h2>
+<p>Собрать консольную программу, которая переводит температуру, считает цену со скидкой и сумму баллов; каждое значение получает тип, который не теряет данные, а неверный ввод не роняет программу.</p>
+<h2 id="что-должно-получиться">Что должно получиться</h2>
+<p>К концу занятия в вашем репозитории лежит решение <code>TypesPractice.slnx</code> с проектом <code>src/TypesPractice</code> и тестовым проектом <code>tests/TypesPractice.Tests</code>; <code>dotnet test</code> завершается с зелёным результатом, а программа печатает четыре строки: температуру в Фаренгейтах, цену, цену со скидкой и сообщение о переполнении.</p>
+<h2 id="теоретическая-часть">Теоретическая часть</h2>
+<p>Для работы нужны три факта из лекции. Первый: <code>int</code> вмещает около двух миллиардов, <code>long</code> — заметно больше, поэтому суммы и расстояния считают в <code>long</code>. Второй: цены и скидки считают в <code>decimal</code>, потому что <code>double</code> даёт <code>0.30000000000000004</code> вместо <code>0.3</code>. Третий: ввод с клавиатуры приходит строкой, и разбирать его нужно через <code>TryParse</code>, чтобы неверный текст не превращался в исключение.</p>
+<h2 id="пошаговая-реализация">Пошаговая реализация</h2>
+<h3 id="шаг-1.-создать-решение-и-консольный-проект">Шаг 1. Создать решение и консольный проект</h3>
+<p><strong>Зачем:</strong> решение связывает проект программы и проект тестов, чтобы одна команда проверяла всё.</p>
+<p><strong>Выполните:</strong></p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new sln <span class="at">-n</span> TypesPractice</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new console <span class="at">-o</span> src/TypesPractice <span class="at">-f</span> net10.0</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln TypesPractice.slnx add src/TypesPractice/TypesPractice.csproj</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;Solution File&quot; was created successfully.
+The template &quot;Console App&quot; was created successfully.
+Project `src/TypesPractice/TypesPractice.csproj` added to the solution.</code></pre>
+<p><strong>Проверка:</strong> команда <code>ls</code> показывает файл <code>TypesPractice.slnx</code> и каталог <code>src/TypesPractice</code> с файлом <code>TypesPractice.csproj</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/1-p1/step-02.png" alt="Фактический прогон: создание проекта и первого запуска" />
+<figcaption aria-hidden="true">Фактический прогон: создание проекта и первого запуска</figcaption>
+</figure>
+<p>На снимке виден фактический запуск программы, которая переводит 36.6 градуса Цельсия в градусы Фаренгейта; значение в консоли совпадает с расчётом в шаге 2.</p>
+<p><strong>Если пошло не так:</strong> <code>MSBUILD : error MSB1003</code> означает, что команда запущена в каталоге без файла решения; <code>NETSDK1045</code> — что установлен SDK старше целевой платформы проекта.</p>
+<h3 id="шаг-2.-перевести-температуру-и-увидеть-предел-double">Шаг 2. Перевести температуру и увидеть предел double</h3>
+<p><strong>Зачем:</strong> первый пример показывает, что тип результата управляет точностью, а не только синтаксисом.</p>
+<p><strong>Выполните:</strong> замените содержимое <code>src/TypesPractice/Program.cs</code> на текст ниже и запустите программу.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="dt">double</span> <span class="fu">Fahrenheit</span><span class="op">(</span><span class="dt">double</span> celsius<span class="op">)</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> celsius <span class="op">*</span> <span class="dv">9</span> <span class="op">/</span> <span class="dv">5</span> <span class="op">+</span> <span class="dv">32</span><span class="op">;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;36.6 C = {Fahrenheit(36.6)} F&quot;</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/TypesPractice</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>36.6 C = 97.88000000000001 F</code></pre>
+<p><strong>Проверка:</strong> в консоли четыре знака после запятой не появились, а последние цифры <code>0001</code> показывают погрешность двоичной дроби. Сравните с лекцией, раздел 4: это то же поведение <code>double</code>, а не ошибка вашей формулы.</p>
+<p><strong>Скриншот:</strong> <code>assets/screenshots/1-p1/step-02.png</code> — фактический прогон команды <code>dotnet run --project src/TypesPractice</code> с той же строкой вывода.</p>
+<p><strong>Если пошло не так:</strong> если вы написали <code>9 / 5</code> без <code>.0</code>, компилятор выполнит целочисленное деление и результат будет <code>68</code> вместо <code>97.88</code>; проверьте, что хотя бы одно слагаемое имеет тип <code>double</code>.</p>
+<h3 id="шаг-3.-разобрать-цену-из-строки">Шаг 3. Разобрать цену из строки</h3>
+<p><strong>Зачем:</strong> цена приходит из поля ввода или из файла строкой, и формат записи бывает русским и английским.</p>
+<p><strong>Выполните:</strong> добавьте функцию разбора и вызовите её.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> System<span class="op">.</span><span class="fu">Globalization</span><span class="op">;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> <span class="fu">TryParsePrice</span><span class="op">(</span><span class="dt">string</span> text<span class="op">,</span> <span class="kw">out</span> <span class="dt">decimal</span> price<span class="op">)</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span> normalized <span class="op">=</span> text</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">Replace</span><span class="op">(</span><span class="st">&quot;,&quot;</span><span class="op">,</span> <span class="st">&quot;.&quot;</span><span class="op">)</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">Replace</span><span class="op">(</span><span class="st">&quot;\u00a0&quot;</span><span class="op">,</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">)</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">Replace</span><span class="op">(</span><span class="st">&quot; &quot;</span><span class="op">,</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">);</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> <span class="dt">decimal</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>normalized<span class="op">,</span> NumberStyles<span class="op">.</span><span class="fu">Number</span><span class="op">,</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        CultureInfo<span class="op">.</span><span class="fu">InvariantCulture</span><span class="op">,</span> <span class="kw">out</span> price<span class="op">);</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="op">(</span><span class="fu">TryParsePrice</span><span class="op">(</span><span class="st">&quot;1 499,90&quot;</span><span class="op">,</span> <span class="kw">out</span> <span class="dt">decimal</span> price<span class="op">))</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;цена: {price:0.00}&quot;</span><span class="op">);</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="kw">else</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;цена не разобрана&quot;</span><span class="op">);</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/TypesPractice</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>цена: 1499.90</code></pre>
+<p><strong>Проверка:</strong> подставьте в вызов строку <code>сто рублей</code> и убедитесь, что программа печатает <code>цена не разобрана</code>, а не падает: <code>TryParse</code> вернул <code>false</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/1-p1/step-03.png" alt="Фактический прогон: цена разобрана из строки «1 499,90»" />
+<figcaption aria-hidden="true">Фактический прогон: цена разобрана из строки «1 499,90»</figcaption>
+</figure>
+<p>На снимке программа печатает разобранную цену с двумя знаками после запятой и не падает на неразрывном пробеле внутри строки.</p>
+<p><strong>Если пошло не так:</strong> если после замены запятой на точку число всё равно не разбирается, значит в строке остался неразрывный пробел <code>\u00a0</code>; именно поэтому в коде две замены пробелов.</p>
+<h3 id="шаг-4.-посчитать-цену-со-скидкой-в-decimal">Шаг 4. Посчитать цену со скидкой в decimal</h3>
+<p><strong>Зачем:</strong> скидка — денежный расчёт, и здесь <code>decimal</code> обязателен: <code>double</code> даст <code>1274.9199999</code> и неверную сумму в чеке.</p>
+<p><strong>Выполните:</strong> добавьте функцию скидки и вызовите её после разбора цены.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="dt">decimal</span> <span class="fu">ApplyDiscount</span><span class="op">(</span><span class="dt">decimal</span> price<span class="op">,</span> <span class="dt">int</span> percent<span class="op">)</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">decimal</span> factor <span class="op">=</span> <span class="op">(</span><span class="dv">100</span> <span class="op">-</span> percent<span class="op">)</span> <span class="op">/</span> <span class="dv">100</span>m<span class="op">;</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> Math<span class="op">.</span><span class="fu">Round</span><span class="op">(</span>price <span class="op">*</span> factor<span class="op">,</span> <span class="dv">2</span><span class="op">,</span> MidpointRounding<span class="op">.</span><span class="fu">AwayFromZero</span><span class="op">);</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;со скидкой 15%: {ApplyDiscount(price, 15):0.00}&quot;</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/TypesPractice</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>цена: 1499.90
+со скидкой 15%: 1274.92</code></pre>
+<p><strong>Проверка:</strong> измените скидку на 100 и убедитесь, что результат равен <code>0.00</code>; значение <code>150</code> должно привести к <code>ArgumentOutOfRangeException</code> только если вы добавили проверку диапазона, как в эталоне.</p>
+<p><strong>Скриншот:</strong> <code>assets/screenshots/1-p1/step-04.png</code> — фактический прогон обеих строк: цена и цена со скидкой.</p>
+<p><strong>Если пошло не так:</strong> <code>1274.9199</code> вместо <code>1274.92</code> означает, что вы использовали <code>double</code> или забыли <code>Math.Round</code>; суффикс <code>m</code> у литерала <code>100m</code> тоже обязателен, иначе деление пойдёт по целым.</p>
+<h3 id="шаг-5.-поймать-переполнение-при-сумме-баллов">Шаг 5. Поймать переполнение при сумме баллов</h3>
+<p><strong>Зачем:</strong> тихое переполнение даёт отрицательную сумму баллов, и преподаватель видит неверную оценку вместо ошибки программы.</p>
+<p><strong>Выполните:</strong> добавьте подсчёт суммы с <code>checked</code> и обработкой исключения.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span><span class="op">[]</span> scores <span class="op">=</span> <span class="op">{</span> <span class="dt">int</span><span class="op">.</span><span class="fu">MaxValue</span><span class="op">,</span> <span class="dv">1</span> <span class="op">};</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> sum <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">foreach</span> <span class="op">(</span><span class="dt">int</span> score <span class="kw">in</span> scores<span class="op">)</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>        sum <span class="op">=</span> <span class="kw">checked</span><span class="op">(</span>sum <span class="op">+</span> score<span class="op">);</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;сумма: {sum}&quot;</span><span class="op">);</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>OverflowException error<span class="op">)</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;OverflowException: {error.Message}&quot;</span><span class="op">);</span></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/TypesPractice</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>OverflowException: Arithmetic operation resulted in an overflow.</code></pre>
+<p><strong>Проверка:</strong> в консоли появилось имя исключения и текст сообщения, а программа завершилась нормально: обработчик поймал ситуацию, приложение не упало.</p>
+<p><strong>Скриншот:</strong> <code>assets/screenshots/1-p1/step-05.png</code> — фактический прогон трёх строк программы, последняя из которых сообщает о переполнении.</p>
+<p><strong>Если пошло не так:</strong> если вы написали <code>long sum = 0;</code> и складываете <code>int</code>, но приводите позже, переполнение случится до приведения; приводите слагаемые: <code>sum = checked(sum + (long)score);</code>.</p>
+<h3 id="шаг-6.-написать-тест-и-прогнать-его">Шаг 6. Написать тест и прогнать его</h3>
+<p><strong>Зачем:</strong> тест фиксирует ожидаемое поведение и защищает от случайной правки формулы на следующем занятии.</p>
+<p><strong>Выполните:</strong> создайте проект тестов, сослайтесь на основной проект и добавьте тест скидки.</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new xunit <span class="at">-o</span> tests/TypesPractice.Tests <span class="at">-f</span> net10.0</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/TypesPractice.Tests reference src/TypesPractice</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln TypesPractice.slnx add <span class="dt">\</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    tests/TypesPractice.Tests/TypesPractice.Tests.csproj</span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Xunit<span class="op">;</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> ConversionsTests</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">static</span> <span class="dt">decimal</span> <span class="fu">ApplyDiscount</span><span class="op">(</span><span class="dt">decimal</span> price<span class="op">,</span> <span class="dt">int</span> percent<span class="op">)</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>        <span class="dt">decimal</span> factor <span class="op">=</span> <span class="op">(</span><span class="dv">100</span> <span class="op">-</span> percent<span class="op">)</span> <span class="op">/</span> <span class="dv">100</span>m<span class="op">;</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> Math<span class="op">.</span><span class="fu">Round</span><span class="op">(</span>price <span class="op">*</span> factor<span class="op">,</span> <span class="dv">2</span><span class="op">,</span> MidpointRounding<span class="op">.</span><span class="fu">AwayFromZero</span><span class="op">);</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Discount_rounds_to_kopecks</span><span class="op">()</span></span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">1274.92m</span><span class="op">,</span> <span class="fu">ApplyDiscount</span><span class="op">(</span><span class="fl">1499.90m</span><span class="op">,</span> <span class="dv">15</span><span class="op">));</span></span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test TypesPractice.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1,
+Duration: 33 ms - TypesPractice.Tests.dll (net10.0)</code></pre>
+<p>В консоли итоговая строка <code>Passed!</code> печатается одной строкой; здесь она перенесена, чтобы не выходить за 80 знаков.</p>
+<p><strong>Проверка:</strong> строка <code>Passed!</code> содержит число пройденных тестов и ноль в поле <code>Failed</code>; код возврата команды равен 0.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/1-p1/step-06.png" alt="Фактический прогон: тесты эталона зелёные" />
+<figcaption aria-hidden="true">Фактический прогон: тесты эталона зелёные</figcaption>
+</figure>
+<p>На снимке виден фактический вывод <code>dotnet test</code> для решения практики: одна тестовая сборка, ноль упавших тестов.</p>
+<p><strong>Если пошло не так:</strong> ошибка <code>CS0246: The type or namespace name 'Fact'</code> значит, что проект тестов не создан через <code>dotnet new xunit</code>; <code>Assert.Equal</code> с <code>decimal</code> и <code>double</code> не компилируется, если у литерала потерян суффикс <code>m</code>.</p>
+<h2 id="варианты-заданий">Варианты заданий</h2>
+<p>Каждый вариант меняет предметную область и данные, но контракт один: разбор ввода через <code>TryParse</code>, денежные расчёты в <code>decimal</code>, проверяемая арифметика в <code>checked</code>.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>№</th>
+<th>Данные и предметная область</th>
+<th>Ожидаемый результат для данных варианта</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Магазин канцтоваров: цена <code>249,50</code>, скидка 10</td>
+<td><code>224.55</code></td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Аптека: цена <code>1 890,00</code>, скидка 5</td>
+<td><code>1795.50</code></td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Кофейня: цена <code>320,40</code>, скидка 20</td>
+<td><code>256.32</code></td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Автосервис: цена <code>12 500,00</code>, скидка 7</td>
+<td><code>11625.00</code></td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Книжный магазин: цена <code>799,99</code>, скидка 15</td>
+<td><code>679.99</code></td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Спорттовары: цена <code>4 300,00</code>, скидка 25</td>
+<td><code>3225.00</code></td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Электроника: цена <code>59 999,00</code>, скидка 12</td>
+<td><code>52799.12</code></td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Зоомагазин: цена <code>1 250,75</code>, скидка 3</td>
+<td><code>1213.23</code></td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Цветочный: цена <code>2 100,00</code>, скидка 30</td>
+<td><code>1470.00</code></td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Стройматериалы: цена <code>18 740,50</code>, скидка 9</td>
+<td><code>17053.86</code></td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>Билетная касса: цена <code>3 600,00</code>, скидка 18</td>
+<td><code>2952.00</code></td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td>Химчистка: цена <code>950,00</code>, скидка 40</td>
+<td><code>570.00</code></td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td>Прокат велосипедов: цена <code>1 100,00</code>, скидка 6</td>
+<td><code>1034.00</code></td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td>Доставка продуктов: цена <code>2 349,90</code>, скидка 22</td>
+<td><code>1832.92</code></td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td>Ремонт техники: цена <code>7 700,00</code>, скидка 11</td>
+<td><code>6853.00</code></td>
+</tr>
+</tbody>
+</table>
+<p>Приёмочный критерий варианта: цена разбирается из строки в русском формате, итог со скидкой выводится с двумя знаками после запятой и совпадает со столбцом «Ожидаемый результат» до копейки.</p>
+<h2 id="критерии-оценки">Критерии оценки</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Критерий</th>
+<th>Баллы</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Решение собирается и запускается без ошибок</td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td>Температура переводится по формуле и выводится</td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>Цена разбирается из строки в русском и английском формате</td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td>Скидка считается в <code>decimal</code> и округляется до копеек</td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td>Переполнение обрабатывается через <code>checked</code> и <code>catch</code></td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td>Тест добавлен и <code>dotnet test</code> зелёный</td>
+<td>10</td>
+</tr>
+</tbody>
+</table>
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Почему для скидки выбран <code>decimal</code>, а не <code>double</code>?</li>
+<li>Что вернёт <code>TryParsePrice("12.5 кг")</code> и почему?</li>
+<li>Зачем в расчёте скидки стоит суффикс <code>m</code> у литерала <code>100m</code>?</li>
+<li>Почему сумма баллов считается в <code>int</code> с <code>checked</code>, а не в <code>long</code> без проверки?</li>
+<li>Чем <code>Math.Round</code> с <code>MidpointRounding.AwayFromZero</code> отличается от обычного округления по умолчанию?</li>
+</ol>
+<h2 id="требования-к-репозиторию">Требования к репозиторию</h2>
+<ul>
+<li>Каталоги <code>src/TypesPractice</code> и <code>tests/TypesPractice.Tests</code> в одном решении.</li>
+<li><code>dotnet build</code> и <code>dotnet test</code> проходят без предупреждений об ошибках.</li>
+<li>В <code>README.md</code> вашего репозитория указана команда запуска и вариант задания.</li>
+</ul>
+<h2 id="материалы">Материалы</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/builtin-types/numeric-conversions">Числовые преобразования</a></li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types">Тип decimal</a></li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/core/sdk">Обзор .NET SDK</a></li>
+<li>Эталон: <code>solutions/practice-01/</code> — 10 тестов, <code>dotnet test</code> зелёный.</li>
+</ul>
+
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>

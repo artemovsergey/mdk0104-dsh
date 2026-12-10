@@ -99,3 +99,35 @@ sources:
   checked: '2026-12-10'
   used_in:
   - course/chapter-01/lecture-01.md
+- key: csharp-selection-statements
+  title: Операторы выбора C#
+  url: https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/selection-statements
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-01/lecture-02.md
+- key: csharp-iteration-statements
+  title: Операторы итерации C#
+  url: https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/iteration-statements
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-01/lecture-02.md
+- key: csharp-arrays
+  title: Массивы в C#
+  url: https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/arrays/
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-01/lecture-02.md
+- key: csharp-generic-collections
+  title: Коллекция List<T>
+  url: https://learn.microsoft.com/ru-ru/dotnet/api/system.collections.generic.list-1
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-01/lecture-02.md

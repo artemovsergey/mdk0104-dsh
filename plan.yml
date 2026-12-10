@@ -99,11 +99,14 @@ sections:
     outcomes:
     - ПК 1.2
     - ОК 2
-    sources: []
+    sources:
+    - csharp-numeric-conversions
+    - csharp-decimal
+    - dotnet-sdk-overview
     file: course/chapter-01/practice-01.md
     presentation: ''
     slides: ''
-    planned: true
+    planned: false
   - id: 1-l2
     kind: lecture
     number: 3
@@ -114,11 +117,15 @@ sections:
     outcomes:
     - ПК 1.2
     - ОК 2
-    sources: []
+    sources:
+    - csharp-selection-statements
+    - csharp-iteration-statements
+    - csharp-arrays
+    - csharp-generic-collections
     file: course/chapter-01/lecture-02.md
     presentation: course/chapter-01/presentation-02.md
     slides: ''
-    planned: true
+    planned: false
   - id: 1-p2
     kind: practice
     number: 4
@@ -144,11 +151,13 @@ sections:
     outcomes:
     - ПК 1.2
     - ОК 1
-    sources: []
+    sources:
+    - csharp-selection-statements
+    - csharp-iteration-statements
     file: course/chapter-01/selfwork-01.md
     presentation: ''
     slides: ''
-    planned: true
+    planned: false
 - number: 2
   title: Объектно-ориентированное программирование
   goal: ''

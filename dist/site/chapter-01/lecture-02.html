@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Условные выражения, циклы и структуры данных</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<h1 id="условные-выражения-циклы-и-структуры-данных">Условные выражения, циклы и структуры данных</h1>
+<p><strong>Цель лекции:</strong> к концу занятия вы выбираете конструкцию под задачу — ветвление, цикл или коллекцию, — и объясняете, почему бесконечный цикл и выход за границы массива случились именно в вашем коде.</p>
+<p><strong>Аудитория:</strong> группа ИБ-243, 3 курс. Опираемся на лекцию 1: типы данных, преобразования и разбор ввода через <code>TryParse</code>.</p>
+<h2 id="план-лекции">План лекции</h2>
+<ol type="1">
+<li>Что делают ветвление и цикл: программа выбирает и повторяет.</li>
+<li>Операторы сравнения и логические связки, сокращённое вычисление.</li>
+<li>Ветвление: <code>if</code>, тернарный оператор, <code>switch</code>-выражение.</li>
+<li>Циклы: <code>while</code>, <code>for</code>, <code>foreach</code> и выбор нужного.</li>
+<li>Массивы и списки: длина, границы, добавление элементов.</li>
+<li>Обход и агрегация: сумма, максимум, поиск без библиотечных сокращений.</li>
+<li>Четыре ошибки, которые ловятся не сразу.</li>
+</ol>
+<h2 id="что-делают-ветвление-и-цикл-программа-выбирает-и-повторяет">1. Что делают ветвление и цикл: программа выбирает и повторяет</h2>
+<p>На практическом занятии студент сдаёт программу, которая считает средний балл по журналу и падает, когда журнал пуст. Программа написана правильно, но в ней есть деление на количество записей, а записей нет. Ситуация «данных не оказалось» — это ветка, которую автор не предусмотрел.</p>
+<p>Любая программа состоит из трёх видов управления: последовательность, ветвление и повтор. Ветвление отвечает на вопрос «какой из вариантов выполнить», повтор отвечает на вопрос «что сделать много раз». Структура данных отвечает на третий вопрос: «где хранить много значений, чтобы их было удобно перебирать».</p>
+<p>Порядок важен: сначала выбираем структуру данных, потом реши, как её обходить. Если выбрать массив там, где нужен растущий список, добавление элемента станет ручной копией. Если выбрать список там, где нужен быстрый доступ по номеру, производительность упадёт незаметно для теста.</p>
+<p><strong>Проверьте себя.</strong> В задаче «посчитать средний балл по журналу» какие две конструкции управления нужны обязательно, а какая — по желанию?</p>
+<h2 id="операторы-сравнения-и-логические-связки-сокращённое-вычисление">2. Операторы сравнения и логические связки, сокращённое вычисление</h2>
+<p>Первый же баг в условиях связан с тем, что студент пишет <code>if (score = 70)</code> вместо <code>if (score == 70)</code>. Компилятор не «исправляет» опечатку, а сообщает ошибку типа: присваивание возвращает число, а <code>if</code> требует <code>bool</code>.</p>
+<p>Сравнение в C# даёт <code>bool</code>: <code>&gt;</code> <code>&lt;</code> <code>&gt;=</code> <code>&lt;=</code> <code>==</code> <code>!=</code>. Логические связки <code>&amp;&amp;</code> (и), <code>||</code> (или), <code>!</code> (не) объединяют условия. Важная деталь — сокращённое вычисление: <code>&amp;&amp;</code> не проверяет правую часть, если левая ложна, а <code>||</code> не проверяет правую, если левая истинна. На этом свойстве держится защита от пустой ссылки: <code>if (text != null &amp;&amp; text.Length &gt; 0)</code> безопасно, а обратный порядок условий падает.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> isWeekend <span class="op">=</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> hasHomework <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="op">(</span>isWeekend <span class="op">&amp;&amp;</span> <span class="op">!</span>hasHomework<span class="op">)</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;можно отдохнуть&quot;</span><span class="op">);</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span><span class="op">?</span> input <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="op">(!</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>input<span class="op">))</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>input<span class="op">.</span><span class="fu">Length</span><span class="op">);</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="kw">else</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;строка пустая или null&quot;</span><span class="op">);</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<pre class="text"><code>можно отдохнуть
+строка пустая или null</code></pre>
+<p><code>!hasHomework</code> инвертирует значение, поэтому условие читается «выходной и нет домашнего задания». Во втором фрагменте <code>IsNullOrWhiteSpace</code> сразу отсекает и <code>null</code>, и строку из пробелов: проверять <code>null</code> отдельно не нужно.</p>
+<p>Типичная ошибка — сравнивать вещественные числа через <code>==</code> (об этом была лекция 1) и путать <code>&amp;</code> с <code>&amp;&amp;</code>: одиночный <code>&amp;</code> вычисляет обе части всегда, и защита от <code>null</code> перестаёт работать.</p>
+<p><strong>Проверьте себя.</strong> Почему <code>text.Length &gt; 0 &amp;&amp; text != null</code> упадёт на <code>text = null</code>, а обратный порядок — нет?</p>
+<h2 id="ветвление-if-тернарный-оператор-switch-выражение">3. Ветвление: <code>if</code>, тернарный оператор, <code>switch</code>-выражение</h2>
+<p>Разросшийся <code>if-else if</code> из десяти ветвей читается хуже таблицы. В C# есть три инструмента ветвления, и выбор между ними — вопрос читаемости, а не возможностей.</p>
+<p><code>if</code> подходит для одной-двух проверок. Тернарный оператор <code>условие ? да : нет</code> нужен, когда результат — одно значение, а не набор действий. <code>switch</code>-выражение нужен, когда сравнивается одна величина с несколькими вариантами: он возвращает значение и не требует <code>break</code> в каждой ветви.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> score <span class="op">=</span> <span class="dv">72</span><span class="op">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="op">(</span>score <span class="op">&gt;=</span> <span class="dv">90</span><span class="op">)</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;отлично&quot;</span><span class="op">);</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="kw">else</span> <span class="kw">if</span> <span class="op">(</span>score <span class="op">&gt;=</span> <span class="dv">70</span><span class="op">)</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;хорошо&quot;</span><span class="op">);</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="kw">else</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;нужно доработать&quot;</span><span class="op">);</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> verdict <span class="op">=</span> score <span class="op">&gt;=</span> <span class="dv">70</span> <span class="op">?</span> <span class="st">&quot;зачёт&quot;</span> <span class="op">:</span> <span class="st">&quot;незачёт&quot;</span><span class="op">;</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>verdict<span class="op">);</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> category <span class="op">=</span> score <span class="kw">switch</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">&gt;=</span> <span class="dv">90</span> <span class="op">=&gt;</span> <span class="st">&quot;отлично&quot;</span><span class="op">,</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">&gt;=</span> <span class="dv">70</span> <span class="op">=&gt;</span> <span class="st">&quot;хорошо&quot;</span><span class="op">,</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>    <span class="op">&gt;=</span> <span class="dv">50</span> <span class="op">=&gt;</span> <span class="st">&quot;удовлетворительно&quot;</span><span class="op">,</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>    _ <span class="op">=&gt;</span> <span class="st">&quot;неудовлетворительно&quot;</span><span class="op">,</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>category<span class="op">);</span></span></code></pre></div>
+<pre class="text"><code>хорошо
+зачёт
+хорошо</code></pre>
+<p>Порядок ветвей в <code>switch</code>-выражении — это приоритет: первая подходящая ветвь выигрывает. Символ <code>_</code> означает «во всех остальных случаях» и обязан быть, иначе компилятор потребует полного покрытия. Обратите внимание, что все три варианта дали одинаковый ответ <code>хорошо</code> — так и должно быть, они выражают одно правило разными средствами.</p>
+<p>Типичная ошибка — ставить строгие и нестрогие сравнения в неверном порядке: <code>&gt;= 70</code> перед <code>&gt;= 90</code> в первой ветви даст «хорошо» для 95 баллов. Проверяйте порядок от строгого к мягкому.</p>
+<p><strong>Проверьте себя.</strong> Что вернёт <code>switch</code>-выражение для <code>score = 90</code> и почему именно эта ветвь?</p>
+<h2 id="циклы-while-for-foreach-и-выбор-нужного">4. Циклы: <code>while</code>, <code>for</code>, <code>foreach</code> и выбор нужного</h2>
+<p>Три цикла делают одно и то же, но сообщают читателю разное намерение. <code>while</code> нужен, когда число повторений заранее неизвестно и зависит от условия. <code>for</code> нужен, когда известен счётчик. <code>foreach</code> нужен, когда нужно перебрать все элементы коллекции и номер не важен.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> attempts <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="kw">while</span> <span class="op">(</span>attempts <span class="op">&lt;</span> <span class="dv">3</span><span class="op">)</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    attempts<span class="op">++;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;while: {attempts}&quot;</span><span class="op">);</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> total <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="kw">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">1</span><span class="op">;</span> i <span class="op">&lt;=</span> <span class="dv">10</span><span class="op">;</span> i<span class="op">++)</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    total <span class="op">+=</span> i<span class="op">;</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;сумма 1-10 = {total}&quot;</span><span class="op">);</span></span></code></pre></div>
+<pre class="text"><code>while: 3
+сумма 1-10 = 55</code></pre>
+<p>В <code>while</code> условие проверяется до тела, поэтому при ложном условии тело не выполнится ни разу. В <code>for</code> три части собраны в заголовке: инициализация, условие продолжения и шаг. Формула суммы чисел от 1 до 10 проверяется в уме: 55, и вывод совпадает.</p>
+<p>Отдельный случай — цикл, который должен когда-то прерваться изнутри. Здесь помогает <code>break</code>, но злоупотребление им превращает цикл в запутанную конструкцию с несколькими выходами.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> read <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="kw">while</span> <span class="op">(</span><span class="kw">true</span><span class="op">)</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    read<span class="op">++;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>read <span class="op">&gt;=</span> <span class="dv">3</span><span class="op">)</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>        <span class="kw">break</span><span class="op">;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;итераций до break: {read}&quot;</span><span class="op">);</span></span></code></pre></div>
+<pre class="text"><code>итераций до break: 3</code></pre>
+<p>Типичная ошибка — забыть изменить переменную условия в <code>while</code>, например увеличивать не тот счётчик. Программа зависает, и остановить её можно только прерыванием. Второй частый дефект — <code>for (int i = 1; i &lt;= scores.Length; i++)</code> вместо <code>&lt;</code>: цикл выходит за границы массива на последнем шаге.</p>
+<p><strong>Проверьте себя.</strong> Какой цикл вы выберете для чтения строк, пока пользователь не введёт пустую, и почему это не <code>for</code>?</p>
+<h2 id="массивы-и-списки-длина-границы-добавление-элементов">5. Массивы и списки: длина, границы, добавление элементов</h2>
+<p>Журнал оценок удобно хранить в массиве, пока число записей известно. Как только записи добавляются по одной, массив становится неудобен: его длина фиксируется при создании.</p>
+<p>Массив создаётся с фиксированной длиной, нумерация начинается с нуля, а последний индекс равен <code>Length - 1</code>. Список <code>List&lt;T&gt;</code> хранит элементы в изменяемом буфере: <code>Add</code> добавляет элемент, <code>Count</code> сообщает число элементов. При переполнении буфера список сам выделяет память больше и копирует данные, поэтому добавление в среднем обходится дешевле ручного копирования.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span><span class="op">[]</span> scores <span class="op">=</span> <span class="op">{</span> <span class="dv">72</span><span class="op">,</span> <span class="dv">91</span><span class="op">,</span> <span class="dv">55</span> <span class="op">};</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>scores<span class="op">[</span><span class="dv">3</span><span class="op">]);</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>IndexOutOfRangeException error<span class="op">)</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;IndexOutOfRangeException: {error.Message}&quot;</span><span class="op">);</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> list <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span><span class="dt">int</span><span class="op">&gt;</span> <span class="op">{</span> <span class="dv">72</span><span class="op">,</span> <span class="dv">91</span> <span class="op">};</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>list<span class="op">.</span><span class="fu">Add</span><span class="op">(</span><span class="dv">55</span><span class="op">);</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;List: {list.Count} элементов, сумма {list.Sum()}&quot;</span><span class="op">);</span></span></code></pre></div>
+<pre class="text"><code>IndexOutOfRangeException: Index was outside the bounds of the array.
+List: 3 элементов, сумма 218</code></pre>
+<p>Обратиться к <code>scores[3]</code> в массиве из трёх элементов нельзя: допустимые индексы — 0, 1 и 2. Список же принимает третий элемент и сообщает <code>Count = 3</code>. Метод <code>Sum()</code> из пространства <code>System.Linq</code> складывает элементы, это сокращение для цикла из раздела 6.</p>
+<p>Типичная ошибка — считать, что <code>Length</code> массива меняется после добавления: массив изменить нельзя, выражение <code>scores.Length == 3</code> останется истинным навсегда. Если нужен рост, берите <code>List&lt;int&gt;</code>.</p>
+<p><strong>Проверьте себя.</strong> Чему равен последний допустимый индекс в массиве из пяти элементов и что произойдёт при обращении к шестому?</p>
+<h2 id="обход-и-агрегация-сумма-максимум-поиск-без-библиотечных-сокращений">6. Обход и агрегация: сумма, максимум, поиск без библиотечных сокращений</h2>
+<p>Задача «найти максимум» проверяет, понимаете ли вы, как устроен обход. Пока цикл написан руками, ошибка видна; после замены на <code>Max()</code> она прячется, и студент не может объяснить, что делает библиотека.</p>
+<p>Агрегация — это сведение набора значений к одному. Схема всегда одна: заводим переменную-накопитель, проходим элементы, обновляем накопитель. Для суммы начальное значение 0, для максимума — первый элемент (не 0, иначе отрицательные числа дадут неверный ответ), для поиска — признак найденного.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span><span class="op">[]</span> scores <span class="op">=</span> <span class="op">{</span> <span class="dv">72</span><span class="op">,</span> <span class="dv">91</span><span class="op">,</span> <span class="dv">55</span> <span class="op">};</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> max <span class="op">=</span> scores<span class="op">[</span><span class="dv">0</span><span class="op">];</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span><span class="dt">int</span> score <span class="kw">in</span> scores<span class="op">)</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>score <span class="op">&gt;</span> max<span class="op">)</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>        max <span class="op">=</span> score<span class="op">;</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;максимум: {max}&quot;</span><span class="op">);</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> above70 <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span><span class="dt">int</span> score <span class="kw">in</span> scores<span class="op">)</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>score <span class="op">&gt;=</span> <span class="dv">70</span><span class="op">)</span></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>        above70<span class="op">++;</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;не ниже 70: {above70}&quot;</span><span class="op">);</span></span></code></pre></div>
+<pre class="text"><code>максимум: 91
+не ниже 70: 2</code></pre>
+<p>Накопитель <code>max</code> начат с первого элемента, поэтому отрицательный набор <code>{ -5, -20 }</code> даст <code>-5</code>, а не ноль. Счётчик <code>above70</code> — та же схема с начальным значением 0 и операцией <code>++</code>.</p>
+<p>Типичная ошибка — обходить пустой массив: <code>scores[0]</code> при <code>Length == 0</code> бросит <code>IndexOutOfRangeException</code>. Перед агрегацией проверяют, что коллекция не пуста, и заранее решают, что вернуть в этом случае.</p>
+<p><strong>Проверьте себя.</strong> Как изменится поиск максимума, если начать накопитель с нуля, и на каком наборе данных это даст ошибку?</p>
+<h2 id="четыре-ошибки-которые-ловятся-не-сразу">7. Четыре ошибки, которые ловятся не сразу</h2>
+<p>Код, который компилируется, не значит «работает». Ниже четыре дефекта, которые встречаются в лабораторных работах чаще остальных, и признак каждого.</p>
+<p>Первый — выход за границы: сообщение <code>IndexOutOfRangeException</code> и падение на последней итерации. Второй — бесконечный цикл: программа не завершается, счётчик не меняется. Третий — изменение коллекции во время перебора: <code>foreach</code> запрещает менять список, о чём сообщает исключением. Четвёртый — присваивание вместо сравнения: компилятор отвечает ошибкой типа <code>CS0029</code>.</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> list <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span><span class="dt">int</span><span class="op">&gt;</span> <span class="op">{</span> <span class="dv">72</span><span class="op">,</span> <span class="dv">91</span> <span class="op">};</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">foreach</span> <span class="op">(</span><span class="dt">int</span> score <span class="kw">in</span> list<span class="op">)</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>score <span class="op">&lt;</span> <span class="dv">80</span><span class="op">)</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>            list<span class="op">.</span><span class="fu">Remove</span><span class="op">(</span>score<span class="op">);</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>InvalidOperationException error<span class="op">)</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;InvalidOperationException: {error.Message}&quot;</span><span class="op">);</span></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<pre class="text"><code>InvalidOperationException: Collection was modified; enumeration operation may
+not execute.</code></pre>
+<p>Перебор <code>foreach</code> работает по снимку состояния: изменение коллекции внутри цикла ломает перебор. Правильный способ — собрать элементы для удаления в отдельный список и удалить после цикла, либо переписать цикл на <code>for</code> с обратным порядком индексов.</p>
+<p>Про ошибку <code>=</code> вместо <code>==</code> компилятор говорит так:</p>
+<pre class="text"><code>error CS0029: Cannot implicitly convert type &#39;int&#39; to &#39;bool&#39;</code></pre>
+<p>Сообщение кажется странным, пока не вспомнить: присваивание возвращает присвоенное значение типа <code>int</code>, а условию нужен <code>bool</code>. Прочитав <code>CS0029</code>, ищите в условии одиночный знак равенства.</p>
+<p><strong>Проверьте себя.</strong> Какой признак у бесконечного цикла в консоли и как его отличить от долгой работы программы?</p>
+<h2 id="соответствие-результатам-освоения">Соответствие результатам освоения</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Результат</th>
+<th>Где раскрывается в лекции</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ПК 1.2 — разрабатывать программные модули по техническому заданию</td>
+<td>Разделы 3–6: выбор конструкции и структуры данных под задачу</td>
+</tr>
+<tr class="even">
+<td>ОК 2 — использовать современные средства поиска и анализа информации</td>
+<td>Раздел 7 и раздел «Материалы»: разбор сообщений компилятора и исключений</td>
+</tr>
+</tbody>
+</table>
+<h2 id="резюме">Резюме</h2>
+<ul>
+<li>Ветвление выбирает вариант, цикл повторяет действие, структура данных хранит набор; порядок решения — от структуры данных к обходу.</li>
+<li><code>&amp;&amp;</code> и <code>||</code> вычисляют правую часть не всегда; на этом держится защита от <code>null</code>.</li>
+<li><code>switch</code>-выражение читается лучше длинного <code>if-else if</code> и требует ветвь <code>_</code>.</li>
+<li><code>while</code> — неизвестное число повторений, <code>for</code> — счётчик, <code>foreach</code> — перебор коллекции.</li>
+<li>Массив имеет фиксированную длину, <code>List&lt;T&gt;</code> растёт и хранит <code>Count</code>.</li>
+<li>Агрегация строится по схеме «накопитель плюс обход»; для максимума накопитель начинают с первого элемента.</li>
+<li>Выход за границы, бесконечный цикл, изменение коллекции в <code>foreach</code> и <code>=</code> вместо <code>==</code> — четыре дефекта, у каждого свой признак.</li>
+</ul>
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Почему <code>if (text != null &amp;&amp; text.Length &gt; 0)</code> безопасно, а обратный порядок условий падает?</li>
+<li>Чем <code>switch</code>-выражение отличается от цепочки <code>if-else if</code> и зачем нужна ветвь <code>_</code>?</li>
+<li>В каком случае нужен <code>while</code>, а в каком <code>for</code>, если число итераций одинаково?</li>
+<li>Чему равен последний допустимый индекс массива из пяти элементов?</li>
+<li>Почему накопитель для поиска максимума начинают с <code>scores[0]</code>, а не с нуля?</li>
+<li>По какому сообщению компилятора видно, что в условии написан <code>=</code> вместо <code>==</code>?</li>
+<li>Почему <code>foreach</code> не разрешает изменять коллекцию во время перебора и что делать вместо этого?</li>
+</ol>
+<h2 id="материалы">Материалы</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/selection-statements">Операторы выбора</a></li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/iteration-statements">Операторы итерации</a></li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/arrays/">Массивы</a></li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/api/system.collections.generic.list-1">Коллекции и <code>List&lt;T&gt;</code></a></li>
+<li>Эталон практики: <code>solutions/practice-01/</code></li>
+</ul>
+
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>

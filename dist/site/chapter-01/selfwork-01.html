@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Консольный калькулятор</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<h1 id="самостоятельная-работа-1.-консольный-калькулятор">Самостоятельная работа 1. Консольный калькулятор</h1>
+<p><strong>Тема:</strong> разбор строки, ветвление и обработка ошибок в консольной программе. <strong>Аудитория:</strong> группа ИБ-243, 3 курс. <strong>Время:</strong> 2 часа, работа выполняется дома и сдаётся на следующем занятии. <strong>Пререквизиты:</strong> лекции 1 и 2, практики 1 и 2.</p>
+<h2 id="цель-работы">Цель работы</h2>
+<p>Написать калькулятор, который принимает выражение вида <code>12 / 4</code>, разбирает его на два числа и знак операции, считает результат и сообщает об ошибке вместо падения.</p>
+<h2 id="что-должно-получиться">Что должно получиться</h2>
+<p>Решение <code>Calculator.slnx</code> с проектом <code>src/Calc</code> и тестами <code>tests/Calc.Tests</code>; <code>dotnet test</code> завершается зелёным, программа по выражению <code>12 / 4</code> печатает <code>12 / 4 = 3</code>.</p>
+<h2 id="теоретическая-часть">Теоретическая часть</h2>
+<p>Выражение приходит одной строкой, поэтому его делят на части методом <code>Split</code>. Разбор чисел делается через <code>TryParse</code>, выбор операции — через <code>switch</code>-выражение из лекции 2. Деление на ноль и неизвестный знак операции — это ошибки, о которых программа сообщает исключением, а вызывающий код их обрабатывает.</p>
+<h2 id="пошаговая-реализация">Пошаговая реализация</h2>
+<h3 id="шаг-1.-создать-решение-и-запустить-заготовку">Шаг 1. Создать решение и запустить заготовку</h3>
+<p><strong>Зачем:</strong> пустая рабочая заготовка сразу проверяет, что окружение настроено, а не откладывает это до последнего шага.</p>
+<p><strong>Выполните:</strong></p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new sln <span class="at">-n</span> Calculator</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new console <span class="at">-o</span> src/Calc <span class="at">-f</span> net10.0</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Calculator.slnx add src/Calc/Calc.csproj</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Calc</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>12 / 4 = 3</code></pre>
+<p><strong>Проверка:</strong> в консоли появилась строка с результатом деления, что означает: проект собирается, запускается и печатает ответ.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/1-s1/step-01.png" alt="Фактический прогон: калькулятор считает 12 / 4" />
+<figcaption aria-hidden="true">Фактический прогон: калькулятор считает 12 / 4</figcaption>
+</figure>
+<p>На снимке виден фактический вывод программы эталона для выражения <code>12 / 4</code>.</p>
+<p><strong>Если пошло не так:</strong> <code>error CS5001: Program does not contain a static 'Main'</code> означает, что файл <code>Program.cs</code> пуст или в проекте нет ни одного файла с точкой входа.</p>
+<h3 id="шаг-2.-разобрать-выражение-на-три-части">Шаг 2. Разобрать выражение на три части</h3>
+<p><strong>Зачем:</strong> ввод приходит строкой, и до вычислений нужно убедиться, что частей ровно три и два из них — числа.</p>
+<p><strong>Выполните:</strong> добавьте метод разбора в отдельный класс <code>Calculator</code>.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="dt">bool</span> <span class="fu">TryParseExpression</span><span class="op">(</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span> text<span class="op">,</span> <span class="kw">out</span> <span class="dt">double</span> left<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> operation<span class="op">,</span> <span class="kw">out</span> <span class="dt">double</span> right<span class="op">)</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    left <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    right <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    operation <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span><span class="op">[]</span> parts <span class="op">=</span> text<span class="op">.</span><span class="fu">Split</span><span class="op">(</span><span class="ch">&#39; &#39;</span><span class="op">,</span> StringSplitOptions<span class="op">.</span><span class="fu">RemoveEmptyEntries</span><span class="op">);</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>parts<span class="op">.</span><span class="fu">Length</span> <span class="op">!=</span> <span class="dv">3</span><span class="op">)</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(!</span><span class="dt">double</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>parts<span class="op">[</span><span class="dv">0</span><span class="op">],</span> <span class="kw">out</span> left<span class="op">)</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>        <span class="op">||</span> <span class="op">!</span><span class="dt">double</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>parts<span class="op">[</span><span class="dv">2</span><span class="op">],</span> <span class="kw">out</span> right<span class="op">))</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>    operation <span class="op">=</span> parts<span class="op">[</span><span class="dv">1</span><span class="op">];</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong> метод не печатает ничего; его результат проверяется тестом из шага 5.</p>
+<p><strong>Проверка:</strong> вызов <code>TryParseExpression("12 / 4", out _, out _, out _)</code> возвращает <code>true</code>, а <code>TryParseExpression("12/4", out _, out _, out _)</code> — <code>false</code>, потому что пробелов нет и частей меньше трёх.</p>
+<p><strong>Скриншот:</strong> <code>assets/screenshots/1-s1/step-01.png</code> — снимок прогона, где выражение уже разобрано и посчитано.</p>
+<p><strong>Если пошло не так:</strong> если <code>parts.Length</code> всегда равен 1, проверьте, что разделитель — обычный пробел, а не неразрывный; для устойчивости можно делить регулярным выражением, но в этой работе достаточно пробела.</p>
+<h3 id="шаг-3.-вычислить-результат-и-запретить-деление-на-ноль">Шаг 3. Вычислить результат и запретить деление на ноль</h3>
+<p><strong>Зачем:</strong> <code>switch</code>-выражение делает выбор операции явным, а проверка делителя превращает молчаливое <code>Infinity</code> в понятную ошибку.</p>
+<p><strong>Выполните:</strong> добавьте метод <code>Apply</code> с четырьмя операциями.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="dt">double</span> <span class="fu">Apply</span><span class="op">(</span><span class="dt">double</span> left<span class="op">,</span> <span class="dt">double</span> right<span class="op">,</span> <span class="dt">string</span> operation<span class="op">)</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> operation <span class="kw">switch</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;+&quot;</span> <span class="op">=&gt;</span> left <span class="op">+</span> right<span class="op">,</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;-&quot;</span> <span class="op">=&gt;</span> left <span class="op">-</span> right<span class="op">,</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;*&quot;</span> <span class="op">=&gt;</span> left <span class="op">*</span> right<span class="op">,</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;/&quot;</span> <span class="op">=&gt;</span> right <span class="op">==</span> <span class="dv">0</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>            <span class="op">?</span> <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">DivideByZeroException</span><span class="op">(</span><span class="st">&quot;Деление на ноль&quot;</span><span class="op">)</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>            <span class="op">:</span> left <span class="op">/</span> right<span class="op">,</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>        _ <span class="op">=&gt;</span> <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentException</span><span class="op">(</span>$<span class="st">&quot;Неизвестная операция {operation}&quot;</span><span class="op">),</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">};</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong> тест деления на ноль проходит, о чём сообщает <code>dotnet test</code> с фильтром по имени теста.</p>
+<p><strong>Проверка:</strong> вызов <code>Apply(1, 0, "/")</code> бросает <code>DivideByZeroException</code>, вызов <code>Apply(1, 2, "^")</code> — <code>ArgumentException</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/1-s1/step-03.png" alt="Фактический прогон: тест деления на ноль зелёный" />
+<figcaption aria-hidden="true">Фактический прогон: тест деления на ноль зелёный</figcaption>
+</figure>
+<p>На снимке виден фактический прогон теста <code>Division_by_zero_is_reported</code>; строка <code>Passed!</code> подтверждает, что исключение действительно возникает.</p>
+<p><strong>Если пошло не так:</strong> если вместо исключения печатается <code>∞</code>, значит проверка делителя отсутствует; <code>double</code> не бросает исключение при делении на ноль, его надо проверять вручную.</p>
+<h3 id="шаг-4.-собрать-программу-целиком">Шаг 4. Собрать программу целиком</h3>
+<p><strong>Зачем:</strong> в точке входа остаётся только ввод и вывод, а вся логика живёт в классе <code>Calculator</code> и покрывается тестами.</p>
+<p><strong>Выполните:</strong> замените <code>Program.cs</code> на вызов разбора и вычисления.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Calc<span class="op">;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> text <span class="op">=</span> <span class="st">&quot;12 / 4&quot;</span><span class="op">;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="op">(!</span>Calculator<span class="op">.</span><span class="fu">TryParseExpression</span><span class="op">(</span>text<span class="op">,</span> <span class="kw">out</span> <span class="dt">double</span> left<span class="op">,</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>        <span class="kw">out</span> <span class="dt">string</span> operation<span class="op">,</span> <span class="kw">out</span> <span class="dt">double</span> right<span class="op">))</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;Не удалось разобрать выражение&quot;</span><span class="op">);</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span><span class="op">;</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;{left} {operation} {right} = &quot;</span> <span class="op">+</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    Calculator<span class="op">.</span><span class="fu">Apply</span><span class="op">(</span>left<span class="op">,</span> right<span class="op">,</span> operation<span class="op">));</span></span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>12 / 4 = 3</code></pre>
+<p><strong>Проверка:</strong> при подстановке <code>text = "12/4"</code> программа печатает сообщение об ошибке разбора и завершается без исключения.</p>
+<p><strong>Скриншот:</strong> <code>assets/screenshots/1-s1/step-01.png</code> — фактический прогон программы после сборки.</p>
+<p><strong>Если пошло не так:</strong> ошибка <code>CS0103: The name 'Calculator' does not exist</code> значит, что класс лежит в другом пространстве имён; добавьте <code>using Calc;</code> или совместите пространства имён.</p>
+<h3 id="шаг-5.-покрыть-поведение-тестами">Шаг 5. Покрыть поведение тестами</h3>
+<p><strong>Зачем:</strong> тест фиксирует четыре операции и две ошибки, поэтому случайная правка <code>switch</code>-выражения не пройдёт молча.</p>
+<p><strong>Выполните:</strong></p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new xunit <span class="at">-o</span> tests/Calc.Tests <span class="at">-f</span> net10.0</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/Calc.Tests reference src/Calc</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Calculator.slnx add tests/Calc.Tests/Calc.Tests.csproj</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Calculator.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Passed!  - Failed:     0, Passed:    10, Skipped:     0, Total:    10,
+Duration: 122 ms - Calc.Tests.dll (net10.0)</code></pre>
+<p>В консоли итог печатается одной строкой, здесь она перенесена для читаемости.</p>
+<p><strong>Проверка:</strong> в строке <code>Passed!</code> стоит ноль упавших тестов, а код возврата команды равен 0.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/1-s1/step-04.png" alt="Фактический прогон: все тесты калькулятора зелёные" />
+<figcaption aria-hidden="true">Фактический прогон: все тесты калькулятора зелёные</figcaption>
+</figure>
+<p>На снимке виден фактический прогон <code>dotnet test</code> для решения: одна тестовая сборка, десять пройденных тестов.</p>
+<p><strong>Если пошло не так:</strong> <code>Project ... does not contain a project reference</code> означает, что ссылка на <code>src/Calc</code> не добавлена; повторите команду <code>dotnet add tests/Calc.Tests reference src/Calc</code>.</p>
+<h2 id="варианты-заданий">Варианты заданий</h2>
+<p>Вариант задаёт набор выражений, которые обязан поддержать калькулятор; контракт один — разбор через <code>TryParse</code>, операция через <code>switch</code>, ошибки через исключения.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>№</th>
+<th>Предметная область и набор выражений</th>
+<th>Ожидаемый результат для данных варианта</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Учёт склада: <code>8 * 12</code></td>
+<td><code>96</code></td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Кулинария: <code>500 / 4</code></td>
+<td><code>125</code></td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Бюджет поездки: <code>1200 - 350</code></td>
+<td><code>850</code></td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Спортзал: <code>15 * 8</code></td>
+<td><code>120</code></td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Ремонт: <code>7200 / 12</code></td>
+<td><code>600</code></td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Аптека: <code>45 + 15</code></td>
+<td><code>60</code></td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Уроки: <code>90 - 45</code></td>
+<td><code>45</code></td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Стройка: <code>300 * 4</code></td>
+<td><code>1200</code></td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Доставка: <code>1250 / 5</code></td>
+<td><code>250</code></td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Библиотека: <code>240 - 90</code></td>
+<td><code>150</code></td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>Ателье: <code>750 + 250</code></td>
+<td><code>1000</code></td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td>Автосервис: <code>4500 / 9</code></td>
+<td><code>500</code></td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td>Кружок: <code>18 * 7</code></td>
+<td><code>126</code></td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td>Кафе: <code>120 / 4</code></td>
+<td><code>30</code></td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td>Турнир: <code>36 - 17</code></td>
+<td><code>19</code></td>
+</tr>
+</tbody>
+</table>
+<p>Приёмочный критерий варианта: для всех выражений варианта программа печатает результат, совпадающий со столбцом «Ожидаемый результат», и не бросает необработанных исключений.</p>
+<h2 id="критерии-оценки">Критерии оценки</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Критерий</th>
+<th>Баллы</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Решение собирается, программа запускается</td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td>Выражение разбирается на три части через <code>Split</code> и <code>TryParse</code></td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td>Все четыре операции выполняются верно</td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td>Деление на ноль и неизвестная операция обрабатываются</td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td>Тесты добавлены, <code>dotnet test</code> зелёный</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>Отчёт и код загружены в репозиторий, README содержит команду запуска</td>
+<td>10</td>
+</tr>
+</tbody>
+</table>
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Почему разбор выражения вынесен в отдельный метод, а не оставлен в <code>Program.cs</code>?</li>
+<li>Что вернёт <code>TryParseExpression("12/4", out _, out _, out _)</code> и почему?</li>
+<li>Почему деление на ноль проверяется вручную, хотя это ошибка?</li>
+<li>Чем <code>DivideByZeroException</code> отличается от <code>ArgumentException</code> в этой задаче?</li>
+<li>Зачем нужен тест на четыре операции, если их проверяет преподаватель вручную?</li>
+</ol>
+<h2 id="требования-к-репозиторию">Требования к репозиторию</h2>
+<ul>
+<li>Решение <code>Calculator.slnx</code> с проектами <code>src/Calc</code> и <code>tests/Calc.Tests</code>.</li>
+<li>README с командой запуска и номером варианта.</li>
+<li>Ветка с работой и коммит с осмысленным сообщением.</li>
+</ul>
+<h2 id="материалы">Материалы</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/selection-statements">Операторы выбора</a></li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/iteration-statements">Операторы итерации</a></li>
+<li>Эталон: <code>solutions/selfwork-01/</code> — 10 тестов, <code>dotnet test</code> зелёный.</li>
+</ul>
+
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>
