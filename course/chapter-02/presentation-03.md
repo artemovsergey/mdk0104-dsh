@@ -32,10 +32,6 @@ public class Product
     }
 
     public string Name { get; }
-
-    public decimal Price { get; }
-
-    public override string ToString() => $"{Name}: {Price:0.00}";
 }
 ```
 

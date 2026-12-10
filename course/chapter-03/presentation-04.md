@@ -20,14 +20,15 @@
 ## Без `Join` программа завершится раньше потока
 
 ```csharp
-Thread first = new(() => Count(ref counter));
-Thread second = new(() => Count(ref counter));
+var watch = Stopwatch.StartNew();
+await LoadAsync("файл 1", 300);
+await LoadAsync("файл 2", 100);
+Console.WriteLine(watch.ElapsedMilliseconds);
 
-first.Start();
-second.Start();
-first.Join();
-second.Join();
-Console.WriteLine($"счётчик: {counter}");
+watch.Restart();
+await Task.WhenAll(LoadAsync("файл 1", 300),
+    LoadAsync("файл 2", 100));
+Console.WriteLine(watch.ElapsedMilliseconds);
 ```
 
 <!-- notes: Показать результат без Join: ноль в консоли. Время 4 минуты. -->
