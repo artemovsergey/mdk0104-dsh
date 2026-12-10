@@ -275,11 +275,15 @@ sections:
     outcomes:
     - ПК 1.3
     - ОК 2
-    sources: []
+    sources:
+    - dotnet-thread
+    - csharp-async
+    - csharp-async-scenarios
+    - dotnet-synchronization-primitives
     file: course/chapter-03/practice-06.md
     presentation: ''
     slides: ''
-    planned: true
+    planned: false
   - id: 3-p7
     kind: practice
     number: 12
@@ -305,11 +309,14 @@ sections:
     outcomes:
     - ПК 1.3
     - ОК 5
-    sources: []
+    sources:
+    - csharp-async
+    - csharp-async-scenarios
+    - dotnet-thread
     file: course/chapter-03/practice-08.md
     presentation: ''
     slides: ''
-    planned: true
+    planned: false
 - number: 4
   title: Работа с базами данных. Entity Framework Core
   goal: ''

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Threads;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -30,27 +31,39 @@ foreach (Order order in orders)
 Console.WriteLine(
     $"заказов: {orders.Count}, суммарная обработка: {total} мс");
 
-var probe = new Thread(() => OrderProcessor.Process(orders[0]));
+var probe = new Thread(() => Thread.Sleep(orders[0].DurationMs));
 Console.WriteLine($"до Start: {probe.ThreadState}");
 probe.Start();
-while (probe.ThreadState == ThreadState.Running)
-{
-    Thread.Sleep(1);
-}
-
-Console.WriteLine($"после Start: {probe.ThreadState}");
+Thread.Sleep(30);
+Console.WriteLine($"во время работы: {probe.ThreadState}");
 probe.Join();
 Console.WriteLine($"после Join: {probe.ThreadState}");
 
+Receipt? first = null;
+var timer = Stopwatch.StartNew();
+var worker = new Thread(state =>
+{
+    first = OrderProcessor.Process((Order)state!);
+});
+worker.Start(orders[0]);
+worker.Join();
+timer.Stop();
+Console.WriteLine(
+    $"один заказ {first!.Value.Id}: {timer.ElapsedMilliseconds} мс, " +
+    $"поток {first.Value.ThreadId}, " +
+    $"главный поток {Environment.CurrentManagedThreadId}");
+
 BatchResult sequential = OrderBatch.RunSequential(orders);
 BatchResult threads = OrderBatch.RunWithThreads(orders);
-BatchResult pool = OrderBatch.RunWithPool(orders);
 
 Console.WriteLine($"последовательно: {sequential.ElapsedMilliseconds} мс");
 Console.WriteLine(
     $"потоки Thread: {threads.ElapsedMilliseconds} мс, " +
     $"потоков: {threads.ThreadCount}, " +
     $"ускорение: {OrderBatch.Speedup(sequential, threads):0.0}");
+
+BatchResult pool = OrderBatch.RunWithPool(orders);
+
 Console.WriteLine(
     $"пул Task.Run: {pool.ElapsedMilliseconds} мс, " +
     $"потоков: {pool.ThreadCount}, " +

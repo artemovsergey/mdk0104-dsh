@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AsyncLoad/AsyncLoad.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AsyncLoad.Tests/AsyncLoad.Tests.csproj" />
+  </Folder>
+</Solution>

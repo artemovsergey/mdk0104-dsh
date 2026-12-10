@@ -6,10 +6,10 @@ public class BatchTests
 {
     private static readonly Order[] FourOrders =
     {
-        new("ЗК-01", 60),
-        new("ЗК-02", 60),
-        new("ЗК-03", 60),
-        new("ЗК-04", 60),
+        new("ЗК-01", 200),
+        new("ЗК-02", 200),
+        new("ЗК-03", 200),
+        new("ЗК-04", 200),
     };
 
     [Fact]
@@ -27,7 +27,7 @@ public class BatchTests
     {
         BatchResult result = OrderBatch.RunSequential(FourOrders);
 
-        Assert.True(result.Elapsed >= TimeSpan.FromMilliseconds(200),
+        Assert.True(result.Elapsed >= TimeSpan.FromMilliseconds(800),
             $"последовательно за {result.ElapsedMilliseconds} мс");
     }
 
@@ -57,7 +57,7 @@ public class BatchTests
         BatchResult result = OrderBatch.RunWithThreads(FourOrders);
 
         Assert.All(result.Receipts, receipt =>
-            Assert.Equal(60, receipt.DurationMs));
+            Assert.Equal(200, receipt.DurationMs));
     }
 
     [Fact]
@@ -87,7 +87,8 @@ public class BatchTests
     {
         BatchResult result = OrderBatch.RunWithPool(FourOrders);
 
-        Assert.True(result.ThreadCount <= 4);
+        Assert.True(result.ThreadCount <= FourOrders.Length,
+            $"потоков {result.ThreadCount} на {FourOrders.Length} заказов");
     }
 
     [Fact]
