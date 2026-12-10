@@ -8,4 +8,11 @@ public class CatalogContext : DbContext
         : base(options) { }
 
     public DbSet<Product> Products => Set<Product>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        model.Entity<Product>()
+            .Property(product => product.Price)
+            .HasPrecision(10, 2);
+    }
 }

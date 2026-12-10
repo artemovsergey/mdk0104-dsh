@@ -1,44 +1,32 @@
 using CatalogQuery;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.Logging;
-
-PageRequest request = PageRequest.FromArgs(args);
 
 var options = new DbContextOptionsBuilder<CatalogContext>()
     .UseSqlite("Data Source=catalog.db")
-    .EnableSensitiveDataLogging()
-    .LogTo(PrintSql, new[] { RelationalEventId.CommandExecuted },
-        LogLevel.Information, DbContextLoggerOptions.None)
     .Options;
 
-using var db = new CatalogContext(options);
-db.Database.EnsureDeleted();
-db.Database.EnsureCreated();
-CatalogSeed.Fill(db);
-
-PageResult<Product> page = CatalogQueries.GetPage(db, request);
-
-Console.WriteLine($"каталог: {page.Total} товаров");
-Console.WriteLine(
-    $"поиск «{request.Search}», категория «{request.Category}»");
-Console.WriteLine($"страница {page.Page} из {page.Pages}");
-
-int number = (page.Page - 1) * page.Size;
-foreach (Product product in page.Items)
+using var context = new CatalogContext(options);
+context.Database.EnsureCreated();
+if (!context.Products.Any())
 {
-    number++;
-    Console.WriteLine(
-        $"{number}. {product.Category} — {product.Name} — " +
-        $"{product.Price:0.00}");
+    context.Products.AddRange(
+        new Product { Name = "Ручка синяя", Price = 45.50m },
+        new Product { Name = "Тетрадь 48 листов", Price = 89.00m },
+        new Product { Name = "Ручка красная", Price = 52.00m },
+        new Product { Name = "Блокнот", Price = 150.00m });
+    context.SaveChanges();
 }
 
-Console.WriteLine($"показано {page.Items.Count} из {page.Total}");
+var catalog = new Catalog(context);
+Console.WriteLine($"всего: {catalog.Count()}");
+Console.WriteLine($"найдено по «Ручка»: {catalog.Count("Ручка")}");
 
-static void PrintSql(string line)
+foreach (Product product in catalog.Page("Ручка", 1, 1))
 {
-    if (line.Contains("SELECT"))
-    {
-        Console.WriteLine(line);
-    }
+    Console.WriteLine($"стр. 1: {product.Name} — {product.Price:0.00}");
+}
+
+foreach (Product product in catalog.Page("Ручка", 2, 1))
+{
+    Console.WriteLine($"стр. 2: {product.Name} — {product.Price:0.00}");
 }
