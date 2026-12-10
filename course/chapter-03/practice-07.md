@@ -108,6 +108,8 @@ dotnet build Practice07.slnx --nologo -v q
 
 ```csharp
 // src/Sync/Account.cs
+namespace CashDesk;
+
 public class Account
 {
     private readonly object _gate = new();
@@ -219,6 +221,34 @@ dotnet run --project src/Sync
 **Выполните:** добавьте тест `Concurrent_withdrawals_never_go_negative` и
 запустите его отдельно.
 
+```csharp
+// tests/Sync.Tests/AccountTests.cs
+using CashDesk;
+using Xunit;
+
+namespace Sync.Tests;
+
+public class AccountTests
+{
+    [Fact]
+    public void Concurrent_withdrawals_never_go_negative()
+    {
+        var account = new Account(1000m);
+        var tasks = new List<Task>();
+        for (int i = 0; i < 20; i++)
+        {
+            tasks.Add(Task.Run(() => account.TryWithdraw("касса", 200m)));
+        }
+
+        Task.WaitAll(tasks.ToArray());
+
+        Assert.Equal(0m, account.Balance);
+        Assert.Equal(5, account.SuccessCount);
+        Assert.Equal(20, account.LogCount);
+    }
+}
+```
+
 ```bash
 dotnet test Practice07.slnx --nologo --filter FullyQualifiedName~Concurrent
 ```
@@ -248,6 +278,9 @@ dotnet test Practice07.slnx --nologo --filter FullyQualifiedName~Concurrent
 **Выполните:** добавьте класс `Counter` и метод перевода.
 
 ```csharp
+// src/Sync/Counter.cs
+namespace CashDesk;
+
 public class Counter
 {
     private int _value;
@@ -255,6 +288,32 @@ public class Counter
     public int Value => Volatile.Read(ref _value);
 
     public void Increment() => Interlocked.Increment(ref _value);
+}
+```
+
+```csharp
+// src/Sync/Account.cs — добавить в класс Account
+public void TransferTo(Account other, string name, decimal amount)
+{
+    lock (_gate)
+    {
+        if (_balance < amount)
+        {
+            throw new InvalidOperationException("Недостаточно средств");
+        }
+
+        _balance -= amount;
+        other.Deposit(name, amount);
+    }
+}
+
+public void Deposit(string name, decimal amount)
+{
+    lock (_gate)
+    {
+        _balance += amount;
+        _log.Add($"{name}: внесено {amount:0.00}");
+    }
 }
 ```
 
@@ -276,7 +335,58 @@ public class Counter
 **Зачем:** отдельные тесты проходят и при частично неверной реализации;
 полный прогон проверяет и отказы, и перевод, и границы.
 
-**Выполните:**
+**Выполните:** допишите в `tests/Sync.Tests/AccountTests.cs` ещё шесть проверок
+и прогоните всё решение.
+
+```csharp
+[Fact]
+public void Five_withdrawals_empty_the_balance()
+{
+    var account = new Account(1000m);
+    for (int i = 0; i < 5; i++)
+    {
+        Assert.True(account.TryWithdraw($"касса {i}", 200m));
+    }
+
+    Assert.Equal(0m, account.Balance);
+}
+
+[Fact]
+public void Interlocked_counter_counts_all_increments()
+{
+    var counter = new Counter();
+    var tasks = new List<Task>();
+    for (int i = 0; i < 4; i++)
+    {
+        tasks.Add(Task.Run(() =>
+        {
+            for (int step = 0; step < 25_000; step++)
+            {
+                counter.Increment();
+            }
+        }));
+    }
+
+    Task.WaitAll(tasks.ToArray());
+
+    Assert.Equal(100_000, counter.Value);
+}
+
+[Fact]
+public void Transfer_moves_money_between_accounts()
+{
+    var from = new Account(500m);
+    var to = new Account(0m);
+
+    from.TransferTo(to, "перевод", 150m);
+
+    Assert.Equal(350m, from.Balance);
+    Assert.Equal(150m, to.Balance);
+}
+```
+
+Остальные три проверки добавьте по образцу: отказ при нехватке средств, отказ
+при неположительной сумме, исключение при переводе больше остатка.
 
 ```bash
 dotnet test Practice07.slnx --nologo -v q

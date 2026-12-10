@@ -115,6 +115,21 @@ public class Order
 **Выполните:** добавьте `OrdersContext` с настройкой в `OnModelCreating`.
 
 ```csharp
+// src/CodeFirst/OrdersContext.cs
+using Microsoft.EntityFrameworkCore;
+
+namespace CodeFirst;
+
+public class OrdersContext : DbContext
+{
+    public OrdersContext(DbContextOptions<OrdersContext> options)
+        : base(options) { }
+
+    public DbSet<Order> Orders => Set<Order>();
+}
+
+```csharp
+// продолжение класса OrdersContext
 protected override void OnModelCreating(ModelBuilder model)
 {
     model.Entity<Order>()
@@ -190,6 +205,9 @@ public class OrderBook
 
 ```csharp
 // src/CodeFirst/Program.cs
+using CodeFirst;
+using Microsoft.EntityFrameworkCore;
+
 var options = new DbContextOptionsBuilder<OrdersContext>()
     .UseSqlite("Data Source=orders.db")
     .Options;
@@ -218,7 +236,8 @@ dotnet run --project src/CodeFirst
 итог Иванова: 722.00
 ```
 
-**Проверка:** в каталоге проекта появился файл `orders.db`; итог равен
+**Проверка:** файл `orders.db` появился в каталоге запуска (при запуске из корня
+решения это корень решения, а не `src/CodeFirst`); итог равен
 10 × 45.50 + 3 × 89.00 = 722.00, и это подтверждает, что данные дошли до базы и
 вернулись из неё.
 
@@ -265,6 +284,61 @@ ls -la orders.db
 провайдер `InMemory` даёт чистую базу на каждый тест.
 
 **Выполните:** создайте проект тестов, добавьте `InMemory` и напишите проверки.
+
+```bash
+dotnet new xunit -o tests/CodeFirst.Tests -f net10.0
+rm tests/CodeFirst.Tests/UnitTest1.cs
+dotnet add tests/CodeFirst.Tests package \
+    Microsoft.EntityFrameworkCore.InMemory --version 10.0.0
+dotnet add tests/CodeFirst.Tests reference src/CodeFirst
+dotnet sln Practice09.slnx add tests/CodeFirst.Tests/CodeFirst.Tests.csproj
+```
+
+```csharp
+// tests/CodeFirst.Tests/OrderBookTests.cs
+using CodeFirst;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace CodeFirst.Tests;
+
+public class OrderBookTests
+{
+    private static OrdersContext NewContext()
+    {
+        var options = new DbContextOptionsBuilder<OrdersContext>()
+            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+            .Options;
+        return new OrdersContext(options);
+    }
+
+    [Fact]
+    public void Added_order_is_stored()
+    {
+        using OrdersContext context = NewContext();
+        var book = new OrderBook(context);
+
+        book.Add("Иванов", "Ручка", 10, 45.50m);
+
+        Assert.Equal(1, book.Count());
+    }
+
+    [Fact]
+    public void Total_is_sum_of_quantity_times_price()
+    {
+        using OrdersContext context = NewContext();
+        var book = new OrderBook(context);
+        book.Add("Иванов", "Ручка", 10, 45.50m);
+        book.Add("Иванов", "Тетрадь", 3, 89.00m);
+
+        Assert.Equal(722.00m, book.TotalFor("Иванов"));
+    }
+}
+```
+
+Остальные проверки добавьте по образцу: итог для неизвестного покупателя равен
+нулю, неположительное количество отклоняется, `Total` заказа равен произведению
+цены и количества.
 
 ```csharp
 private static OrdersContext NewContext()
