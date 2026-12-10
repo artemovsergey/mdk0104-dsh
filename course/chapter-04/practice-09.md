@@ -74,9 +74,11 @@ src/CodeFirst/CodeFirst.csproj`, в файле проекта появляетс
 **Зачем:** модель — единственный источник схемы при Code First, поэтому от
 свойств зависит, какие столбцы появятся в таблице.
 
-**Выполните:** добавьте класс `Order` в проект.
+**Выполните:** добавьте класс `Order` в файл `src/CodeFirst/Order.cs`.
 
 ```csharp
+namespace CodeFirst;
+
 public class Order
 {
     public int Id { get; set; }
@@ -128,15 +130,16 @@ public class OrdersContext : DbContext
     public DbSet<Order> Orders => Set<Order>();
 
     protected override void OnModelCreating(ModelBuilder model)
-{
-    model.Entity<Order>()
-        .Property(order => order.Customer)
-        .HasMaxLength(80)
-        .IsRequired();
+    {
+        model.Entity<Order>()
+            .Property(order => order.Customer)
+            .HasMaxLength(80)
+            .IsRequired();
 
-    model.Entity<Order>()
-        .Property(order => order.Price)
-        .HasPrecision(10, 2);
+        model.Entity<Order>()
+            .Property(order => order.Price)
+            .HasPrecision(10, 2);
+    }
 }
 ```
 
@@ -164,6 +167,8 @@ public class OrdersContext : DbContext
 
 ```csharp
 // src/CodeFirst/OrderBook.cs
+namespace CodeFirst;
+
 public class OrderBook
 {
     private readonly OrdersContext _context;

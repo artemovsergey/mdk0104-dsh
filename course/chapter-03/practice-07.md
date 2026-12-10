@@ -385,8 +385,41 @@ public void Transfer_moves_money_between_accounts()
 }
 ```
 
-Остальные три проверки добавьте по образцу: отказ при нехватке средств, отказ
-при неположительной сумме, исключение при переводе больше остатка.
+Остальные четыре проверки добавьте по образцу — вместе с тремя выше их восемь:
+
+```csharp
+[Fact]
+public void Withdrawal_above_balance_is_refused()
+{
+    var account = new Account(100m);
+
+    Assert.False(account.TryWithdraw("касса", 200m));
+    Assert.Equal(100m, account.Balance);
+}
+
+[Fact]
+public void Transfer_above_balance_throws()
+{
+    var from = new Account(100m);
+    var to = new Account(0m);
+
+    Assert.Throws<InvalidOperationException>(
+        () => from.TransferTo(to, "перевод", 500m));
+}
+
+[Theory]
+[InlineData(0)]
+[InlineData(-50)]
+public void Non_positive_amount_is_refused(decimal amount)
+{
+    var account = new Account(100m);
+
+    Assert.False(account.TryWithdraw("касса", amount));
+    Assert.Equal(100m, account.Balance);
+}
+```
+
+Две проверки из `Theory` считаются двумя тестами, поэтому итог — восемь.
 
 ```bash
 dotnet test Practice07.slnx --nologo -v q

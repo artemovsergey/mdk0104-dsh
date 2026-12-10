@@ -727,8 +727,8 @@ FormatException: The input string '7,5' was not in a correct format.
 есть ведёт себя непредсказуемо для пользовательского ввода. Для ввода с
 клавиатуры берут `TryParse`.
 
-**Проверьте себя.** Что выведет `int.TryParse("", out int n) |> n`, и почему
-`TryParse` предпочтительнее `Parse` в консольной программе?
+**Проверьте себя.** Что вернёт `int.TryParse("", out int n)` и чему станет равно
+`n`; почему `TryParse` предпочтительнее `Parse` в консольной программе?
 
 #### 7. `null` как отдельное состояние значения, которое надо обработать заранее
 
@@ -1116,19 +1116,22 @@ dotnet run --project src/TypesPractice
 **Скриншот:** `assets/screenshots/1-p1/step-02.png` — фактический прогон команды
 `dotnet run --project src/TypesPractice` с той же строкой вывода.
 
-**Если пошло не так:** если вы написали `9 / 5` без `.0`, компилятор выполнит
-целочисленное деление и результат будет `68` вместо `97.88`; проверьте, что хотя
-бы одно слагаемое имеет тип `double`.
+**Если пошло не так:** если вы написали `celsius * (9 / 5) + 32` со скобками, деление
+выполнится по целым и результат будет `68.6` вместо `97.88`; проверьте, что
+умножение и деление идут без целочисленного шага.
 
 ##### Шаг 3. Разобрать цену из строки
 
 **Зачем:** цена приходит из поля ввода или из файла строкой, и формат записи
 бывает русским и английским.
 
-**Выполните:** добавьте функцию разбора и вызовите её.
+**Выполните:** добавьте функцию разбора и вызовите её. Директиву `using`
+поставьте первой строкой файла: после инструкций она даёт ошибку `CS1529`.
 
 ```csharp
+// первая строка файла Program.cs
 using System.Globalization;
+
 
 bool TryParsePrice(string text, out decimal price)
 {
@@ -1262,31 +1265,44 @@ OverflowException: Arithmetic operation resulted in an overflow.
 **Зачем:** тест фиксирует ожидаемое поведение и защищает от случайной правки
 формулы на следующем занятии.
 
-**Выполните:** создайте проект тестов, сослайтесь на основной проект и добавьте
-тест скидки.
+**Выполните:** вынесите `ApplyDiscount` из `Program.cs` в класс
+`Calculator` того же проекта, затем создайте проект тестов, сослайтесь на
+основной проект и напишите тест — тест должен вызывать код программы, а не
+повторять формулу у себя.
 
 ```bash
 dotnet new xunit -o tests/TypesPractice.Tests -f net10.0
+rm tests/TypesPractice.Tests/UnitTest1.cs
 dotnet add tests/TypesPractice.Tests reference src/TypesPractice
 dotnet sln TypesPractice.slnx add \
     tests/TypesPractice.Tests/TypesPractice.Tests.csproj
 ```
 
 ```csharp
-using Xunit;
+// src/TypesPractice/Calculator.cs
+namespace TypesPractice;
 
-public class ConversionsTests
+public static class Calculator
 {
-    static decimal ApplyDiscount(decimal price, int percent)
+    public static decimal ApplyDiscount(decimal price, int percent)
     {
         decimal factor = (100 - percent) / 100m;
         return Math.Round(price * factor, 2, MidpointRounding.AwayFromZero);
     }
+}
+```
 
+```csharp
+// tests/TypesPractice.Tests/CalculatorTests.cs
+using TypesPractice;
+using Xunit;
+
+public class CalculatorTests
+{
     [Fact]
     public void Discount_rounds_to_kopecks()
     {
-        Assert.Equal(1274.92m, ApplyDiscount(1499.90m, 15));
+        Assert.Equal(1274.92m, Calculator.ApplyDiscount(1499.90m, 15));
     }
 }
 ```
@@ -1306,7 +1322,8 @@ Duration: 33 ms - TypesPractice.Tests.dll (net10.0)
 перенесена, чтобы не выходить за 80 знаков.
 
 **Проверка:** строка `Passed!` содержит число пройденных тестов и ноль в поле
-`Failed`; код возврата команды равен 0.
+`Failed`; код возврата команды равен 0. Тест должен краснеть, если поменять
+формулу в `Calculator.ApplyDiscount`: иначе он проверяет сам себя, а не программу.
 
 **Скриншот:**
 
@@ -1378,7 +1395,7 @@ Duration: 33 ms - TypesPractice.Tests.dll (net10.0)
 - [Числовые преобразования](https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/builtin-types/numeric-conversions)
 - [Тип decimal](https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types)
 - [Обзор .NET SDK](https://learn.microsoft.com/ru-ru/dotnet/core/sdk)
-- Эталон: `solutions/practice-01/` — 10 тестов, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-01/`.
 
 <!-- PAGEBREAK -->
 ### Лекция 3. Условные выражения, циклы и структуры данных
@@ -1722,8 +1739,9 @@ InvalidOperationException: Collection was modified; enumeration operation may
 not execute.
 ```
 
-Перебор `foreach` работает по снимку состояния: изменение коллекции внутри
-цикла ломает перебор. Правильный способ — собрать элементы для удаления в
+Перебор `foreach` держит ссылку на коллекцию и внутренний счётчик версии:
+изменение коллекции внутри цикла меняет версию, и перебор прерывается
+исключением. Правильный способ — собрать элементы для удаления в
 отдельный список и удалить после цикла, либо переписать цикл на `for` с
 обратным порядком индексов.
 
@@ -2577,7 +2595,7 @@ printf 'Физика:9\nИстория: 5\n:4\nБез оценки\n\navg\nexit\
   — растущий список строк журнала.
 - [Числовые преобразования](https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/builtin-types/numeric-conversions)
   — `TryParse` и явные приведения.
-- Эталон: `solutions/practice-02/` — 13 тестов, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-02/`.
 
 <!-- PAGEBREAK -->
 ### Самостоятельная работа 5. Консольный калькулятор
@@ -2624,20 +2642,22 @@ dotnet sln Calculator.slnx add src/Calc/Calc.csproj
 dotnet run --project src/Calc
 ```
 
-**Ожидаемый вывод:**
+**Ожидаемый вывод:** шаблон печатает приветствие.
 
 ```text
-12 / 4 = 3
+Hello, World!
 ```
 
-**Проверка:** в консоли появилась строка с результатом деления, что означает:
-проект собирается, запускается и печатает ответ.
+**Проверка:** в консоли появилась строка `Hello, World!` — значит, проект
+собирается и запускается; сам калькулятор вы напишете в шагах 2–4, и тогда эта
+же команда напечатает ответ для выражения.
 
 **Скриншот:**
 
 ![Фактический прогон: калькулятор считает 12 / 4](../../course/chapter-01/assets/screenshots/1-s1/step-01.png)
 
-На снимке виден фактический вывод программы эталона для выражения `12 / 4`.
+На снимке виден фактический вывод уже готовой программы для выражения `12 / 4`;
+в шаге 1 вы увидите приветствие шаблона.
 
 **Если пошло не так:** `error CS5001: Program does not contain a static 'Main'`
 означает, что файл `Program.cs` пуст или в проекте нет ни одного файла с точкой
@@ -2780,14 +2800,16 @@ dotnet sln Calculator.slnx add tests/Calc.Tests/Calc.Tests.csproj
 dotnet test Calculator.slnx --nologo -v q
 ```
 
-**Ожидаемый вывод:**
+**Ожидаемый вывод:** число тестов зависит от того, сколько проверок вы
+напишете; в примере ниже их одна.
 
 ```text
-Passed!  - Failed:     0, Passed:    10, Skipped:     0, Total:    10,
-Duration: 122 ms - Calc.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1,
+Duration: 33 ms - Calc.Tests.dll (net10.0)
 ```
 
-В консоли итог печатается одной строкой, здесь она перенесена для читаемости.
+В консоли итог печатается одной строкой, здесь она перенесена для читаемости. В
+эталоне `solutions/selfwork-01` тестов десять, поэтому там `Passed: 10`.
 
 **Проверка:** в строке `Passed!` стоит ноль упавших тестов, а код возврата
 команды равен 0.
@@ -2859,7 +2881,7 @@ Duration: 122 ms - Calc.Tests.dll (net10.0)
 
 - [Операторы выбора](https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/selection-statements)
 - [Операторы итерации](https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/iteration-statements)
-- Эталон: `solutions/selfwork-01/` — 10 тестов, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/selfwork-01/`.
 
 <!-- PAGEBREAK -->
 ## Раздел 2. Объектно-ориентированное программирование
@@ -3127,15 +3149,44 @@ var items = new List<Product>
     new Notebook("Тетрадь 48 листов", 89.00m),
 };
 
-foreach (Product item in items)
+foreach (Product product in items)
 {
-    Console.WriteLine($"{item.Name}: налог {item.Tax():0.00}");
+    Console.WriteLine($"{product.Name}: налог {product.Tax():0.00}");
 }
 
-Product item = new Pen("Синяя ручка", 45.50m);
-if (item is Pen pen)
+Product chosen = new Pen("Синяя ручка", 45.50m);
+if (chosen is Pen pen)
 {
     Console.WriteLine($"это ручка: {pen.Name}");
+}
+
+public abstract class Product
+{
+    protected Product(string name, decimal price)
+    {
+        Name = name;
+        Price = price;
+    }
+
+    public string Name { get; }
+
+    public decimal Price { get; }
+
+    public abstract decimal Tax();
+}
+
+public sealed class Pen : Product
+{
+    public Pen(string name, decimal price) : base(name, price) { }
+
+    public override decimal Tax() => Price * 0.10m;
+}
+
+public sealed class Notebook : Product
+{
+    public Notebook(string name, decimal price) : base(name, price) { }
+
+    public override decimal Tax() => Price * 0.20m;
 }
 ```
 
@@ -3265,10 +3316,6 @@ public class Product
     }
 
     public string Name { get; }
-
-    public decimal Price { get; }
-
-    public override string ToString() => $"{Name}: {Price:0.00}";
 }
 ```
 
@@ -3708,7 +3755,7 @@ Actual value was -1.
 На снимке фактический прогон: товар создан с тремя проверенными значениями,
 две попытки с неверными данными отклонены конструктором.
 
-**Если пошло не так:** `CS0200` на строке `flour.Quantity = 999;` — это и есть
+**Если пошло не так:** `CS0272` на строке `flour.Quantity = 999;` — это и есть
 инкапсуляция: остаток меняют методы, а не присваивание. `CS1729` означает, что
 конструктор вызван не с тремя аргументами; `CS7036` — что пропущен один из них.
 
@@ -4362,7 +4409,7 @@ printf 'Мука;89,90;12\nСахар;0;5\nСоль;19;много\n;89,90;12\nМ
   — цена и копейки без погрешности.
 - [Коллекция List<T>](https://learn.microsoft.com/ru-ru/dotnet/api/system.collections.generic.list-1)
   — список товаров на складе.
-- Эталон: `solutions/practice-03/` — 18 проверок, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-03/`.
 
 <!-- PAGEBREAK -->
 ### Практическое занятие 8. Реализация наследования и виртуальных методов
@@ -4844,6 +4891,12 @@ public static class Fleet
             return null;
         }
 
+        if (kind != "грузовик" && (amount < 0 || amount > int.MaxValue))
+        {
+            error = $"для вида «{kind}» величина вне допустимого диапазона";
+            return null;
+        }
+
         try
         {
             return kind switch
@@ -5295,7 +5348,1044 @@ printf '%s\n' \
   — свойство только для чтения и проверка значения.
 - [Тип decimal](https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types)
   — деньги и километры без погрешности.
-- Эталон: `solutions/practice-04/` — 18 проверок, `dotnet test` зелёный.
+- Эталон решения есть у преподавателя: `solutions/practice-04/`.
+
+<!-- PAGEBREAK -->
+### Практическое занятие 9. Создание интерфейсов и абстрактных классов
+
+
+
+**Тема:** контракт `IPriceable`, абстрактный класс `Payment` с общим кодом,
+четыре реализации с разными комиссиями, полиморфный список, явная реализация
+интерфейса в классе вне иерархии и граница между интерфейсом и абстрактным
+классом на примере учёта платежей.
+**Аудитория:** группа ИБ-243, 3 курс, 5 семестр.
+**Время:** 2 часа.
+**Пререквизиты:** лекция 3 «Объектно-ориентированное программирование» —
+разделы 5 и 6: интерфейс, абстрактный класс, `abstract`, полиморфизм; практика
+4 — `base`, `virtual`, `override`, `sealed` и разбор строки методом
+`TryCreate`.
+
+#### Цель работы
+
+Написать консольную программу учёта платежей. В журнал попадают записи разных
+видов: наличные, карта, онлайн-платёж, перевод и задолженность. Программа
+считает сумму и комиссию по каждой записи, не зная заранее, какой класс за
+записью стоит. Один контракт `IPriceable` объединяет всё, что умеет называть
+цену, а абстрактный класс `Payment` хранит общее состояние и держит код,
+который иначе пришлось бы копировать в каждый вид платежа.
+
+#### Что должно получиться
+
+К концу занятия в вашем репозитории лежит решение `Practice05.slnx` с
+проектами `src/Payments` и `tests/Payments.Tests`; `dotnet test` заканчивается
+строкой `Passed!`, а на строки своего варианта программа печатает принятые
+записи, число отклонённых строк, сумму записей, сумму комиссий и итог к оплате.
+
+#### Теоретическая часть
+
+Оба механизма из лекции 3 отвечают на один вопрос: что общего у классов,
+которые нужно обрабатывать одинаково. Ответы у них разные уже в объявлении:
+`interface` перечисляет подписи, `abstract class` вместе с подписями приносит
+готовый код. Абстрактный класс `Payment` — это состояние и
+код: конструктор проверяет назначение и сумму, метод `Amount()` отдаёт сумму,
+`Total()` складывает её с комиссией, `Report()` печатает строку отчёта.
+Наследник добавляет только отличие — метод `Fee()` с формулой комиссии.
+
+Интерфейс `IPriceable` описывает одно обещание: у записи есть название `Title`
+и сумма `Amount()`. Ни полей, ни конструктора, ни готового `Total()` он не
+даёт — реализация пишет всё сама. Зато реализовать его может класс, который ни
+с `Payment`, ни с другими реализациями не связан: в шагах это `Debt`
+(задолженность), и он попадает в тот же список, что и платежи.
+
+| Вопрос | Интерфейс `IPriceable` | Абстрактный класс `Payment` |
+|---|---|---|
+| Что можно объявить | только подписи: свойство и метод | поля, проверки, конструктор, готовые методы |
+| Сколько у класса | сколько нужно | ровно один базовый класс |
+| Откуда общий код | ниоткуда, каждая реализация пишет сама | из базового класса: `Amount`, `Total`, `Report` |
+| Что обязан написать класс | `Title` и `Amount()` | `Fee()` |
+
+Отсюда правило выбора: нужен общий код и общее состояние — абстрактный класс;
+нужно, чтобы несвязанные классы одинаково отвечали на один вопрос, —
+интерфейс. В практике оба работают вместе: `Payment` реализует `IPriceable`,
+поэтому любой платёж одновременно и контракт, и наследник, а `Debt` берёт
+только контракт и повторяет проверку суммы своими руками.
+
+Явная реализация интерфейса нужна там, где имя члена контракта занято в самом
+классе. Интерфейс требует метод `Amount()`, а у `Debt` сумма лежит в свойстве
+`Amount`; объявить в одном классе и свойство, и метод с одним именем нельзя,
+компилятор отвечает `CS0102: The type 'Debt' already contains a definition for
+'Amount'`. Запись `decimal IPriceable.Amount() => Amount;` привязывает метод к
+интерфейсу, а не к классу. Через переменную типа `Debt` такого метода нет:
+вызов `debt.Amount()` даёт `CS1955: Non-invocable member 'Debt.Amount' cannot
+be used like a method`. Через переменную типа `IPriceable` метод виден и
+вызывается.
+
+#### Пошаговая реализация
+
+##### Шаг 1. Создать решение и консольный проект
+
+**Зачем:** решение связывает консольную программу учёта платежей и проект
+тестов, чтобы одна команда проверяла оба; каталог `src/Payments` даёт
+пространство имён `Payments` для контракта, базового класса и наследников.
+
+**Выполните:**
+
+```bash
+dotnet new sln -n Practice05
+dotnet new console -o src/Payments -f net10.0 --no-restore
+dotnet sln Practice05.slnx add src/Payments/Payments.csproj
+dotnet sln Practice05.slnx list
+```
+
+Ключ `--no-restore` откладывает восстановление пакетов до первой сборки,
+поэтому сообщения остаются короткими.
+
+**Ожидаемый вывод:**
+
+```text
+The template "Solution File" was created successfully.
+
+The template "Console App" was created successfully.
+
+Project `src/Payments/Payments.csproj` added to the solution.
+Project(s)
+----------
+src/Payments/Payments.csproj
+```
+
+**Проверка:** команда `dotnet sln Practice05.slnx list` печатает заголовок
+`Project(s)` и одну строку `src/Payments/Payments.csproj`; рядом с решением
+лежит файл `Practice05.slnx`, а не `Practice05.sln`.
+
+**Скриншот:**
+
+![Фактический прогон: создание решения и консольного проекта](../../course/chapter-02/assets/screenshots/2-p5/step-01.png)
+
+На снимке фактический вывод четырёх команд: шаблон решения, шаблон консольного
+приложения, строка о добавлении проекта и список проектов решения.
+
+**Если пошло не так:** `MSBUILD : error MSB1003` означает, что команда запущена
+в каталоге без файла решения; `NETSDK1045` — что установленный SDK старше
+платформы `net10.0`.
+
+##### Шаг 2. Объявить контракт IPriceable и абстрактный Payment с общим кодом
+
+**Зачем:** сумма и назначение есть у каждой записи журнала, и проверять их в
+каждом классе заново незачем. Контракт фиксирует, что запись умеет называть
+цену, а абстрактный класс прячет за собой хранение суммы, проверку входа и
+готовый отчёт, оставляя наследнику одну обязанность — формулу комиссии.
+
+**Выполните:** создайте файл `src/Payments/IPriceable.cs` с контрактом.
+
+```csharp
+namespace Payments;
+
+public interface IPriceable
+{
+    string Title { get; }
+
+    decimal Amount();
+}
+```
+
+**Выполните:** создайте файл `src/Payments/Payment.cs` с абстрактным классом.
+
+```csharp
+namespace Payments;
+
+public abstract class Payment : IPriceable
+{
+    private readonly decimal _amount;
+
+    protected Payment(string title, decimal amount)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            throw new ArgumentException(
+                "назначение платежа не может быть пустым", nameof(title));
+        }
+
+        if (amount <= 0m)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(amount), amount, "сумма должна быть больше нуля");
+        }
+
+        Title = title.Trim();
+        _amount = amount;
+    }
+
+    public string Title { get; }
+
+    public virtual string Kind => "платёж";
+
+    public decimal Amount() => _amount;
+
+    public abstract decimal Fee();
+
+    public decimal Total() => Amount() + Fee();
+
+    public virtual string Report()
+    {
+        return $"{Kind} «{Title}»: {Total():0.00}"
+            + $" (сумма {Amount():0.00}, комиссия {Fee():0.00})";
+    }
+
+    public override string ToString() => Report();
+}
+```
+
+Метод `Amount()` реализует член интерфейса неявно: класс объявляет его
+публичным, и компилятор сам связывает два объявления. Метод `Fee()` остаётся
+без тела, поэтому наследник обязан его написать, а класс с таким методом
+нельзя создать через `new`.
+
+**Выполните:** создайте файл `src/Payments/CashPayment.cs` с первой реализацией
+и замените `src/Payments/Program.cs`.
+
+```csharp
+namespace Payments;
+
+public sealed class CashPayment : Payment
+{
+    public CashPayment(string title, decimal amount)
+        : base(title, amount)
+    {
+    }
+
+    public override string Kind => "наличные";
+
+    public override decimal Fee() => 0m;
+}
+```
+
+```csharp
+using Payments;
+
+var cash = new CashPayment("Оплата обучения", 12000m);
+Console.WriteLine(cash.Report());
+Console.WriteLine($"к оплате: {cash.Total():0.00}");
+```
+
+```bash
+dotnet run --project src/Payments
+```
+
+**Ожидаемый вывод:**
+
+```text
+наличные «Оплата обучения»: 12000.00 (сумма 12000.00, комиссия 0.00)
+к оплате: 12000.00
+```
+
+**Проверка:** комиссия наличного платежа равна нулю, а вторая строка повторяет
+сумму первой: `Total()` сложил её с нулевой комиссией. Напишите в
+`Program.cs` строку `new Payment("Оплата обучения", 12000m)` и соберите
+проект: компилятор отвечает `CS0144: Cannot create an instance of the abstract
+type or interface 'Payment'`, то есть абстрактный класс напрямую не создаётся.
+
+**Скриншот:**
+
+![Фактический прогон: отчёт по наличному платежу](../../course/chapter-02/assets/screenshots/2-p5/step-02.png)
+
+На снимке фактический запуск после шага 2: одна строка отчёта с видом записи,
+назначением, суммой и нулевой комиссией, затем итог к оплате.
+
+**Если пошло не так:** `CS0534` про нереализованный `Fee()` означает, что в
+наследнике нет `override` для абстрактного метода базы; `CS0535` — что класс
+не реализовал член интерфейса; `CS7036` — что конструктор вызван не с двумя
+аргументами.
+
+##### Шаг 3. Добавить платежи картой и онлайн с разными комиссиями
+
+**Зачем:** комиссия — то, чем виды платежа отличаются, и живёт она в одном
+методе наследника. Онлайн-платёж отличается от карты одной надбавкой, поэтому
+считают его через `base.Fee()`, а не копией процента эквайринга: правка ставки
+останется в одном месте.
+
+**Выполните:** создайте файл `src/Payments/CardPayment.cs`.
+
+```csharp
+namespace Payments;
+
+public class CardPayment : Payment
+{
+    public const decimal AcquiringRate = 0.015m;
+
+    public CardPayment(string title, decimal amount)
+        : base(title, amount)
+    {
+    }
+
+    public override string Kind => "картой";
+
+    public override decimal Fee()
+    {
+        return Math.Round(Amount() * AcquiringRate, 2,
+            MidpointRounding.AwayFromZero);
+    }
+}
+```
+
+**Выполните:** создайте файл `src/Payments/OnlinePayment.cs` с наследником
+карточного платежа.
+
+```csharp
+namespace Payments;
+
+public sealed class OnlinePayment : CardPayment
+{
+    public const decimal ServiceFee = 20m;
+
+    public OnlinePayment(string title, decimal amount)
+        : base(title, amount)
+    {
+    }
+
+    public override string Kind => "онлайн";
+
+    public override decimal Fee() => base.Fee() + ServiceFee;
+}
+```
+
+**Выполните:** замените `src/Payments/Program.cs` на три платежа.
+
+```csharp
+using Payments;
+
+var cash = new CashPayment("Оплата обучения", 12000m);
+var card = new CardPayment("Учебники", 2450m);
+var online = new OnlinePayment("Доступ к курсу", 3990m);
+
+Console.WriteLine(cash.Report());
+Console.WriteLine(card.Report());
+Console.WriteLine(online.Report());
+```
+
+```bash
+dotnet run --project src/Payments
+```
+
+**Ожидаемый вывод:**
+
+```text
+наличные «Оплата обучения»: 12000.00 (сумма 12000.00, комиссия 0.00)
+картой «Учебники»: 2486.75 (сумма 2450.00, комиссия 36.75)
+онлайн «Доступ к курсу»: 4069.85 (сумма 3990.00, комиссия 79.85)
+```
+
+**Проверка:** посчитайте комиссию на бумаге: 2450 умножить на 0.015 даёт
+36.75, а 3990 на 0.015 даёт 59.85, к чему онлайн-платёж добавляет 20 рублей
+сбора. Три строки сошлись с расчётом, значит `Fee()` вызывается по
+фактическому типу объекта, а `base.Fee()` не потерялся.
+
+**Скриншот:**
+
+![Фактический прогон: три платежа с разной комиссией](../../course/chapter-02/assets/screenshots/2-p5/step-03.png)
+
+На снимке фактический прогон трёх платежей: у наличного комиссии нет, у
+карточного она равна проценту эквайринга, у онлайн-платежа к нему добавлен
+сервисный сбор.
+
+**Если пошло не так:** если онлайн-платёж стоит столько же, сколько карточный,
+в `OnlinePayment` потерян вызов `base.Fee()`; `CS0509` про `sealed` означает,
+что слово попало в объявление `CardPayment`, а не `OnlinePayment`; нулевая
+комиссия у карты говорит, что `Fee()` в наследнике не переопределён.
+
+##### Шаг 4. Сложить платежи в полиморфный список и посчитать итог
+
+**Зачем:** журнал за день — это несколько платежей сразу, и отчёт не должен
+превращаться в цепочку `if` по типу. Список `List<Payment>` и один цикл
+вызывают `Report()`, а работают по фактическому типу: строку отчёта и комиссию
+каждый вид задаёт сам.
+
+**Выполните:** создайте файл `src/Payments/TransferPayment.cs` с четвёртым
+видом платежа. Комиссия перевода — процент от суммы, но не меньше тридцати
+рублей, поэтому в формуле стоит `Math.Max`.
+
+```csharp
+namespace Payments;
+
+public sealed class TransferPayment : Payment
+{
+    public const decimal TransferRate = 0.01m;
+    public const decimal MinimumFee = 30m;
+
+    public TransferPayment(string title, decimal amount)
+        : base(title, amount)
+    {
+    }
+
+    public override string Kind => "переводом";
+
+    public override decimal Fee()
+    {
+        decimal percent = Math.Round(Amount() * TransferRate, 2,
+            MidpointRounding.AwayFromZero);
+        return Math.Max(MinimumFee, percent);
+    }
+}
+```
+
+**Выполните:** замените `src/Payments/Program.cs` на список четырёх платежей.
+
+```csharp
+using Payments;
+
+var payments = new List<Payment>
+{
+    new CashPayment("Оплата обучения", 12000m),
+    new CardPayment("Учебники", 2450m),
+    new OnlinePayment("Доступ к курсу", 3990m),
+    new TransferPayment("Оплата общежития", 1500m),
+};
+
+foreach (Payment payment in payments)
+{
+    Console.WriteLine(payment.Report());
+}
+
+Console.WriteLine($"без комиссии: {payments.Sum(p => p.Amount()):0.00}");
+Console.WriteLine($"к оплате: {payments.Sum(p => p.Total()):0.00}");
+
+foreach (Payment payment in payments)
+{
+    if (payment is OnlinePayment online)
+    {
+        Console.WriteLine($"онлайн «{online.Title}»: сервисный сбор 20.00");
+    }
+}
+```
+
+```bash
+dotnet run --project src/Payments
+```
+
+**Ожидаемый вывод:**
+
+```text
+наличные «Оплата обучения»: 12000.00 (сумма 12000.00, комиссия 0.00)
+картой «Учебники»: 2486.75 (сумма 2450.00, комиссия 36.75)
+онлайн «Доступ к курсу»: 4069.85 (сумма 3990.00, комиссия 79.85)
+переводом «Оплата общежития»: 1530.00 (сумма 1500.00, комиссия 30.00)
+без комиссии: 19940.00
+к оплате: 20086.60
+онлайн «Доступ к курсу»: сервисный сбор 20.00
+```
+
+**Проверка:** сложите суммы столбиком — 12000, 2450, 3990 и 1500 дают 19940,
+а комиссии 36.75, 79.85 и 30 дают 146.60; итог 20086.60 совпадает со строкой
+консоли. Строка о сервисном сборе появилась один раз, потому что условие
+`payment is OnlinePayment online` истинно только на онлайн-платеже.
+
+**Скриншот:**
+
+![Фактический прогон: четыре платежа и итог по списку](../../course/chapter-02/assets/screenshots/2-p5/step-04.png)
+
+На снимке фактический прогон по списку: четыре строки отчёта, сумма без
+комиссии, итог к оплате и проверка типа через `is`.
+
+**Если пошло не так:** `CS0246` про тип `TransferPayment` означает, что файл
+ещё не создан; если каждая строка начинается со слова `платёж`, в наследниках
+у свойства `Kind` потерян `override`; если строка о сборе отсутствует, условие
+`is` называет другой тип или стоит вне цикла.
+
+##### Шаг 5. Реализовать контракт явно в классе вне иерархии
+
+**Зачем:** задолженность тоже называет цену, но ни платёжной комиссии, ни вида
+у неё нет, поэтому наследовать `Payment` ей незачем. Класс `Debt` берёт только
+контракт `IPriceable` и благодаря этому попадает в один список с платежами;
+именно здесь интерфейс показывает то, чего абстрактный класс дать не может.
+
+**Выполните:** создайте файл `src/Payments/Debt.cs`. Сумма хранится в
+свойстве `Amount`, а член интерфейса реализован явно, поэтому класс обходится
+без второго члена с тем же именем.
+
+```csharp
+namespace Payments;
+
+public sealed class Debt : IPriceable
+{
+    public Debt(string title, decimal amount)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            throw new ArgumentException(
+                "назначение долга не может быть пустым", nameof(title));
+        }
+
+        if (amount <= 0m)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(amount), amount, "сумма долга должна быть больше нуля");
+        }
+
+        Title = title.Trim();
+        Amount = amount;
+    }
+
+    public string Title { get; }
+
+    public decimal Amount { get; }
+
+    decimal IPriceable.Amount() => Amount;
+}
+```
+
+Проверка суммы у `Debt` повторена, потому что интерфейс не даёт ни
+конструктора, ни общего кода: это и есть цена независимости от `Payment`.
+
+**Выполните:** замените `src/Payments/Program.cs` на общий список записей.
+
+```csharp
+using Payments;
+
+var ledger = new List<IPriceable>
+{
+    new CashPayment("Оплата обучения", 12000m),
+    new CardPayment("Учебники", 2450m),
+    new OnlinePayment("Доступ к курсу", 3990m),
+    new TransferPayment("Оплата общежития", 1500m),
+    new Debt("Задолженность по общежитию", 3200m),
+};
+
+foreach (IPriceable item in ledger)
+{
+    string line = $"{item.Title}: {item.Amount():0.00}";
+    if (item is Payment payment)
+    {
+        line += $" + комиссия {payment.Fee():0.00}";
+    }
+
+    Console.WriteLine(line);
+}
+
+Console.WriteLine($"записей: {ledger.Count}");
+Console.WriteLine($"сумма записей: {ledger.Sum(i => i.Amount()):0.00}");
+```
+
+```bash
+dotnet run --project src/Payments
+```
+
+**Ожидаемый вывод:**
+
+```text
+Оплата обучения: 12000.00 + комиссия 0.00
+Учебники: 2450.00 + комиссия 36.75
+Доступ к курсу: 3990.00 + комиссия 79.85
+Оплата общежития: 1500.00 + комиссия 30.00
+Задолженность по общежитию: 3200.00
+записей: 5
+сумма записей: 23140.00
+```
+
+**Проверка:** у задолженности нет пометки о комиссии, потому что `Debt` не
+наследник `Payment`; сумма 23140 равна 19940 плюс 3200. Убедитесь, что метод
+виден только через контракт: допишите в конец `Program.cs` две строки —
+`var debt = new Debt("Иванов", 3200m);` и `Console.WriteLine(debt.Amount());`.
+Сборка падает с `CS1955: Non-invocable member 'Debt.Amount' cannot be used like
+a method`, а вызов `((IPriceable)debt).Amount()` работает.
+
+**Скриншот:**
+
+![Фактический прогон: платёж и долг в одном списке](../../course/chapter-02/assets/screenshots/2-p5/step-05.png)
+
+На снимке фактический прогон общего списка: четыре платежа с комиссией,
+задолженность без комиссии, число записей и их сумма.
+
+**Если пошло не так:** `CS0535` про член `IPriceable.Amount()` означает, что
+метод интерфейса не объявлен вовсе; `CS0102` — что рядом со свойством `Amount`
+в `Debt` появился метод с тем же именем; если долг попал в список с комиссией,
+в условии `is Payment` стоит другой тип.
+
+##### Шаг 6. Разобрать строки журнала и напечатать сводку
+
+**Зачем:** записи приходят строками из файла или из консоли, и выбор класса по
+виду записи должен жить в одном месте. Метод `TryCreate` возвращает контракт
+`IPriceable`, поэтому вызывающему коду не важно, платёж перед ним или долг, а
+неверную строку он отдаёт вместе с причиной отказа.
+
+**Выполните:** создайте файл `src/Payments/Ledger.cs`.
+
+```csharp
+using System.Globalization;
+
+namespace Payments;
+
+public static class Ledger
+{
+    public static IPriceable? TryCreate(string? line, out string error)
+    {
+        error = string.Empty;
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            error = "пустая строка";
+            return null;
+        }
+
+        string[] parts = line.Split(';');
+        if (parts.Length != 3)
+        {
+            error = "нужно ровно три поля через точку с запятой";
+            return null;
+        }
+
+        string kind = parts[0].Trim().ToLowerInvariant();
+        string title = parts[1].Trim();
+        string sumText = parts[2].Trim();
+
+        decimal sum = 0m;
+        bool parsed = decimal.TryParse(sumText.Replace(',', '.'),
+            NumberStyles.Number, CultureInfo.InvariantCulture, out sum);
+        if (!parsed)
+        {
+            error = $"сумма не разобрана: «{sumText}»";
+            return null;
+        }
+
+        try
+        {
+            return kind switch
+            {
+                "наличные" => new CashPayment(title, sum),
+                "карта" => new CardPayment(title, sum),
+                "онлайн" => new OnlinePayment(title, sum),
+                "перевод" => new TransferPayment(title, sum),
+                "долг" => new Debt(title, sum),
+                _ => throw new ArgumentException(
+                    $"неизвестный вид записи: «{kind}»", nameof(kind)),
+            };
+        }
+        catch (ArgumentException problem)
+        {
+            error = problem.Message.Split('\n')[0].Trim();
+            return null;
+        }
+    }
+}
+```
+
+Выражение `switch` выбирает класс по названию вида, ветвь `_` отвечает за
+неизвестное слово. Проверки конструкторов не отброшены: их исключения ловит
+`catch` вокруг выбора, поэтому наружу уходит только текст причины.
+
+**Выполните:** замените `src/Payments/Program.cs` на чтение строк до пустой
+строки.
+
+```csharp
+using Payments;
+
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+Console.WriteLine("Записи в формате «вид;назначение;сумма», "
+    + "пустая строка завершает ввод.");
+
+var ledger = new List<IPriceable>();
+int rejected = 0;
+
+while (true)
+{
+    string? line = Console.ReadLine();
+    if (string.IsNullOrWhiteSpace(line))
+    {
+        break;
+    }
+
+    IPriceable? item = Ledger.TryCreate(line, out string error);
+    if (item is null)
+    {
+        rejected++;
+        Console.WriteLine($"отклонено: {line} — {error}");
+        continue;
+    }
+
+    ledger.Add(item);
+    Console.WriteLine($"принято: {item.Title}: {item.Amount():0.00}");
+}
+
+decimal sum = ledger.Sum(item => item.Amount());
+decimal fees = ledger.OfType<Payment>().Sum(payment => payment.Fee());
+Console.WriteLine($"записей: {ledger.Count}, отклонено: {rejected}");
+Console.WriteLine($"сумма записей: {sum:0.00}");
+Console.WriteLine($"комиссии: {fees:0.00}");
+Console.WriteLine($"к оплате: {sum + fees:0.00}");
+```
+
+**Выполните:** запустите программу на семи строках, две из которых испорчены
+по-разному.
+
+```bash
+printf '%s\n' \
+    'наличные;Оплата обучения;12000' \
+    'карта;Учебники;2450' \
+    'онлайн;Доступ к курсу;3990' \
+    'перевод;Оплата общежития;1500' \
+    'долг;Задолженность по общежитию;3200' \
+    'чек;Оплата кружка;700' \
+    'карта;Учебники;2,4,5' \
+    '' \
+    | dotnet run --project src/Payments
+```
+
+**Ожидаемый вывод:**
+
+```text
+Записи в формате «вид;назначение;сумма», пустая строка завершает ввод.
+принято: Оплата обучения: 12000.00
+принято: Учебники: 2450.00
+принято: Доступ к курсу: 3990.00
+принято: Оплата общежития: 1500.00
+принято: Задолженность по общежитию: 3200.00
+отклонено: чек;Оплата кружка;700 — неизвестный вид записи:
+«чек» (Parameter 'kind')
+отклонено: карта;Учебники;2,4,5 — сумма не разобрана: «2,4,5»
+записей: 5, отклонено: 2
+сумма записей: 23140.00
+комиссии: 146.60
+к оплате: 23286.60
+```
+
+Длинная строка отказа в консоли печатается целиком; в блоке выше она
+перенесена, чтобы уложиться в 80 знаков.
+
+**Проверка:** приняты пять строк, у двух отказов разные причины: неизвестное
+слово `чек` и текст `2,4,5` вместо числа. Код возврата команды равен нулю, слов
+`Unhandled exception` в выводе нет, а сумма 23286.60 равна 23140 плюс комиссии
+146.60.
+
+**Скриншот:**
+
+![Фактический прогон: две испорченные строки отклонены](../../course/chapter-02/assets/screenshots/2-p5/step-06.png)
+
+На снимке фактический запуск журнала: пять записей приняты, строки с
+неизвестным видом и с неверной суммой отклонены, в конце напечатана сводка.
+
+**Если пошло не так:** если отрицательная сумма валит программу, `catch` вокруг
+выбора класса не ловит `ArgumentException`; если отказ печатается в две строки,
+в `error` попало всё сообщение исключения, а не первая строка после `Split`.
+Строка `ledger.OfType<Debt>().Sum(item => item.Amount())` не собирается и даёт
+`CS1955`: через переменную типа `Debt` метод интерфейса не виден, для долга
+нужно свойство `Amount`.
+
+##### Шаг 7. Написать тесты и прогнать их
+
+**Зачем:** тест фиксирует формулы комиссий и правила отказа, чтобы правка
+ставки не превратила расчёт в догадку, а решения про `abstract`, интерфейс и
+явную реализацию не поехали при следующей правке классов.
+
+**Выполните:** создайте проект тестов, свяжите его с программой, добавьте в
+решение и удалите шаблонный файл.
+
+```bash
+dotnet new xunit -o tests/Payments.Tests -f net10.0 --no-restore
+dotnet add tests/Payments.Tests reference src/Payments
+dotnet sln Practice05.slnx add tests/Payments.Tests/Payments.Tests.csproj
+rm tests/Payments.Tests/UnitTest1.cs
+```
+
+**Ожидаемый вывод:**
+
+```text
+The template "xUnit Test Project" was created successfully.
+
+Reference `..\..\src\Payments\Payments.csproj` added to the project.
+Project `tests/Payments.Tests/Payments.Tests.csproj` added to the solution.
+```
+
+**Выполните:** создайте файл `tests/Payments.Tests/PaymentsTests.cs` с
+проверками комиссий, контракта и разбора строки.
+
+```csharp
+using Payments;
+
+namespace Payments.Tests;
+
+public class PaymentsTests
+{
+    [Fact]
+    public void Cash_has_no_fee()
+    {
+        var cash = new CashPayment("Оплата обучения", 12000m);
+
+        Assert.Equal(0m, cash.Fee());
+        Assert.Equal(12000m, cash.Total());
+    }
+
+    [Fact]
+    public void Card_fee_is_acquiring_percent()
+    {
+        var card = new CardPayment("Учебники", 2450m);
+
+        Assert.Equal(36.75m, card.Fee());
+    }
+
+    [Fact]
+    public void Card_fee_rounds_to_kopecks()
+    {
+        var card = new CardPayment("Учебники", 1999.90m);
+
+        Assert.Equal(30.00m, card.Fee());
+    }
+
+    [Fact]
+    public void Online_fee_adds_service_fee_to_card_fee()
+    {
+        var online = new OnlinePayment("Доступ к курсу", 3990m);
+
+        Assert.Equal(79.85m, online.Fee());
+    }
+
+    [Fact]
+    public void Transfer_fee_uses_percent_above_minimum()
+    {
+        var transfer = new TransferPayment("Оплата общежития", 5000m);
+
+        Assert.Equal(50.00m, transfer.Fee());
+    }
+
+    [Fact]
+    public void Transfer_fee_keeps_minimum_for_small_sum()
+    {
+        var transfer = new TransferPayment("Оплата общежития", 1500m);
+
+        Assert.Equal(30.00m, transfer.Fee());
+    }
+
+    [Fact]
+    public void Total_is_amount_plus_fee()
+    {
+        var card = new CardPayment("Учебники", 2450m);
+
+        Assert.Equal(2486.75m, card.Total());
+    }
+
+    [Fact]
+    public void Report_uses_kind_of_actual_type()
+    {
+        var transfer = new TransferPayment("Оплата общежития", 1500m);
+
+        Assert.Equal(
+            "переводом «Оплата общежития»: 1530.00 "
+            + "(сумма 1500.00, комиссия 30.00)",
+            transfer.Report());
+    }
+
+    [Fact]
+    public void List_of_payments_is_total_of_actual_types()
+    {
+        var payments = new List<Payment>
+        {
+            new CashPayment("Оплата обучения", 12000m),
+            new CardPayment("Учебники", 2450m),
+            new OnlinePayment("Доступ к курсу", 3990m),
+            new TransferPayment("Оплата общежития", 1500m),
+        };
+
+        Assert.Equal(20086.60m, payments.Sum(payment => payment.Total()));
+    }
+
+    [Fact]
+    public void Contract_is_visible_through_interface()
+    {
+        IPriceable item = new CardPayment("Учебники", 2450m);
+
+        Assert.Equal("Учебники", item.Title);
+        Assert.Equal(2450m, item.Amount());
+        Assert.IsType<CardPayment>(item);
+    }
+
+    [Fact]
+    public void Debt_is_priceable_without_inheriting_payment()
+    {
+        IPriceable item = new Debt("Задолженность по общежитию", 3200m);
+
+        Assert.Equal(3200m, item.Amount());
+        Assert.IsType<Debt>(item);
+        Assert.False(item is Payment);
+    }
+
+    [Fact]
+    public void Abstract_payment_rejects_empty_title()
+    {
+        Assert.Throws<ArgumentException>(
+            () => new CashPayment("   ", 12000m));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-250)]
+    public void Abstract_payment_rejects_bad_amount(decimal amount)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new CardPayment("Учебники", amount));
+    }
+
+    [Fact]
+    public void Debt_rejects_bad_amount()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new Debt("Задолженность по общежитию", 0m));
+    }
+
+    [Fact]
+    public void TryCreate_builds_card_from_line()
+    {
+        IPriceable? item = Ledger.TryCreate(
+            "карта;Учебники;2450", out string error);
+
+        Assert.NotNull(item);
+        Assert.Equal(string.Empty, error);
+        Assert.IsType<CardPayment>(item);
+        Assert.Equal(2450m, item!.Amount());
+    }
+
+    [Fact]
+    public void TryCreate_builds_debt_from_line()
+    {
+        IPriceable? item = Ledger.TryCreate(
+            "долг;Задолженность по общежитию;3200", out _);
+
+        Assert.NotNull(item);
+        Assert.IsType<Debt>(item);
+    }
+
+    [Fact]
+    public void TryCreate_parses_comma_sum()
+    {
+        IPriceable? item = Ledger.TryCreate(
+            "онлайн;Доступ к курсу;3990,50", out _);
+
+        Assert.NotNull(item);
+        Assert.Equal(3990.50m, item!.Amount());
+    }
+
+    [Theory]
+    [InlineData("чек;Оплата кружка;700")]
+    [InlineData("карта;Учебники;2,4,5")]
+    [InlineData("карта;Учебники")]
+    [InlineData("долг;;100")]
+    [InlineData("наличные;Оплата обучения;-5")]
+    public void TryCreate_reports_bad_line(string line)
+    {
+        IPriceable? item = Ledger.TryCreate(line, out string error);
+
+        Assert.Null(item);
+        Assert.NotEmpty(error);
+    }
+}
+```
+
+Шаблон `net10.0` подключает пространство `Xunit` глобально, поэтому `[Fact]`,
+`[Theory]` и `Assert` видны без отдельной директивы.
+
+```bash
+dotnet test Practice05.slnx --nologo -v q
+```
+
+**Ожидаемый вывод:**
+
+```text
+Passed!  - Failed:     0, Passed:    23, Skipped:     0, Total:    23,
+Duration: 163 ms - Payments.Tests.dll (net10.0)
+```
+
+В консоли итоговая строка печатается одной строкой; здесь она перенесена, чтобы
+не выходить за 80 знаков. Число миллисекунд зависит от запуска.
+
+**Проверка:** в строке `Passed!` стоит `Failed: 0` и `Passed: 23`, а код
+возврата команды равен нулю. Двадцать три проверки складываются из восемнадцати
+методов: у двух теорий два и пять случаев, шестнадцать одиночных методов
+проверяют по одному правилу.
+
+**Скриншот:**
+
+![Фактический прогон: тесты эталона зелёные](../../course/chapter-02/assets/screenshots/2-p5/step-07.png)
+
+На снимке фактический вывод `dotnet test` для решения практики: одна тестовая
+сборка, двадцать три пройденные проверки, ноль упавших.
+
+**Если пошло не так:** `CS0246` про тип `IPriceable` означает, что не выполнена
+команда `dotnet add tests/Payments.Tests reference src/Payments`; проверка
+`Assert.Equal(36.75m, card.Fee())` не собирается, если у литерала потерян
+суффикс `m`; красный тест на явной реализации говорит, что `Debt` получил
+публичный метод вместо реализации через интерфейс.
+
+#### Варианты заданий
+
+Контракт во всех вариантах один: строки `вид;назначение;сумма`, где вид —
+`наличные`, `карта`, `онлайн`, `перевод` или `долг`; сумма больше нуля; ставки
+те же, что в шагах: 1.5 процента у карты, плюс 20 рублей у онлайна, 1 процент
+у перевода, но не меньше 30 рублей, ноль у наличных и у долга. Меняются
+предметная область и набор строк. Столбец «Ожидаемый результат» показывает три
+числа из сводки: принятые записи, отклонённые строки и итог к оплате.
+
+| № | Данные и предметная область | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Стройматериалы на объект: `наличные;Оплата бетона;45000`, `карта;Оплата арматуры;18000`, `перевод;Оплата доставки;7000`, `чек;Оплата песка;3000` | записей 3, отклонено 1, к оплате 70340.00 |
+| 2 | Оплата обучения: `наличные;Оплата семестра;62000`, `онлайн;Оплата общежития;8500`, `карта;Продление библиотеки;300` | записей 3, отклонено 0, к оплате 70952.00 |
+| 3 | Медицинский центр: `карта;Приём терапевта;1800`, `онлайн;Анализы крови;3400`, `наличные;Справка для работы;500`, `карта;;1200` | записей 3, отклонено 1, к оплате 5798.00 |
+| 4 | Детский сад: `наличные;Питание за март;3200`, `перевод;Охрана территории;2400`, `онлайн;Кружок рисования;1600`, `долг;Задолженность по питанию;1200` | записей 4, отклонено 0, к оплате 8474.00 |
+| 5 | Автосервис: `карта;Ремонт тормозов;12500`, `наличные;Замена масла;3400`, `перевод;Шиномонтаж;1800`, `карта;Ремонт двигателя;сорок` | записей 3, отклонено 1, к оплате 17917.50 |
+| 6 | Аренда квартиры: `наличные;Аренда за декабрь;35000`, `онлайн;Коммунальные услуги;5400`, `долг;Задолженность за ноябрь;3500`, `карта;Аренда за январь;35000` | записей 4, отклонено 0, к оплате 79526.00 |
+| 7 | Библиотека: `наличные;Штраф за просрочку;150`, `карта;Читательский взнос;400`, `перевод;Копирование документов;1200`, `онлайн;Дистанционный доступ;900` | записей 4, отклонено 0, к оплате 2719.50 |
+| 8 | Спортивная секция: `онлайн;Годовой абонемент;24000`, `наличные;Аренда инвентаря;1500`, `долг;Задолженность за секцию;2000`, `аренда;Разовое занятие;500` | записей 3, отклонено 1, к оплате 27880.00 |
+| 9 | Химчистка: `карта;Чистка пуховика;2100`, `наличные;Чистка ковра;1300`, `перевод;Срочная чистка;4500`, `онлайн;Чистка костюма;1800` | записей 4, отклонено 0, к оплате 9823.50 |
+| 10 | Столовая: `наличные;Обеды за неделю;2800`, `карта;Банкет;15600`, `онлайн;Доставка кофе;1350`, `карта;Обеды за день;99,9` | записей 4, отклонено 0, к оплате 20125.65 |
+| 11 | Ремонт техники: `карта;Замена экрана;7400`, `наличные;Чистка ноутбука;1200`, `перевод;Установка программы;5600`, `онлайн;Диагностика;900`, `долг;Задолженность по ремонту;-1500` | записей 4, отклонено 1, к оплате 15300.50 |
+| 12 | Связь и интернет: `онлайн;Домашний интернет;850`, `карта;Сотовая связь;600`, `наличные;Пополнение счёта;300`, `перевод;Оплата телевидения;1200` | записей 4, отклонено 0, к оплате 3021.75 |
+| 13 | Детский лагерь: `перевод;Путёвка в лагерь;28000`, `онлайн;Экскурсия;2400`, `наличные;Сувениры;900`, `карта;Питание;4000` | записей 4, отклонено 0, к оплате 35696.00 |
+| 14 | Пункт выдачи заказов: `наличные;Выкуп посылки;2300`, `карта;Выкуп посылки;4700`, `онлайн;Доставка курьером;600`, `долг;Задолженность за хранение;350`, `карта;Доставка до двери;8,5,0` | записей 4, отклонено 1, к оплате 8049.50 |
+| 15 | Коммунальные платежи ТСЖ: `наличные;Взнос на капремонт;4500`, `карта;Взнос на содержание;6200`, `онлайн;Взнос на охрану;1100`, `перевод;Пени за просрочку;3800`, `долг;Задолженность за отопление;5600` | записей 5, отклонено 0, к оплате 21367.50 |
+
+Приёмочный критерий варианта: программа, запущенная на строках своего
+варианта, печатает те же числа, что в столбце «Ожидаемый результат», а команда
+`dotnet test Practice05.slnx --nologo -v q` остаётся зелёной.
+
+#### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, `dotnet run` запускается | 10 |
+| Контракт `IPriceable` объявлен интерфейсом и реализован двумя способами | 15 |
+| Абстрактный класс `Payment` хранит общее состояние, проверяет его и требует `Fee()` | 20 |
+| Четыре вида платежа считают комиссию по своим правилам, `OnlinePayment` надстраивает `base.Fee()` | 15 |
+| Список `List<IPriceable>` смешивает платежи и долг, сводка считается без ветвления по типу | 15 |
+| `Debt` реализует интерфейс явно, метод виден только через `IPriceable` | 10 |
+| `Ledger.TryCreate` строит запись по виду строки и возвращает причину отказа | 10 |
+| Тесты добавлены, `dotnet test` зелёный | 5 |
+
+#### Контрольные вопросы
+
+1. Почему `Total()` и `Report()` объявлены в абстрактном классе, а в интерфейсе
+   `IPriceable` их нет?
+2. Что нужно добавить в `Debt`, чтобы обойтись без явной реализации
+   интерфейса, и чем за это придётся заплатить?
+3. Почему `Fee()` в `Payment` объявлен абстрактным, а `Kind` — виртуальным
+   свойством с реализацией по умолчанию?
+4. Что напечатает `Report()` для онлайн-платежа, если в `OnlinePayment`
+   заменить `base.Fee() + ServiceFee` на `ServiceFee`?
+5. Зачем `Ledger.TryCreate` возвращает `IPriceable`, а не `Payment`?
+
+#### Требования к репозиторию
+
+- Проекты `src/Payments` и `tests/Payments.Tests` в решении `Practice05.slnx`.
+- `dotnet build` и `dotnet test` проходят без ошибок.
+- В `README.md` указаны номер варианта и команда запуска.
+- Сообщения об отказах написаны по-русски: тот, кто вводит строки, понимает
+  причину без чтения кода.
+
+#### Материалы
+
+- [Интерфейсы в C#](https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/types/interfaces)
+  — контракт, неявная и явная реализация члена интерфейса.
+- [Объектно-ориентированное программирование в C#](https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/object-oriented/)
+  — абстрактный класс и полиморфизм.
+- [Наследование в C#](https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/object-oriented/inheritance)
+  — `abstract` и `override` в производных классах.
+- [Свойства в C#](https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/classes-and-structs/properties)
+  — свойство только для чтения и проверка значения.
+- Эталон решения есть у преподавателя: `solutions/practice-05/`.
 
 <!-- PAGEBREAK -->
 ## Раздел 3. Многопоточность и асинхронность
@@ -5651,6 +6741,2543 @@ AggregateException: загрузка не удалась
 - [Сценарии асинхронного программирования](https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/async-scenarios)
 - Эталон предыдущего раздела: `solutions/practice-05/`
 
+#### Презентация к занятию 3-l4
+
+
+МДК 01.04 Системное программирование · занятие 3-l4 · 2 часа
+
+<!-- notes: Приветствие, связь с практикой 5: там были интерфейсы, теперь работа во времени. Время 1 минута. -->
+
+---
+
+##### Поток — последовательность команд внутри процесса
+
+- У процесса общая память и общие ресурсы
+- У потока свой стек и свой счётчик команд
+- Потоки выполняются одновременно на разных ядрах
+- Общее изменяемое состояние — источник ошибок
+
+<!-- notes: Спросить, почему окно программы «замирает» на восемь секунд. Время 3 минуты. -->
+
+---
+
+##### Без `Join` программа завершится раньше потока
+
+```csharp
+var watch = Stopwatch.StartNew();
+await LoadAsync("файл 1", 300);
+await LoadAsync("файл 2", 100);
+Console.WriteLine(watch.ElapsedMilliseconds);
+
+watch.Restart();
+await Task.WhenAll(LoadAsync("файл 1", 300),
+    LoadAsync("файл 2", 100));
+Console.WriteLine(watch.ElapsedMilliseconds);
+```
+
+<!-- notes: Показать результат без Join: ноль в консоли. Время 4 минуты. -->
+
+---
+
+##### Гонка данных даёт невоспроизводимый результат
+
+```text
+без синхронизации: 1640748
+ожидали: 2000000
+```
+
+- `counter++` состоит из трёх шагов
+- Второй поток читает значение между чтением и записью первого
+- Ответ меняется от запуска к запуску
+- Это признак незащищённого общего состояния
+
+<!-- notes: Подчеркнуть: неверное число каждый раз разное. Время 5 минут. -->
+
+---
+
+##### Замок выстраивает потоки в очередь
+
+- `lock` захватывает объект-замок и снимает при выходе из блока
+- `Interlocked` выполняет атомарную операцию без замка
+- Замок — отдельный `private object`, не `this` и не строка
+- Проверка и изменение связанных величин — в одном `lock`
+
+<!-- notes: Показать класс Account: десять задач снимают по 100 с тысячи, остаток ноль. Время 4 минуты. -->
+
+---
+
+##### `Task` дешевле потока: работу выполняет пул
+
+- `Task.Run` ставит работу в пул потоков
+- `Task.WhenAll` ждёт набор задач
+- `WaitAll` блокирует текущий поток, в новом коде его избегают
+- Пул не бесконечен: заняв его ожиданием, получим голодание
+
+<!-- notes: Объяснить, почему пул экономнее создания потока на каждую мелочь. Время 3 минуты. -->
+
+---
+
+##### `await` не занимает поток
+
+```csharp
+await LoadAsync("файл 1", 300);
+await LoadAsync("файл 2", 100);
+Console.WriteLine("последовательно: около 436 мс");
+
+await Task.WhenAll(LoadAsync("файл 1", 300), LoadAsync("файл 2", 100));
+Console.WriteLine("параллельно: около 301 мс");
+```
+
+<!-- notes: Показать фактические числа, объяснить порядок величины. Время 5 минут. -->
+
+---
+
+##### Асинхронность выгодна на ожидании ввода-вывода
+
+- Файлы, сеть, база — `async`/`await`
+- Вычисления на несколько ядер — `Task.Run` или `Parallel.For`
+- Долгий фоновый цикл с состоянием — `Thread`
+- Блокирующий вызов внутри `async` убивает выигрыш
+
+<!-- notes: Спросить выбор инструмента для десяти файлов из сети. Время 3 минуты. -->
+
+---
+
+##### `.Result` заворачивает исключение и блокирует поток
+
+```csharp
+try
+{
+    Task<int> task = FailingAsync();
+    _ = task.Result;
+}
+catch (AggregateException error)
+{
+    Console.WriteLine($"AggregateException: {error.InnerException?.Message}");
+}
+```
+
+<!-- notes: Показать сообщение, затем вариант с await и разницей в типе исключения. Время 4 минуты. -->
+
+---
+
+##### Отмена — это токен, а не убийство потока
+
+- `CancellationTokenSource` создаёт токен
+- Токен передают в метод и в операции ввода-вывода
+- Метод проверяет отмену между шагами
+- Отмена — штатный сценарий, а не ошибка
+
+<!-- notes: Объяснить, почему Thread.Abort не используют. Время 3 минуты. -->
+
+---
+
+##### Резюме
+
+- Поток — последовательность выполнения, память у процессов общая
+- Гонка данных даёт невоспроизводимый результат
+- `lock` и `Interlocked` защищают общее состояние
+- `Task` дешевле потока, `WhenAll` ждёт набор задач
+- `await` освобождает поток на время ожидания
+- `.Result` блокирует и заворачивает исключение
+
+<!-- notes: Свести в шесть строк, раздать контрольные вопросы. Время 2 минуты. -->
+
+---
+
+##### Контрольные вопросы
+
+1. Что выведет программа без `Join` после `Start`?
+2. Почему счётчик без защиты даёт меньше двух миллионов?
+3. Почему замок делают `private object`?
+4. Чем `Task` отличается от `Thread` по стоимости?
+5. Почему `await Task.Delay` не занимает поток?
+6. Что теряется при блокирующем `.Result`?
+
+<!-- notes: Две минуты на пары, разбор ответов. Время 3 минуты. -->
+
+---
+
+##### Дальше: практики 6–8
+
+- Практика 6: создание и управление потоками
+- Практика 7: синхронизация (lock, Monitor, Mutex)
+- Практика 8: Task и async/await
+
+<!-- notes: Напомнить про варианты и требования к отчёту. Время 1 минута. -->
+
+<!-- PAGEBREAK -->
+### Практическое занятие 11. Создание и управление потоками
+
+
+
+**Тема:** поток `Thread`, запуск `Start` и ожидание `Join`, передача заказа в
+поток параметром, состояния потока, замер времени одного заказа и набора,
+пул потоков через `Task.Run` и расчёт ускорения на обработке заказов.
+**Аудитория:** группа ИБ-243, 3 курс, 5 семестр.
+**Время:** 2 часа.
+**Пререквизиты:** лекция 4 «Основы многопоточности и асинхронности» — разделы
+2, 3 и 4: поток, `Start`, `Join`, `lock`, задача `Task` и пул потоков;
+раздел 5: `Stopwatch` и разница между занятым и свободным потоком.
+
+#### Цель работы
+
+Написать консольную программу обработки заказов. Каждый заказ занимает своё
+время: один склад собирают 300 мс, другой 150 мс. Программа показывает, в
+каком состоянии находится поток, передаёт заказ в поток, замеряет время
+обработки одного заказа, затем обрабатывает весь набор тремя способами — по
+очереди, отдельным потоком на заказ и через пул `Task.Run` — и печатает
+время каждого способа вместе с ускорением.
+
+#### Что должно получиться
+
+К концу занятия в вашем репозитории лежит решение `Practice06.slnx` с
+проектами `src/Threads` и `tests/Threads.Tests`; `dotnet test` заканчивается
+строкой `Passed!`, а на аргументы `ЗК-01:300 ЗК-02:150 ЗК-03:500` программа
+печатает число заказов, три состояния пробного потока, время одного заказа и
+три строки с временем: последовательно, потоками и через пул.
+
+#### Теоретическая часть
+
+Поток — это последовательность выполнения команд внутри процесса. Пока поток
+один, порядок строк в программе совпадает с порядком работы. Как только
+потоков несколько, две вещи перестают быть очевидными: когда поток закончил и
+кто именно из потоков пишет в общий список.
+
+Из лекции 4 нужны четыре инструмента. Поток создаётся объектом `Thread`,
+запускается методом `Start` и дожидается методом `Join`; без `Join` основной
+поток читает результат раньше, чем рабочий его посчитает. Общий список
+пополняют под `lock`, иначе два потока одновременно меняют одну коллекцию.
+Работу через пул ставят методом `Task.Run`, а ждут набор задач через
+`Task.WaitAll`. Время измеряют `Stopwatch`: `StartNew` запускает отсчёт,
+`ElapsedMilliseconds` отдаёт прошедшие миллисекунды.
+
+| Вопрос | `Thread` | `Task.Run` |
+|---|---|---|
+| Что стоит запуск | новый поток ОС на каждый заказ | только запись в очередь пула |
+| Сколько потоков на 4 заказа | четыре, по одному на заказ | сколько выделит пул |
+| Когда ждать результат | `Join` | `await` задачи или `Task.WaitAll` |
+
+Свойство `ThreadState` показывает, на каком этапе жизненного цикла поток:
+`Unstarted` до `Start`, `WaitSleepJoin` пока тело спит в `Thread.Sleep`,
+`Stopped` после `Join`. Это не украшение вывода, а способ увидеть, что
+`Join` действительно дождался конца работы, а не просто пропустил строку.
+
+#### Пошаговая реализация
+
+##### Шаг 1. Создать решение и консольный проект
+
+**Зачем:** решение связывает консольную программу и проект тестов, чтобы одна
+команда проверяла оба проекта.
+
+**Выполните:**
+
+```bash
+dotnet new sln -n Practice06
+dotnet new console -o src/Threads -f net10.0
+dotnet sln Practice06.slnx add src/Threads/Threads.csproj
+```
+
+**Ожидаемый вывод:**
+
+```text
+The template "Solution File" was created successfully.
+The template "Console App" was created successfully.
+Project `src/Threads/Threads.csproj` added to the solution.
+```
+
+**Проверка:** команда `dotnet sln Practice06.slnx list` перечисляет один проект
+— `src/Threads/Threads.csproj`; рядом лежит файл `Practice06.slnx`, а не
+`Practice06.sln`.
+
+**Скриншот:**
+
+![Фактический прогон: список проектов решения после создания](../../course/chapter-03/assets/screenshots/3-p6/step-01.png)
+
+На снимке фактический вывод `dotnet sln list` после шага: в решении ровно один
+проект, тестовый появится только в шаге 7.
+
+**Если пошло не так:** `MSBUILD : error MSB1003` означает, что команда
+запущена в каталоге без файла решения; `NETSDK1045` — что установленный SDK
+старее платформы `net10.0`.
+
+##### Шаг 2. Разобрать заказы из аргументов командной строки
+
+**Зачем:** заказы приходят снаружи, строкой вида `ЗК-01:300`, и испорченная
+строка не должна ронять программу до первого потока.
+
+**Выполните:** создайте файл `src/Threads/Order.cs` с типом заказа и разбором
+строки.
+
+```csharp
+namespace Threads;
+
+public readonly record struct Order(string Id, int DurationMs);
+
+public static class OrderParser
+{
+    public const int MaxDurationMs = 60_000;
+
+    public static bool TryParse(string? text, out Order order)
+    {
+        order = default;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        int colon = text.LastIndexOf(':');
+        if (colon <= 0 || colon == text.Length - 1)
+        {
+            return false;
+        }
+
+        string id = text[..colon].Trim();
+        string durationText = text[(colon + 1)..].Trim();
+        if (id.Length == 0 || !int.TryParse(durationText, out int duration))
+        {
+            return false;
+        }
+
+        if (duration < 0 || duration > MaxDurationMs)
+        {
+            return false;
+        }
+
+        order = new Order(id, duration);
+        return true;
+    }
+}
+```
+
+**Выполните:** замените содержимое `src/Threads/Program.cs` на текст ниже.
+
+```csharp
+using Threads;
+
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+var orders = new List<Order>();
+foreach (string argument in args)
+{
+    if (OrderParser.TryParse(argument, out Order order))
+    {
+        orders.Add(order);
+    }
+    else
+    {
+        Console.WriteLine($"отклонён аргумент: «{argument}»");
+    }
+}
+
+if (orders.Count == 0)
+{
+    Console.WriteLine("Заказы задаются аргументами вида «ЗК-01:300».");
+    return 1;
+}
+
+int total = 0;
+foreach (Order order in orders)
+{
+    total += order.DurationMs;
+}
+
+Console.WriteLine(
+    $"заказов: {orders.Count}, суммарная обработка: {total} мс");
+return 0;
+```
+
+```bash
+dotnet run --project src/Threads -- ЗК-01:300 ЗК-02:150 быстро ЗК-03:500
+```
+
+**Ожидаемый вывод:**
+
+```text
+отклонён аргумент: «быстро»
+заказов: 3, суммарная обработка: 950 мс
+```
+
+**Проверка:** слово `быстро` попало в отклонённые, три годных аргумента
+сложились в 950 мс (300 + 150 + 500); строка `Unhandled exception` в консоли
+отсутствует, код возврата 0.
+
+**Скриншот:**
+
+![Фактический прогон: три заказа приняты, один аргумент отклонён](../../course/chapter-03/assets/screenshots/3-p6/step-02.png)
+
+На снимке фактический запуск программы с четырьмя аргументами: один отклонён,
+три заказа сложились в 950 мс.
+
+**Если пошло не так:** `CS0246` про тип `Order` означает, что в `Program.cs`
+нет `using Threads;`. Если аргумент `ЗК-01:300` отклонён, проверьте
+`LastIndexOf(':')`: без двоеточия разбор возвращает `false`, а отрицательная
+длительность отсекается условием `duration < 0`.
+
+##### Шаг 3. Запустить поток и посмотреть его состояния
+
+**Зачем:** `Join` из лекции выглядит как обычная строка, и без наблюдения за
+`ThreadState` невозможно убедиться, что он действительно ждёт.
+
+**Выполните:** добавьте в конец `Program.cs` перед `return 0;` запуск пробного
+потока, который спит столько же, сколько первый заказ.
+
+```csharp
+var probe = new Thread(() => Thread.Sleep(orders[0].DurationMs));
+Console.WriteLine($"до Start: {probe.ThreadState}");
+probe.Start();
+Thread.Sleep(30);
+Console.WriteLine($"во время работы: {probe.ThreadState}");
+probe.Join();
+Console.WriteLine($"после Join: {probe.ThreadState}");
+```
+
+```bash
+dotnet run --project src/Threads -- ЗК-01:300 ЗК-02:150 быстро ЗК-03:500
+```
+
+**Ожидаемый вывод:**
+
+```text
+отклонён аргумент: «быстро»
+заказов: 3, суммарная обработка: 950 мс
+до Start: Unstarted
+во время работы: WaitSleepJoin
+после Join: Stopped
+```
+
+**Проверка:** до `Start` поток в состоянии `Unstarted`, пока он спит —
+`WaitSleepJoin`, после `Join` — `Stopped`. Между строкой `во время работы`
+и строкой `после Join` проходит около 270 мс: столько осталось от 300 мс
+сна после паузы в 30 мс, и это видно по часам терминала.
+
+**Скриншот:**
+
+![Фактический прогон: три состояния пробного потока](../../course/chapter-03/assets/screenshots/3-p6/step-03.png)
+
+На снимке фактический прогон после шага 3: две строки разбора и три состояния
+потока по порядку.
+
+**Если пошло не так:** если третья строка показывает `Running` вместо
+`Stopped`, вызов `Join` потерялся и вы читаете состояние живого потока.
+`Thread.Sleep(30)` в основном потоке нужен, чтобы дать рабочему потоку дойти
+до сна; без него состояние иногда читается как `Running`.
+
+##### Шаг 4. Передать заказ в поток и замерить один заказ
+
+**Зачем:** заказ нужно доставить в тело потока, а время работы надо измерить
+прибором, а не «на глаз»: `Stopwatch` из лекции даёт миллисекунды.
+
+**Выполните:** создайте файл `src/Threads/OrderProcessor.cs` с обработкой
+заказа и квитанцией, в которой записан номер потока.
+
+```csharp
+namespace Threads;
+
+public readonly record struct Receipt(
+    string Id, int DurationMs, int ThreadId);
+
+public static class OrderProcessor
+{
+    public static Receipt Process(Order order)
+    {
+        if (order.DurationMs < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(order));
+        }
+
+        Thread.Sleep(order.DurationMs);
+        return new Receipt(
+            order.Id,
+            order.DurationMs,
+            Environment.CurrentManagedThreadId);
+    }
+}
+```
+
+**Выполните:** добавьте первой строкой в `Program.cs` директиву
+`using System.Diagnostics;` и вставьте перед `return 0;` замер одного заказа.
+
+```csharp
+Receipt? first = null;
+var timer = Stopwatch.StartNew();
+var worker = new Thread(state =>
+{
+    first = OrderProcessor.Process((Order)state!);
+});
+worker.Start(orders[0]);
+worker.Join();
+timer.Stop();
+Console.WriteLine(
+    $"один заказ {first!.Value.Id}: {timer.ElapsedMilliseconds} мс, " +
+    $"поток {first.Value.ThreadId}, " +
+    $"главный поток {Environment.CurrentManagedThreadId}");
+```
+
+```bash
+dotnet run --project src/Threads -- ЗК-01:300 ЗК-02:150 быстро ЗК-03:500
+```
+
+**Ожидаемый вывод:**
+
+```text
+отклонён аргумент: «быстро»
+заказов: 3, суммарная обработка: 950 мс
+до Start: Unstarted
+во время работы: WaitSleepJoin
+после Join: Stopped
+один заказ ЗК-01: 301 мс, поток 5, главный поток 1
+```
+
+**Проверка:** номер потока после слова `поток` не равен номеру главного
+потока, а время заказа близко к 300 мс длительности `ЗК-01`. Часы `Stopwatch`
+запущены до `Start` и остановлены после `Join`, поэтому в 301 мс входят и
+запуск потока, и ожидание.
+
+**Скриншот:**
+
+![Фактический прогон: заказ обработан в отдельном потоке](../../course/chapter-03/assets/screenshots/3-p6/step-04.png)
+
+На снимке фактический прогон после шага 4: последняя строка показывает время
+одного заказа и номера двух разных потоков.
+
+**Если пошло не так:** если время заказа равно нулю, часы запущены после
+`Join`; если слова `поток` нет в выводе, `Process` вызван в главном потоке, а
+`Start` с параметром остался без тела вида `state =>`.
+
+##### Шаг 5. Замерить последовательную обработку и обработку потоками
+
+**Зачем:** именно сравнение двух замеров показывает, что даёт второй поток:
+число миллисекунд и отношение, которое мы называем ускорением.
+
+**Выполните:** создайте файл `src/Threads/OrderBatch.cs` с результатом набора,
+последовательным проходом, обработкой потоками и расчётом ускорения.
+
+```csharp
+using System.Diagnostics;
+
+namespace Threads;
+
+public sealed record BatchResult(
+    IReadOnlyList<Receipt> Receipts, TimeSpan Elapsed)
+{
+    public long ElapsedMilliseconds => (long)Elapsed.TotalMilliseconds;
+
+    public int ThreadCount =>
+        Receipts.Select(receipt => receipt.ThreadId).Distinct().Count();
+}
+```
+
+```csharp
+public static class OrderBatch
+{
+    public static BatchResult RunSequential(IReadOnlyList<Order> orders)
+    {
+        var watch = Stopwatch.StartNew();
+        var receipts = new List<Receipt>(orders.Count);
+        foreach (Order order in orders)
+        {
+            receipts.Add(OrderProcessor.Process(order));
+        }
+
+        watch.Stop();
+        return new BatchResult(receipts, watch.Elapsed);
+    }
+
+    public static BatchResult RunWithThreads(IReadOnlyList<Order> orders)
+    {
+        var watch = Stopwatch.StartNew();
+        var receipts = new List<Receipt>(orders.Count);
+        var gate = new object();
+        var workers = new List<Thread>(orders.Count);
+
+        foreach (Order order in orders)
+        {
+            Order current = order;
+            var worker = new Thread(() =>
+            {
+                Receipt receipt = OrderProcessor.Process(current);
+                lock (gate)
+                {
+                    receipts.Add(receipt);
+                }
+            });
+            workers.Add(worker);
+            worker.Start();
+        }
+
+        foreach (Thread worker in workers)
+        {
+            worker.Join();
+        }
+
+        watch.Stop();
+        receipts.Sort((left, right) =>
+            string.CompareOrdinal(left.Id, right.Id));
+        return new BatchResult(receipts, watch.Elapsed);
+    }
+
+    public static double Speedup(BatchResult baseline, BatchResult faster)
+    {
+        double slow = baseline.Elapsed.TotalMilliseconds;
+        double fast = faster.Elapsed.TotalMilliseconds;
+        if (fast <= 0)
+        {
+            return 0;
+        }
+
+        return Math.Round(slow / fast, 1, MidpointRounding.AwayFromZero);
+    }
+}
+```
+
+**Выполните:** замените `return 0;` в конце `Program.cs` на два замера.
+
+```csharp
+BatchResult sequential = OrderBatch.RunSequential(orders);
+BatchResult threads = OrderBatch.RunWithThreads(orders);
+
+Console.WriteLine($"последовательно: {sequential.ElapsedMilliseconds} мс");
+Console.WriteLine(
+    $"потоки Thread: {threads.ElapsedMilliseconds} мс, " +
+    $"потоков: {threads.ThreadCount}, " +
+    $"ускорение: {OrderBatch.Speedup(sequential, threads):0.0}");
+return 0;
+```
+
+```bash
+dotnet run --project src/Threads -- ЗК-01:300 ЗК-02:150 быстро ЗК-03:500
+```
+
+**Ожидаемый вывод:**
+
+```text
+отклонён аргумент: «быстро»
+заказов: 3, суммарная обработка: 950 мс
+до Start: Unstarted
+во время работы: WaitSleepJoin
+после Join: Stopped
+один заказ ЗК-01: 301 мс, поток 5, главный поток 1
+последовательно: 951 мс
+потоки Thread: 500 мс, потоков: 3, ускорение: 1.9
+```
+
+**Проверка:** последовательное время близко к сумме 950 мс, время потоков
+меньше его, число потоков равно числу заказов, ускорение больше единицы.
+Запустите команду второй раз: миллисекунды сдвинутся на несколько единиц,
+а порядок величин останется.
+
+**Скриншот:**
+
+![Фактический прогон: последовательно и потоками](../../course/chapter-03/assets/screenshots/3-p6/step-05.png)
+
+На снимке фактический прогон после шага 5: восемь строк вывода, последние две
+сравнивают последовательную обработку с обработкой потоками.
+
+**Если пошло не так:** `InvalidOperationException` про изменение коллекции
+означает, что `lock (gate)` забыт вокруг `receipts.Add`; нулевое время потоков
+говорит о пропущенном `Join`, из-за которого замер заканчивается раньше
+работы. Если ускорение меньше единицы, машина занята другой работой: сравните
+два запуска подряд.
+
+##### Шаг 6. Обработать заказы через пул потоков
+
+**Зачем:** поток на каждый заказ плохо масштабируется: на сотне заказов
+получится сотня потоков ОС. Пул `Task.Run` из лекции выполняет ту же работу
+меньшим числом потоков.
+
+**Выполните:** добавьте в класс `OrderBatch` метод `RunWithPool`.
+
+```csharp
+    public static BatchResult RunWithPool(IReadOnlyList<Order> orders)
+    {
+        var watch = Stopwatch.StartNew();
+        var tasks = new Task<Receipt>[orders.Count];
+        for (int i = 0; i < orders.Count; i++)
+        {
+            Order current = orders[i];
+            tasks[i] = Task.Run(() => OrderProcessor.Process(current));
+        }
+
+        Task.WaitAll(tasks);
+        watch.Stop();
+
+        var receipts = new List<Receipt>(tasks.Length);
+        foreach (Task<Receipt> task in tasks)
+        {
+            receipts.Add(task.Result);
+        }
+
+        return new BatchResult(receipts, watch.Elapsed);
+    }
+```
+
+**Выполните:** замените последний `return 0;` в `Program.cs` на пул и третью
+строку замера.
+
+```csharp
+BatchResult pool = OrderBatch.RunWithPool(orders);
+
+Console.WriteLine(
+    $"пул Task.Run: {pool.ElapsedMilliseconds} мс, " +
+    $"потоков: {pool.ThreadCount}, " +
+    $"ускорение: {OrderBatch.Speedup(sequential, pool):0.0}");
+return 0;
+```
+
+```bash
+dotnet run --project src/Threads -- ЗК-01:300 ЗК-02:150 быстро ЗК-03:500
+```
+
+**Ожидаемый вывод:**
+
+```text
+отклонён аргумент: «быстро»
+заказов: 3, суммарная обработка: 950 мс
+до Start: Unstarted
+во время работы: WaitSleepJoin
+после Join: Stopped
+один заказ ЗК-01: 301 мс, поток 5, главный поток 1
+последовательно: 953 мс
+потоки Thread: 500 мс, потоков: 3, ускорение: 1.9
+пул Task.Run: 653 мс, потоков: 2, ускорение: 1.5
+```
+
+**Проверка:** строка пула показывает два потока на три заказа, время пула
+меньше последовательного и больше времени отдельных потоков. Ускорение пула
+ниже ускорения `Thread`, потому что третий заказ ждал, пока освободится один
+из двух потоков пула.
+
+**Скриншот:**
+
+![Фактический прогон: три способа обработки набора](../../course/chapter-03/assets/screenshots/3-p6/step-06.png)
+
+На снимке фактический прогон после шага 6: три строки замера, в последней пул
+`Task.Run` использовал два потока и дал ускорение 1.5.
+
+**Если пошло не так:** если пул отработал за ноль миллисекунд, задачи созданы,
+но никто их не ждал: строка `Task.WaitAll(tasks)` пропала, а цикл по задачам
+не читает `task.Result`. Если `Task.WaitAll` бросает `AggregateException`,
+внутри задачи было исключение: смотрите `InnerException`, как в разделе 6
+лекции 4.
+
+##### Шаг 7. Написать тесты и прогнать их
+
+**Зачем:** тесты фиксируют разбор аргументов, состояния потока и разницу
+времени, чтобы следующая правка не сломала замеры незаметно.
+
+**Выполните:** создайте проект тестов и свяжите его с программой.
+
+```bash
+dotnet new xunit -o tests/Threads.Tests -f net10.0
+dotnet add tests/Threads.Tests reference src/Threads
+dotnet sln Practice06.slnx add tests/Threads.Tests/Threads.Tests.csproj
+```
+
+**Ожидаемый вывод:**
+
+```text
+The template "xUnit Test Project" was created successfully.
+Reference `..\..\src\Threads\Threads.csproj` added to the project.
+Project `tests/Threads.Tests/Threads.Tests.csproj` added to the solution.
+```
+
+После первой команды `dotnet new xunit` дополнительно печатает шаги
+восстановления пакетов; в блоке выше они опущены.
+
+**Выполните:** удалите из проекта тестов файл `UnitTest1.cs`. Дальше нужны
+настройка запуска и три файла с проверками. Настройка ставит тесты в очередь:
+замеры времени не терпят соседей, иначе два теста делят ядра и сравнение
+длительностей становится случайным.
+
+```csharp
+using Xunit;
+
+// Замеры времени не терпят соседей: тесты идут по очереди, чтобы
+// параллельный запуск не портил сравнение длительностей.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+```
+
+Сохраните этот текст в файле `tests/Threads.Tests/AssemblyInfo.cs`. Первый файл
+с проверками разбирает аргументы.
+
+```csharp
+using Threads;
+
+namespace Threads.Tests;
+
+public class OrderParserTests
+{
+    [Fact]
+    public void Order_is_parsed_from_number_and_duration()
+    {
+        bool parsed = OrderParser.TryParse("ЗК-01:300", out Order order);
+
+        Assert.True(parsed);
+        Assert.Equal("ЗК-01", order.Id);
+        Assert.Equal(300, order.DurationMs);
+    }
+
+    [Fact]
+    public void Spaces_around_colon_are_trimmed()
+    {
+        bool parsed = OrderParser.TryParse(" ЗК-02 : 150 ", out Order order);
+
+        Assert.True(parsed);
+        Assert.Equal("ЗК-02", order.Id);
+        Assert.Equal(150, order.DurationMs);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("ЗК-01")]
+    [InlineData("ЗК-01:")]
+    [InlineData(":300")]
+    [InlineData("ЗК-01:быстро")]
+    [InlineData("ЗК-01:-5")]
+    [InlineData("ЗК-01:999999")]
+    public void Bad_order_text_is_rejected(string text)
+    {
+        bool parsed = OrderParser.TryParse(text, out _);
+
+        Assert.False(parsed);
+    }
+}
+```
+
+Второй файл проверяет состояния потока и передачу заказа параметром.
+
+```csharp
+using Threads;
+
+namespace Threads.Tests;
+
+public class ThreadTests
+{
+    [Fact]
+    public void Thread_is_unstarted_before_start()
+    {
+        var worker = new Thread(() => Thread.Sleep(10));
+
+        Assert.Equal(ThreadState.Unstarted, worker.ThreadState);
+    }
+
+    [Fact]
+    public void Thread_is_stopped_after_join()
+    {
+        var worker = new Thread(() => Thread.Sleep(10));
+
+        worker.Start();
+        worker.Join();
+
+        Assert.True(worker.ThreadState.HasFlag(ThreadState.Stopped));
+        Assert.False(worker.IsAlive);
+    }
+
+    [Fact]
+    public void Thread_receives_order_through_parameter()
+    {
+        Order order = new("ЗК-07", 20);
+        Receipt? captured = null;
+
+        var worker = new Thread(state =>
+        {
+            captured = OrderProcessor.Process((Order)state!);
+        });
+
+        worker.Start(order);
+        worker.Join();
+
+        Assert.NotNull(captured);
+        Assert.Equal("ЗК-07", captured.Value.Id);
+        Assert.Equal(20, captured.Value.DurationMs);
+    }
+
+    [Fact]
+    public void Processed_order_reports_another_thread()
+    {
+        Receipt? fromWorker = null;
+
+        var worker = new Thread(() =>
+        {
+            fromWorker = OrderProcessor.Process(new Order("ЗК-08", 10));
+        });
+
+        worker.Start();
+        worker.Join();
+
+        Assert.NotNull(fromWorker);
+        Assert.NotEqual(
+            Environment.CurrentManagedThreadId, fromWorker.Value.ThreadId);
+    }
+}
+```
+
+Третий файл сравнивает три способа обработки.
+
+```csharp
+using Threads;
+
+namespace Threads.Tests;
+
+public class BatchTests
+{
+    private static readonly Order[] FourOrders =
+    {
+        new("ЗК-01", 200),
+        new("ЗК-02", 200),
+        new("ЗК-03", 200),
+        new("ЗК-04", 200),
+    };
+
+    [Fact]
+    public void Sequential_run_keeps_argument_order()
+    {
+        BatchResult result = OrderBatch.RunSequential(FourOrders);
+
+        string[] ids = result.Receipts.Select(r => r.Id).ToArray();
+
+        Assert.Equal(new[] { "ЗК-01", "ЗК-02", "ЗК-03", "ЗК-04" }, ids);
+    }
+
+    [Fact]
+    public void Sequential_run_takes_at_least_sum_of_durations()
+    {
+        BatchResult result = OrderBatch.RunSequential(FourOrders);
+
+        Assert.True(result.Elapsed >= TimeSpan.FromMilliseconds(800),
+            $"последовательно за {result.ElapsedMilliseconds} мс");
+    }
+
+    [Fact]
+    public void Threads_run_processes_every_order()
+    {
+        BatchResult result = OrderBatch.RunWithThreads(FourOrders);
+
+        Assert.Equal(4, result.Receipts.Count);
+        Assert.Equal(FourOrders.Length, result.ThreadCount);
+    }
+
+    [Fact]
+    public void Threads_run_is_faster_than_sequential()
+    {
+        BatchResult sequential = OrderBatch.RunSequential(FourOrders);
+        BatchResult threads = OrderBatch.RunWithThreads(FourOrders);
+
+        Assert.True(threads.Elapsed < sequential.Elapsed,
+            $"потоки {threads.ElapsedMilliseconds} мс, " +
+            $"последовательно {sequential.ElapsedMilliseconds} мс");
+    }
+
+    [Fact]
+    public void Threads_run_keeps_receipt_durations()
+    {
+        BatchResult result = OrderBatch.RunWithThreads(FourOrders);
+
+        Assert.All(result.Receipts, receipt =>
+            Assert.Equal(200, receipt.DurationMs));
+    }
+
+    [Fact]
+    public void Pool_run_processes_every_order()
+    {
+        BatchResult result = OrderBatch.RunWithPool(FourOrders);
+
+        string[] ids = result.Receipts.Select(r => r.Id).Order().ToArray();
+        string[] expected = FourOrders.Select(o => o.Id).Order().ToArray();
+
+        Assert.Equal(expected, ids);
+    }
+
+    [Fact]
+    public void Pool_run_is_faster_than_sequential()
+    {
+        BatchResult sequential = OrderBatch.RunSequential(FourOrders);
+        BatchResult pool = OrderBatch.RunWithPool(FourOrders);
+
+        Assert.True(pool.Elapsed < sequential.Elapsed,
+            $"пул {pool.ElapsedMilliseconds} мс, " +
+            $"последовательно {sequential.ElapsedMilliseconds} мс");
+    }
+
+    [Fact]
+    public void Pool_run_uses_fewer_threads_than_orders()
+    {
+        BatchResult result = OrderBatch.RunWithPool(FourOrders);
+
+        Assert.True(result.ThreadCount <= FourOrders.Length,
+            $"потоков {result.ThreadCount} на {FourOrders.Length} заказов");
+    }
+
+    [Fact]
+    public void Speedup_is_ratio_of_times()
+    {
+        var baseline = new BatchResult(
+            Array.Empty<Receipt>(), TimeSpan.FromMilliseconds(600));
+        var faster = new BatchResult(
+            Array.Empty<Receipt>(), TimeSpan.FromMilliseconds(150));
+
+        Assert.Equal(4.0, OrderBatch.Speedup(baseline, faster));
+    }
+
+    [Fact]
+    public void Speedup_of_zero_time_is_zero()
+    {
+        var baseline = new BatchResult(
+            Array.Empty<Receipt>(), TimeSpan.FromMilliseconds(600));
+        var faster = new BatchResult(
+            Array.Empty<Receipt>(), TimeSpan.Zero);
+
+        Assert.Equal(0.0, OrderBatch.Speedup(baseline, faster));
+    }
+}
+```
+
+```bash
+dotnet test Practice06.slnx --nologo -v q
+```
+
+**Ожидаемый вывод:**
+
+```text
+Passed!  - Failed:     0, Passed:    23, Skipped:     0, Total:    23,
+Duration: 5 s - Threads.Tests.dll (net10.0)
+```
+
+В консоли итоговая строка печатается одной строкой; здесь она перенесена,
+чтобы не выходить за 80 знаков.
+
+**Проверка:** в строке `Passed!` стоит `Failed: 0` и `Passed: 23`; код возврата
+`dotnet test` равен 0, это видно по `echo $?` сразу после команды.
+
+**Скриншот:**
+
+![Фактический прогон: тесты эталона зелёные](../../course/chapter-03/assets/screenshots/3-p6/step-07.png)
+
+На снимке фактический вывод `dotnet test` для решения практики: одна тестовая
+сборка, двадцать три пройденных теста, ноль упавших.
+
+**Если пошло не так:** красный тест `Pool_run_is_faster_than_sequential` на
+одноядерной машине честен: пул из одного потока не быстрее очереди. Если
+красным стал только один тест времени, а соседние зелёные, запустите набор
+второй раз: короткая задержка в 200 мс на загруженной машине иногда
+складывается с чужим ожиданием.
+
+#### Варианты заданий
+
+Контракт во всех вариантах один: заказы приходят аргументами `Код:длительность`,
+длительность — целое число миллисекунд от 0 до 60000, испорченный аргумент
+отклоняется с сообщением и не мешает остальным. Меняются предметная область,
+коды заказов и длительности. Столбец «Ожидаемый результат» показывает
+четыре числа: принятые заказы, строки «отклонён аргумент», суммарную обработку
+и число потоков при обработке потоками.
+
+| № | Данные и предметная область | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Пункт выдачи: `ЗК-01:200`, `ЗК-02:200`, `ЗК-03:200`, `ЗК-04:200`, `ЗК-05:срочно` | заказов 4, отклонено 1, сумма 800 мс, потоков 4 |
+| 2 | Кофейня у метро: `КФ-11:150`, `КФ-12:250`, `КФ-13:350` | заказов 3, отклонено 0, сумма 750 мс, потоков 3 |
+| 3 | Хлебозавод: `ХБ-01:400`, `ХБ-02:300`, `ХБ-03:500`, `ХБ-04:100` | заказов 4, отклонено 0, сумма 1300 мс, потоков 4 |
+| 4 | Автомойка: `АМ-01:300`, `АМ-02:450`, `АМ-03:-50`, `АМ-04:250` | заказов 3, отклонено 1, сумма 1000 мс, потоков 3 |
+| 5 | Типография: `ТП-01:600`, `ТП-02:150`, `ТП-03:200`, `ТП-04:250`, `ТП-05:500` | заказов 5, отклонено 0, сумма 1700 мс, потоков 5 |
+| 6 | Фотостудия: `ФС-01:200`, `ФС-02:350`, `ФС-03:250`, `ФС-04:` | заказов 3, отклонено 1, сумма 800 мс, потоков 3 |
+| 7 | Ремонт телефонов: `РТ-01:450`, `РТ-02:550`, `РТ-03:350`, `РТ-04:650` | заказов 4, отклонено 0, сумма 2000 мс, потоков 4 |
+| 8 | Курьерская служба: `КС-01:150`, `КС-02:250`, `КС-03:150`, `КС-04:250` | заказов 4, отклонено 0, сумма 800 мс, потоков 4 |
+| 9 | Пиццерия: `ПЦ-01:350`, `ПЦ-02:450`, `ПЦ-03:350000`, `ПЦ-04:250` | заказов 3, отклонено 1, сумма 1050 мс, потоков 3 |
+| 10 | Мастерская ключей: `МК-01:100`, `МК-02:150`, `МК-03:200`, `МК-04:250`, `МК-05:300` | заказов 5, отклонено 0, сумма 1000 мс, потоков 5 |
+| 11 | Кондитерская: `ПК-01:300`, `ПК-02:300`, `ПК-03:300`, `ПК-04:быстро` | заказов 3, отклонено 1, сумма 900 мс, потоков 3 |
+| 12 | Визитки: `ТВ-01:120`, `ТВ-02:180`, `ТВ-03:240` | заказов 3, отклонено 0, сумма 540 мс, потоков 3 |
+| 13 | Покраска автомобилей: `ПА-01:700`, `ПА-02:600`, `ПА-03:500`, `ПА-04:400` | заказов 4, отклонено 0, сумма 2200 мс, потоков 4 |
+| 14 | Клининг офисов: `КО-01:250`, `КО-02:150`, `КО-03:200`, `КО-04:авария` | заказов 3, отклонено 1, сумма 600 мс, потоков 3 |
+| 15 | Заявки колл-центра: `ЗЯ-01:200`, `ЗЯ-02:400`, `ЗЯ-03:200`, `ЗЯ-04:400` | заказов 4, отклонено 0, сумма 1200 мс, потоков 4 |
+
+Приёмочный критерий варианта: программа, запущенная на аргументах своего
+варианта, печатает те же четыре числа, что в столбце «Ожидаемый результат»,
+время потоков меньше последовательного, а команда `dotnet test
+Practice06.slnx --nologo -v q` остаётся зелёной.
+
+#### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, `dotnet run` запускается с аргументами | 10 |
+| `OrderParser.TryParse` разбирает `Код:длительность` и отбрасывает испорченные аргументы | 15 |
+| Поток запускается через `Start`, результат забирается после `Join`, состояния напечатаны | 15 |
+| Заказ передаётся в поток параметром `Start`, один заказ замерен через `Stopwatch` | 15 |
+| Последовательная обработка и обработка потоками замерены, ускорение посчитано | 20 |
+| Пул `Task.Run` обрабатывает набор, `Task.WaitAll` дожидается всех задач | 15 |
+| Тесты добавлены, `dotnet test` зелёный, замеры не идут параллельно | 10 |
+
+#### Контрольные вопросы
+
+1. Что напечатает программа, если убрать `Join` после `Start` у пробного
+   потока, и почему последняя строка будет другой?
+2. Почему во время сна потока `ThreadState` показывает `WaitSleepJoin`, а не
+   `Running`, и что это говорит о работе `Thread.Sleep`?
+3. Зачем часы `Stopwatch` стоят вокруг пары `Start` и `Join`, а не только
+   внутри тела потока?
+4. Почему пул `Task.Run` на трёх заказах обошёлся двумя потоками, а обработка
+   через `Thread` — тремя?
+5. Почему `receipts.Add` в `RunWithThreads` вызывается под `lock`, хотя каждый
+   поток добавляет свою квитанцию?
+
+#### Требования к репозиторию
+
+- Проекты `src/Threads` и `tests/Threads.Tests` в решении `Practice06.slnx`.
+- `dotnet build` и `dotnet test` проходят без ошибок.
+- В `README.md` указаны номер варианта и команда запуска с аргументами.
+- Сообщение об отклонённом аргументе понятно человеку, который набирает заказы
+  (результат ОК 2).
+
+#### Материалы
+
+- [Класс Thread](https://learn.microsoft.com/ru-ru/dotnet/api/system.threading.thread)
+  — `Start`, `Join`, `ThreadState` и `IsAlive`.
+- [Обзор примитивов синхронизации](https://learn.microsoft.com/ru-ru/dotnet/standard/threading/overview-of-synchronization-primitives)
+  — `lock` вокруг общего списка квитанций.
+- [Асинхронное программирование в C#](https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/)
+  — задачи, пул потоков и `Task.WaitAll`.
+- [Сценарии асинхронного программирования](https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/async-scenarios)
+  — когда задача лучше отдельного потока.
+- Эталон решения есть у преподавателя: `solutions/practice-06/`.
+
+<!-- PAGEBREAK -->
+### Практическое занятие 12. Синхронизация потоков (lock, Monitor, Mutex)
+
+
+
+**Тема:** гонка данных, замок на отдельном объекте, `Interlocked`, `Monitor`,
+`Mutex`.
+**Аудитория:** группа ИБ-243, 3 курс, 5 семестр.
+**Время:** 2 часа.
+**Пререквизиты:** лекция 4 «Основы многопоточности и асинхронности», практика 6
+«Создание и управление потоками».
+
+#### Цель работы
+
+Собрать консольную программу кассы, где несколько потоков снимают деньги с
+одного счёта; добиться, чтобы баланс никогда не уходил в минус, а журнал
+операций совпадал с числом успешных списаний.
+
+#### Что должно получиться
+
+Решение `Practice07.slnx` с проектами `src/Sync` и `tests/Sync.Tests`;
+`dotnet test` зелёный; программа печатает остаток `0.00`, число операций и число
+успешных списаний.
+
+#### Теоретическая часть
+
+Из лекции 4 нужны три факта. Первый: `counter++` состоит из трёх шагов, поэтому
+два потока теряют приращения. Второй: `lock` захватывает объект-замок и снимает
+его при выходе из блока, поэтому проверка и изменение баланса должны быть в
+одном блоке. Третий: `Interlocked.Increment` делает увеличение атомарным без
+замка и подходит для одиночного счётчика.
+
+#### Пошаговая реализация
+
+##### Шаг 1. Создать решение и два проекта
+
+**Зачем:** тесты должны запускаться одной командой вместе с программой, иначе
+проверку инварианта придётся делать вручную.
+
+**Выполните:**
+
+```bash
+dotnet new sln -n Practice07
+dotnet new console -o src/Sync -f net10.0
+dotnet new xunit -o tests/Sync.Tests -f net10.0
+dotnet add tests/Sync.Tests reference src/Sync
+dotnet sln Practice07.slnx add src/Sync/Sync.csproj \
+    tests/Sync.Tests/Sync.Tests.csproj
+```
+
+**Ожидаемый вывод:** команда `dotnet sln Practice07.slnx list` печатает два
+проекта: `src/Sync/Sync.csproj` и `tests/Sync.Tests/Sync.Tests.csproj`.
+
+**Проверка:** список содержит ровно два проекта, а каталоги `src/Sync` и
+`tests/Sync.Tests` существуют.
+
+**Скриншот:**
+
+![Фактический прогон: список проектов решения](../../course/chapter-03/assets/screenshots/3-p7/step-03.png)
+
+На снимке виден фактический вывод `dotnet sln list` для созданного решения.
+
+**Если пошло не так:** `MSBUILD : error MSB1003` означает, что команда запущена
+вне каталога с файлом решения.
+
+##### Шаг 2. Собрать проект до первого запуска
+
+**Зачем:** отдельная сборка показывает ошибки компиляции раньше, чем запуск
+успеет создать впечатление «программа работает».
+
+**Выполните:**
+
+```bash
+dotnet build Practice07.slnx --nologo -v q
+```
+
+**Ожидаемый вывод:** сборка завершается без ошибок и предупреждений, код
+возврата 0.
+
+**Проверка:** в консоли нет строк с `error CS`, код возврата команды равен 0.
+
+**Скриншот:**
+
+![Фактический прогон: сборка решения без ошибок](../../course/chapter-03/assets/screenshots/3-p7/step-04.png)
+
+На снимке видна фактическая сборка решения командой `dotnet build`.
+
+**Если пошло не так:** `CS0246: The type or namespace name could not be found` обычно значит, что файл класса не попал в проект или пространство имён не
+совпадает с `using`.
+
+##### Шаг 3. Защитить баланс замком
+
+**Зачем:** проверка «хватает ли денег» и уменьшение баланса обязаны идти под
+одним замком, иначе два потока успеют пройти проверку и увести счёт в минус.
+
+**Выполните:** добавьте класс `Account` целиком и точку входа, которая
+запускает шесть задач.
+
+```csharp
+// src/Sync/Account.cs
+namespace CashDesk;
+
+public class Account
+{
+    private readonly object _gate = new();
+    private readonly List<string> _log = new();
+    private decimal _balance;
+
+    public Account(decimal balance) => _balance = balance;
+
+    public decimal Balance
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _balance;
+            }
+        }
+    }
+
+    public int LogCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _log.Count;
+            }
+        }
+    }
+
+    public int SuccessCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _log.Count(item => item.Contains("списано"));
+            }
+        }
+    }
+
+    public bool TryWithdraw(string name, decimal amount)
+    {
+        lock (_gate)
+        {
+            if (amount <= 0 || _balance < amount)
+            {
+                _log.Add($"{name}: отказ");
+                return false;
+            }
+
+            _balance -= amount;
+            _log.Add($"{name}: списано {amount:0.00}");
+            return true;
+        }
+    }
+}
+```
+
+```csharp
+// src/Sync/Program.cs
+using CashDesk;
+
+var account = new Account(1000m);
+var tasks = new List<Task>();
+for (int i = 0; i < 6; i++)
+{
+    string name = $"касса {i + 1}";
+    tasks.Add(Task.Run(() => account.TryWithdraw(name, 200m)));
+}
+
+await Task.WhenAll(tasks);
+Console.WriteLine($"остаток: {account.Balance:0.00}");
+Console.WriteLine($"операций: {account.LogCount}");
+Console.WriteLine($"списаний: {account.SuccessCount}");
+```
+
+```bash
+dotnet run --project src/Sync
+```
+
+**Ожидаемый вывод:**
+
+```text
+остаток: 0.00
+операций: 6
+списаний: 5
+```
+
+**Проверка:** остаток равен нулю, списаний пять, операций шесть: шестая касса
+получила отказ, потому что денег уже не хватило.
+
+**Скриншот:**
+
+![Фактический прогон: шесть касс и один счёт](../../course/chapter-03/assets/screenshots/3-p7/step-01.png)
+
+На снимке виден фактический вывод программы: остаток, число операций и число
+успешных списаний.
+
+**Если пошло не так:** если остаток отрицательный, замок стоит только в одном из
+двух методов или охватывает не всю пару «проверка плюс изменение».
+
+##### Шаг 4. Проверить инвариант под нагрузкой тестом
+
+**Зачем:** один запуск ничего не доказывает: гонка проявляется не всегда.
+Тест с двадцатью задачами повторяет сценарий много раз и падает, если инвариант
+нарушен.
+
+**Выполните:** добавьте тест `Concurrent_withdrawals_never_go_negative` и
+запустите его отдельно.
+
+```csharp
+// tests/Sync.Tests/AccountTests.cs
+using CashDesk;
+using Xunit;
+
+namespace Sync.Tests;
+
+public class AccountTests
+{
+    [Fact]
+    public void Concurrent_withdrawals_never_go_negative()
+    {
+        var account = new Account(1000m);
+        var tasks = new List<Task>();
+        for (int i = 0; i < 20; i++)
+        {
+            tasks.Add(Task.Run(() => account.TryWithdraw("касса", 200m)));
+        }
+
+        Task.WaitAll(tasks.ToArray());
+
+        Assert.Equal(0m, account.Balance);
+        Assert.Equal(5, account.SuccessCount);
+        Assert.Equal(20, account.LogCount);
+    }
+}
+```
+
+```bash
+dotnet test Practice07.slnx --nologo --filter FullyQualifiedName~Concurrent
+```
+
+**Ожидаемый вывод:** тест проходит, в строке итога `Failed: 0`; код возврата
+команды равен 0 при успешном прогоне.
+
+**Проверка:** тест проверяет три величины: баланс `0`, успешных списаний `5`,
+всего операций `20`.
+
+**Скриншот:**
+
+![Фактический прогон: один тест инварианта](../../course/chapter-03/assets/screenshots/3-p7/step-02.png)
+
+На снимке виден фактический прогон одного теста по фильтру имени.
+
+**Если пошло не так:** если тест падает через раз, инвариант держится на
+удачном порядке потоков, а не на замке; уберите `lock` и убедитесь, что тест
+стабильно краснеет.
+
+##### Шаг 5. Ввести атомарный счётчик и перевод между счетами
+
+**Зачем:** `lock` нужен для связанных величин, а для одиночного счётчика хватает
+`Interlocked`; перевод между двумя счетами показывает, почему порядок захвата
+замков важен.
+
+**Выполните:** добавьте класс `Counter` и метод перевода.
+
+```csharp
+// src/Sync/Counter.cs
+namespace CashDesk;
+
+public class Counter
+{
+    private int _value;
+
+    public int Value => Volatile.Read(ref _value);
+
+    public void Increment() => Interlocked.Increment(ref _value);
+}
+```
+
+```csharp
+// src/Sync/Account.cs — добавить в класс Account
+public void TransferTo(Account other, string name, decimal amount)
+{
+    lock (_gate)
+    {
+        if (_balance < amount)
+        {
+            throw new InvalidOperationException("Недостаточно средств");
+        }
+
+        _balance -= amount;
+        other.Deposit(name, amount);
+    }
+}
+
+public void Deposit(string name, decimal amount)
+{
+    lock (_gate)
+    {
+        _balance += amount;
+        _log.Add($"{name}: внесено {amount:0.00}");
+    }
+}
+```
+
+**Ожидаемый вывод:** четыре задачи по 25 000 увеличений дают ровно `100000`,
+тест `Interlocked_counter_counts_all_increments` зелёный.
+
+**Проверка:** значение счётчика равно произведению числа задач на число
+увеличений; отклонение означает, что в коде осталось незащищённое `_value++`.
+
+**Скриншот:** `assets/screenshots/3-p7/step-01.png` — прогон программы, где
+счётчик и баланс работают вместе.
+
+**Если пошло не так:** `Mutex` для двух потоков одного процесса избыточен и
+медленнее `lock`; если вы взяли `Mutex`, объясните на защите, зачем нужен
+межпроцессный случай.
+
+##### Шаг 6. Прогнать все тесты решения
+
+**Зачем:** отдельные тесты проходят и при частично неверной реализации;
+полный прогон проверяет и отказы, и перевод, и границы.
+
+**Выполните:** допишите в `tests/Sync.Tests/AccountTests.cs` ещё шесть проверок
+и прогоните всё решение.
+
+```csharp
+[Fact]
+public void Five_withdrawals_empty_the_balance()
+{
+    var account = new Account(1000m);
+    for (int i = 0; i < 5; i++)
+    {
+        Assert.True(account.TryWithdraw($"касса {i}", 200m));
+    }
+
+    Assert.Equal(0m, account.Balance);
+}
+
+[Fact]
+public void Interlocked_counter_counts_all_increments()
+{
+    var counter = new Counter();
+    var tasks = new List<Task>();
+    for (int i = 0; i < 4; i++)
+    {
+        tasks.Add(Task.Run(() =>
+        {
+            for (int step = 0; step < 25_000; step++)
+            {
+                counter.Increment();
+            }
+        }));
+    }
+
+    Task.WaitAll(tasks.ToArray());
+
+    Assert.Equal(100_000, counter.Value);
+}
+
+[Fact]
+public void Transfer_moves_money_between_accounts()
+{
+    var from = new Account(500m);
+    var to = new Account(0m);
+
+    from.TransferTo(to, "перевод", 150m);
+
+    Assert.Equal(350m, from.Balance);
+    Assert.Equal(150m, to.Balance);
+}
+```
+
+Остальные три проверки добавьте по образцу: отказ при нехватке средств, отказ
+при неположительной сумме, исключение при переводе больше остатка.
+
+```bash
+dotnet test Practice07.slnx --nologo -v q
+```
+
+**Ожидаемый вывод:**
+
+```text
+Passed!  - Failed:     0, Passed:     8, Skipped:     0, Total:     8,
+Duration: 107 ms - Sync.Tests.dll (net10.0)
+```
+
+В консоли итог печатается одной строкой; здесь она перенесена для читаемости.
+
+**Проверка:** восемь пройденных тестов, ноль упавших, код возврата 0.
+
+**Скриншот:** `assets/screenshots/3-p7/step-04.png` — фактический прогон сборки
+перед тестами.
+
+**Если пошло не так:** если число тестов меньше ожидаемого, часть файлов тестов
+не попала в проект; проверьте `ls tests/Sync.Tests`.
+
+#### Варианты заданий
+
+Вариант задаёт предметную область кассы и суммы; контракт один: баланс никогда
+не отрицательный, число успешных операций совпадает с суммой списаний.
+
+| № | Предметная область и данные | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Столовая: баланс 800, пять списаний по 160 | `0.00`, списаний 5 |
+| 2 | Билетная касса: баланс 1500, шесть по 300 | `0.00`, списаний 5 |
+| 3 | Прокат: баланс 600, четыре по 150 | `0.00`, списаний 4 |
+| 4 | Кофейня: баланс 450, пять по 100 | `50.00`, списаний 4 |
+| 5 | Автомойка: баланс 1200, семь по 200 | `0.00`, списаний 6 |
+| 6 | Аптека: баланс 900, четыре по 300 | `0.00`, списаний 3 |
+| 7 | Такси: баланс 750, пять по 250 | `0.00`, списаний 3 |
+| 8 | Фитнес: баланс 5000, десять по 500 | `0.00`, списаний 10 |
+| 9 | Библиотека: баланс 300, четыре по 100 | `0.00`, списаний 3 |
+| 10 | Химчистка: баланс 640, пять по 160 | `0.00`, списаний 4 |
+| 11 | Интернет-магазин: баланс 1000, пять по 200 | `0.00`, списаний 5 |
+| 12 | Школа: баланс 250, три по 100 | `50.00`, списаний 2 |
+| 13 | Банкомат: баланс 2000, восемь по 250 | `0.00`, списаний 8 |
+| 14 | Кинотеатр: баланс 850, четыре по 250 | `100.00`, списаний 3 |
+| 15 | Автосервис: баланс 3000, девять по 400 | `200.00`, списаний 7 |
+
+Приёмочный критерий варианта: после всех операций баланс совпадает со столбцом
+(остаток меньше суммы списания остаётся на счёте), число успешных списаний
+совпадает со столбцом, программа завершается без исключений.
+
+#### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, программа запускается | 15 |
+| Баланс защищён замком в паре «проверка плюс изменение» | 25 |
+| Отказ при нехватке средств и при неположительной сумме | 20 |
+| Счётчик увеличен атомарно, без потери приращений | 20 |
+| Тесты покрывают инвариант и границы, `dotnet test` зелёный | 20 |
+
+#### Контрольные вопросы
+
+1. Почему проверка баланса и его уменьшение должны быть в одном `lock`?
+2. Чем `Interlocked.Increment` отличается от `lock` для одиночного счётчика?
+3. Почему замок делают `private object`, а не строкой?
+4. Чем опасен перевод между двумя счетами при захвате замков в разном порядке?
+5. Почему `Mutex` для двух потоков одного процесса избыточен?
+
+#### Требования к репозиторию
+
+- Решение `Practice07.slnx` с проектами `src/Sync` и `tests/Sync.Tests`.
+- README с командой запуска и номером варианта.
+- Коммит с осмысленным сообщением и pull request в свою ветку.
+
+#### Материалы
+
+- [Обзор примитивов синхронизации](https://learn.microsoft.com/ru-ru/dotnet/standard/threading/overview-of-synchronization-primitives)
+- [Класс Thread](https://learn.microsoft.com/ru-ru/dotnet/api/system.threading.thread)
+- [Асинхронное программирование в C#](https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/)
+- Эталон решения есть у преподавателя: `solutions/practice-07/`.
+
+<!-- PAGEBREAK -->
+### Практическое занятие 13. Использование Task и async/await
+
+
+
+**Тема:** задачи, `async`/`await`, `Task.WhenAll` и `Task.WhenAny`, отмена через
+`CancellationTokenSource` и обработка исключений в асинхронном коде на примере
+загрузки файлов отчётов.
+**Аудитория:** группа ИБ-243, 3 курс, 5 семестр.
+**Время:** 2 часа.
+**Пререквизиты:** практика 7 «Синхронизация потоков» — потоки и общее
+состояние; лекция 4 «Основы многопоточности и асинхронности» — `Task`,
+`Task.Run`, пул потоков, `WhenAll`, `await` против `.Result`, отмена.
+
+#### Цель работы
+
+Собрать консольную программу загрузки и обработки файлов отчётов: программа
+разбирает манифест, загружает отчёты по очереди и параллельно, показывает
+первый готовый файл, отменяет долгую загрузку по таймауту и объясняет разницу
+между `await` и `.Result` на повреждённом отчёте.
+
+#### Что должно получиться
+
+К концу занятия в вашем репозитории лежит решение `Practice08.slnx` с
+проектами `src/AsyncLoad` и `tests/AsyncLoad.Tests`; `dotnet test` заканчивается
+словом `Passed!`, а команда `dotnet run --project src/AsyncLoad -- parallel`
+печатает три строки: время последовательной загрузки около 600 мс, время
+параллельной около 300 мс и ускорение 2.0.
+
+#### Теоретическая часть
+
+Для работы нужны четыре факта из лекции 4. Первый: `Task` — единица работы,
+которую выполняет пул потоков, поэтому создавать поток на каждую мелкую
+операцию не нужно. Второй: `await` освобождает поток на время ожидания, и
+несколько ожиданий можно вести одновременно; `Task.WhenAll` ждёт весь набор,
+`Task.WhenAny` — только первый завершившийся. Третий: отмена строится на
+`CancellationTokenSource`, а токен передают в `Task.Delay` и в `Task.Run`.
+Четвёртый: `await` пробрасывает исходное исключение, а `.Result` заворачивает
+его в `AggregateException`.
+
+Задержка загрузки в работе имитируется через `Task.Delay`, как в разделе 5
+лекции: реальная сеть в аудитории не нужна, а поведение задач от этого не
+меняется. Суммирование строк отчёта — вычисление, поэтому оно уходит на пул
+через `Task.Run`: вычислению нужен поток, а ожиданию файла поток не нужен.
+
+#### Пошаговая реализация
+
+##### Шаг 1. Создать решение и консольный проект
+
+**Зачем:** решение связывает программу и проект тестов, чтобы одна команда
+проверяла оба проекта.
+
+**Выполните:**
+
+```bash
+dotnet new sln -n Practice08
+dotnet new console -o src/AsyncLoad -f net10.0
+dotnet sln Practice08.slnx add src/AsyncLoad/AsyncLoad.csproj
+```
+
+**Ожидаемый вывод:**
+
+```text
+The template "Solution File" was created successfully.
+The template "Console App" was created successfully.
+Project `src/AsyncLoad/AsyncLoad.csproj` added to the solution.
+```
+
+После второй команды `dotnet new console` дополнительно печатает шаги
+восстановления пакетов; в блоке выше они опущены.
+
+**Проверка:** команда `dotnet sln Practice08.slnx list` перечисляет ровно один
+проект — `src/AsyncLoad/AsyncLoad.csproj`; рядом лежит файл `Practice08.slnx`,
+а не `Practice08.sln`.
+
+**Скриншот:**
+
+![Фактический прогон: список проектов решения после создания](../../course/chapter-03/assets/screenshots/3-p8/step-01.png)
+
+На снимке фактический вывод `dotnet sln list` сразу после шага 1: в решении
+один проект, тестовый появится только в шаге 8.
+
+**Если пошло не так:** `MSBUILD : error MSB1003` означает, что команда
+запущена в каталоге без файла решения; `NETSDK1045` — что установленный SDK
+старее целевой платформы `net10.0`.
+
+##### Шаг 2. Разобрать строки манифеста отчётов
+
+**Зачем:** список файлов приходит из внешней системы одной строкой на файл, и
+опечатка в такой строке не должна превращаться в исключение внутри задачи, где
+её труднее найти.
+
+**Выполните:** создайте файл `src/AsyncLoad/Report.cs` с разбором строки.
+
+```csharp
+namespace AsyncLoad;
+
+public sealed record Report(string Name, int DelayMs, int[]? Rows)
+{
+    public bool IsBroken => Rows is null;
+
+    public static bool TryParse(string? line, out Report report)
+    {
+        report = default!;
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return false;
+        }
+
+        string[] parts = line.Split(':');
+        if (parts.Length != 3)
+        {
+            return false;
+        }
+
+        string name = parts[0].Trim();
+        if (name.Length == 0)
+        {
+            return false;
+        }
+
+        if (!int.TryParse(parts[1], out int delay) || delay <= 0)
+        {
+            return false;
+        }
+
+        string rowsText = parts[2].Trim();
+        if (rowsText == "ошибка")
+        {
+            report = new Report(name, delay, null);
+            return true;
+        }
+
+        string[] tokens = rowsText.Split(',');
+        int[] rows = new int[tokens.Length];
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            if (!int.TryParse(tokens[i], out int value) || value < 0)
+            {
+                return false;
+            }
+
+            rows[i] = value;
+        }
+
+        report = new Report(name, delay, rows);
+        return true;
+    }
+}
+```
+
+**Выполните:** создайте файл `src/AsyncLoad/Reports.cs` со списком отчётов.
+
+```csharp
+namespace AsyncLoad;
+
+public static class Reports
+{
+    public static Report[] CreateDefault()
+    {
+        string[] lines =
+        {
+            "sales.csv:300:10,20,30",
+            "stock.csv:100:5,5",
+            "visits.csv:200:1,2,3",
+        };
+
+        var reports = new List<Report>();
+        foreach (string line in lines)
+        {
+            if (!Report.TryParse(line, out Report report))
+            {
+                throw new InvalidDataException($"строка не разобрана: {line}");
+            }
+
+            reports.Add(report);
+        }
+
+        return reports.ToArray();
+    }
+}
+```
+
+**Выполните:** замените содержимое `src/AsyncLoad/Program.cs` на программу с
+режимами; пока в ней один режим `manifest`.
+
+```csharp
+using AsyncLoad;
+
+Report[] reports = Reports.CreateDefault();
+string mode = args.Length > 0 ? args[0] : "manifest";
+
+switch (mode)
+{
+    case "manifest":
+    {
+        foreach (Report report in reports)
+        {
+            string rows = report.IsBroken
+                ? "ошибка"
+                : string.Join(",", report.Rows!);
+            Console.WriteLine(
+                $"{report.Name}: задержка {report.DelayMs} мс, " +
+                $"строки {rows}");
+        }
+
+        break;
+    }
+
+    default:
+    {
+        Console.WriteLine($"неизвестный режим: {mode}");
+        return 1;
+    }
+}
+
+return 0;
+```
+
+```bash
+dotnet run --project src/AsyncLoad -- manifest
+```
+
+**Ожидаемый вывод:**
+
+```text
+sales.csv: задержка 300 мс, строки 10,20,30
+stock.csv: задержка 100 мс, строки 5,5
+visits.csv: задержка 200 мс, строки 1,2,3
+```
+
+**Проверка:** в консоли три строки по числу файлов манифеста, и у каждого файла
+видны задержка и строки. Замените третью строку в `Reports.cs` на
+`visits.csv:200:ошибка` и убедитесь, что программа печатает
+`visits.csv: задержка 200 мс, строки ошибка`: пометка сохраняется, а разбор не
+падает.
+
+**Скриншот:**
+
+![Фактический прогон: манифест разобран в режиме manifest](../../course/chapter-03/assets/screenshots/3-p8/step-02.png)
+
+На снимке фактический запуск режима `manifest`: три файла, у каждого своя
+задержка и свой набор строк.
+
+**Если пошло не так:** если `dotnet run` печатает `неизвестный режим:`,
+аргумент не дошёл до программы: режим передают после `--`, как в команде
+выше. Ошибка `CS0246` про тип `Report` означает, что файл `Report.cs` лежит не
+в каталоге `src/AsyncLoad`.
+
+##### Шаг 3. Загрузить отчёты последовательно через await в цикле
+
+**Зачем:** последовательная версия — точка отсчёта: она складывает все задержки
+и показывает, сколько времени уходит, если ждать каждый файл по очереди.
+
+**Выполните:** создайте файл `src/AsyncLoad/ReportLoader.cs`.
+
+```csharp
+namespace AsyncLoad;
+
+public sealed record LoadedReport(string Name, int Rows, int Sum);
+
+public static class ReportLoader
+{
+    public static async Task<LoadedReport> LoadAsync(
+        Report report, CancellationToken token)
+    {
+        await Task.Delay(report.DelayMs, token);
+        if (report.IsBroken)
+        {
+            throw new InvalidDataException($"{report.Name}: отчёт повреждён");
+        }
+
+        int[] rows = report.Rows!;
+        int sum = await Task.Run(() => Sum(rows), token);
+        return new LoadedReport(report.Name, rows.Length, sum);
+    }
+
+    private static int Sum(int[] rows)
+    {
+        int total = 0;
+        foreach (int value in rows)
+        {
+            total += value;
+        }
+
+        return total;
+    }
+}
+```
+
+`await Task.Delay` освобождает поток на время ожидания файла, а `Task.Run`
+отправляет суммирование строк в пул: вычисление занимает поток, ожидание — нет.
+
+**Выполните:** создайте файл `src/AsyncLoad/Batch.cs` с итогом пакета и
+последовательной загрузкой.
+
+```csharp
+using System.Diagnostics;
+
+namespace AsyncLoad;
+
+public sealed record BatchResult(
+    IReadOnlyList<LoadedReport> Files, long ElapsedMs)
+{
+    public int TotalRows => Files.Sum(file => file.Rows);
+
+    public int TotalSum => Files.Sum(file => file.Sum);
+}
+
+public static class Batch
+{
+    public static async Task<BatchResult> SequentialAsync(
+        IReadOnlyList<Report> reports, CancellationToken token)
+    {
+        var watch = Stopwatch.StartNew();
+        var loaded = new List<LoadedReport>();
+        foreach (Report report in reports)
+        {
+            loaded.Add(await ReportLoader.LoadAsync(report, token));
+        }
+
+        return new BatchResult(loaded, watch.ElapsedMilliseconds);
+    }
+}
+```
+
+**Выполните:** добавьте в `Program.cs` новый блок `case` перед `default:` и
+поменяйте режим по умолчанию на `sequential`.
+
+```csharp
+    case "sequential":
+    {
+        BatchResult result =
+            await Batch.SequentialAsync(reports, CancellationToken.None);
+        Console.WriteLine(Describe("последовательно", result));
+        break;
+    }
+```
+
+```csharp
+string mode = args.Length > 0 ? args[0] : "sequential";
+```
+
+**Выполните:** допишите в конец `Program.cs`, после строки `return 0;`, две
+функции вывода.
+
+```csharp
+static string Describe(string label, BatchResult result)
+{
+    return $"{label}: около {Round(result.ElapsedMs)} мс, " +
+        $"файлов: {result.Files.Count}, " +
+        $"строк: {result.TotalRows}, сумма: {result.TotalSum}";
+}
+
+static long Round(long milliseconds)
+{
+    return (milliseconds + 50) / 100 * 100;
+}
+```
+
+Округление до 100 мс нужно, чтобы время на разных машинах было сопоставимо:
+точное значение от запуска к запуску гуляет на десятки миллисекунд.
+
+```bash
+dotnet run --project src/AsyncLoad -- sequential
+```
+
+**Ожидаемый вывод:**
+
+```text
+последовательно: около 600 мс, файлов: 3, строк: 8, сумма: 76
+```
+
+**Проверка:** число миллисекунд близко к сумме задержек манифеста:
+300 плюс 100 плюс 200 даёт около 600. Строк в сумме 8, сумма значений 76;
+сверьте с манифестом из шага 2.
+
+**Скриншот:**
+
+![Фактический прогон: последовательная загрузка трёх отчётов](../../course/chapter-03/assets/screenshots/3-p8/step-03.png)
+
+На снимке фактический запуск режима `sequential`: одна строка с временем,
+количеством файлов, строк и суммой.
+
+**Если пошло не так:** если время вышло меньше 100 мс, `LoadAsync` не ждёт
+файл: проверьте, что первой строкой тела стоит
+`await Task.Delay(report.DelayMs, token)`, а не сразу обработка строк. Ошибка
+`CS0161` про отсутствие возвращаемого значения означает, что из
+`SequentialAsync` пропала `return`.
+
+##### Шаг 4. Запустить загрузку параллельно через Task.WhenAll
+
+**Зачем:** каждая загрузка ждёт свой файл, и ждать их можно одновременно;
+вместо суммы задержек остаётся самая долгая из них.
+
+**Выполните:** добавьте в класс `Batch` метод параллельной загрузки.
+
+```csharp
+    public static async Task<BatchResult> ParallelAsync(
+        IReadOnlyList<Report> reports, CancellationToken token)
+    {
+        var watch = Stopwatch.StartNew();
+        Task<LoadedReport>[] tasks = reports
+            .Select(report => ReportLoader.LoadAsync(report, token))
+            .ToArray();
+        LoadedReport[] loaded = await Task.WhenAll(tasks);
+        return new BatchResult(loaded, watch.ElapsedMilliseconds);
+    }
+```
+
+**Выполните:** добавьте в `Program.cs` режим `parallel` и функцию отношения
+времен.
+
+```csharp
+    case "parallel":
+    {
+        BatchResult sequential =
+            await Batch.SequentialAsync(reports, CancellationToken.None);
+        BatchResult parallel =
+            await Batch.ParallelAsync(reports, CancellationToken.None);
+        Console.WriteLine(Describe("последовательно", sequential));
+        Console.WriteLine(Describe("параллельно", parallel));
+        Console.WriteLine($"ускорение: {Ratio(sequential, parallel):0.0}");
+        break;
+    }
+```
+
+```csharp
+static double Ratio(BatchResult sequential, BatchResult parallel)
+{
+    long sequentialMs = Round(sequential.ElapsedMs);
+    long parallelMs = Math.Max(Round(parallel.ElapsedMs), 1);
+    return (double)sequentialMs / parallelMs;
+}
+```
+
+```bash
+dotnet run --project src/AsyncLoad -- parallel
+```
+
+**Ожидаемый вывод:**
+
+```text
+последовательно: около 600 мс, файлов: 3, строк: 8, сумма: 76
+параллельно: около 300 мс, файлов: 3, строк: 8, сумма: 76
+ускорение: 2.0
+```
+
+**Проверка:** итоговая сумма в двух режимах совпала — 76, а время упало до
+самой долгой загрузки, то есть до 300 мс. Если время не изменилось, задачи
+создаются и ожидаются по одной: `await` стоит внутри цикла, а не после
+`Task.WhenAll`.
+
+**Скриншот:**
+
+![Фактический прогон: параллельная и последовательная загрузка рядом](../../course/chapter-03/assets/screenshots/3-p8/step-04.png)
+
+На снимке фактический запуск режима `parallel`: две строки с разным временем,
+одинаковой суммой и посчитанное ускорение.
+
+**Если пошло не так:** если `ускорение: 1.0`, а обе строки показывают по 600 мс,
+`ParallelAsync` собирает задачи лениво и запускает их по очереди; проверьте,
+что `Select` заканчивается `ToArray()` до `WhenAll`. Если программа печатает
+`неизвестный режим: parallel`, блок `case "parallel"` попал внутрь другого
+блока: все `case` идут на одном уровне, перед `default:`.
+
+##### Шаг 5. Дождаться первого готового отчёта через Task.WhenAny
+
+**Зачем:** иногда нужен не весь набор, а первый готовый файл: показать
+пользователю хоть что-то, пока остальные ещё загружаются.
+
+**Выполните:** добавьте в `Batch` метод ожидания первого отчёта.
+
+```csharp
+    public static async Task<LoadedReport> FirstLoadedAsync(
+        IReadOnlyList<Report> reports, CancellationToken token)
+    {
+        var pending = reports
+            .Select(report => ReportLoader.LoadAsync(report, token))
+            .ToList();
+        Task<LoadedReport> first = await Task.WhenAny(pending);
+        return await first;
+    }
+```
+
+Второй `await` обязателен: `WhenAny` возвращает задачу-победителя, но не её
+результат, а исключение победителя нужно пробросить в вызывающий код.
+
+**Выполните:** добавьте в `Program.cs` режим `first`.
+
+```csharp
+    case "first":
+    {
+        LoadedReport first =
+            await Batch.FirstLoadedAsync(reports, CancellationToken.None);
+        Console.WriteLine(
+            $"первым загружен: {first.Name}, строк: {first.Rows}");
+        break;
+    }
+```
+
+```bash
+dotnet run --project src/AsyncLoad -- first
+```
+
+**Ожидаемый вывод:**
+
+```text
+первым загружен: stock.csv, строк: 2
+```
+
+**Проверка:** первым назван файл с самой короткой задержкой — `stock.csv`,
+100 мс против 200 и 300 у остальных. Запустите режим дважды: имя не должно
+меняться, потому что разрыв между задержками больше, чем разброс запуска.
+
+**Скриншот:**
+
+![Фактический прогон: первым загружен самый быстрый отчёт](../../course/chapter-03/assets/screenshots/3-p8/step-05.png)
+
+На снимке фактический запуск режима `first`: одна строка с именем файла,
+который завершился раньше остальных, и числом его строк.
+
+**Если пошло не так:** если программа печатает имя `sales.csv`, задачи
+создаются заново внутри `WhenAny` и порядок задаёт манифест; проверьте, что
+список `pending` собран один раз, а `WhenAny` получает готовый список. Без
+второго `await` компилятор не даст присвоить `Task<LoadedReport>` переменной
+`LoadedReport` и сообщит `CS0029`.
+
+##### Шаг 6. Отменить загрузку через CancellationTokenSource
+
+**Зачем:** долгую загрузку пользователь может закрыть, и программа обязана
+остановиться сама, а не ждать недоступный файл до конца.
+
+**Выполните:** добавьте в `Program.cs` режим `cancel` и функцию разбора одной
+строки.
+
+```csharp
+    case "cancel":
+    {
+        Report slow = Require("archive.csv:2000:7,8");
+        using var source = new CancellationTokenSource(250);
+        try
+        {
+            await ReportLoader.LoadAsync(slow, source.Token);
+            Console.WriteLine("отмена не сработала");
+        }
+        catch (OperationCanceledException)
+        {
+            Console.WriteLine(
+                $"отменено: {slow.Name} не загружен за 250 мс");
+        }
+
+        break;
+    }
+```
+
+```csharp
+static Report Require(string line)
+{
+    return Report.TryParse(line, out Report report)
+        ? report
+        : throw new InvalidDataException($"строка не разобрана: {line}");
+}
+```
+
+```bash
+dotnet run --project src/AsyncLoad -- cancel
+```
+
+**Ожидаемый вывод:**
+
+```text
+отменено: archive.csv не загружен за 250 мс
+```
+
+**Проверка:** загрузка на 2000 мс прервалась через 250 мс, и в консоли нет
+слова `Unhandled exception`: исключение отмены поймано. Код возврата команды
+равен 0, это видно по `echo $?` сразу после запуска.
+
+**Скриншот:**
+
+![Фактический прогон: отмена долгой загрузки по таймауту](../../course/chapter-03/assets/screenshots/3-p8/step-06.png)
+
+На снимке фактический запуск режима `cancel`: сообщение об отмене вместо
+двухсекундного ожидания.
+
+**Если пошло не так:** если программа молчит две секунды и печатает
+`отмена не сработала`, токен не дошёл до `Task.Delay`; проверьте, что он
+передаётся вторым аргументом. Если в консоли
+`Unhandled exception: System.OperationCanceledException`, блок `catch` написан
+для другого типа: `TaskCanceledException` наследуется от
+`OperationCanceledException`, но не наоборот, поэтому ловить нужно базовый
+класс, как в коде выше.
+
+##### Шаг 7. Сравнить await и .Result на повреждённом отчёте
+
+**Зачем:** исключение из задачи появляется при ожидании, и вид ожидания решает,
+что попадёт в `catch`: исходная ошибка или обёртка.
+
+**Выполните:** добавьте в `Program.cs` режим `broken`.
+
+```csharp
+    case "broken":
+    {
+        Report broken = Require("broken.csv:50:ошибка");
+        try
+        {
+            await ReportLoader.LoadAsync(broken, CancellationToken.None);
+        }
+        catch (InvalidDataException error)
+        {
+            Console.WriteLine($"await: {error.Message}");
+        }
+
+        try
+        {
+            _ = ReportLoader.LoadAsync(broken, CancellationToken.None).Result;
+        }
+        catch (AggregateException error)
+        {
+            Console.WriteLine(
+                $"Result: {error.GetType().Name}, внутри " +
+                $"{error.InnerException?.GetType().Name}");
+        }
+
+        break;
+    }
+```
+
+```bash
+dotnet run --project src/AsyncLoad -- broken
+```
+
+**Ожидаемый вывод:**
+
+```text
+await: broken.csv: отчёт повреждён
+Result: AggregateException, внутри InvalidDataException
+```
+
+**Проверка:** первая строка подтверждает, что `await` отдаёт
+`InvalidDataException` напрямую, вторая — что `.Result` заворачивает ту же
+ошибку в `AggregateException`, и исходный тип виден только в `InnerException`.
+
+**Скриншот:**
+
+![Фактический прогон: два способа ожидания одной задачи](../../course/chapter-03/assets/screenshots/3-p8/step-07.png)
+
+На снимке фактический запуск режима `broken`: сообщение исходного исключения
+от `await` и имя обёртки от `.Result` с типом вложенной ошибки.
+
+**Если пошло не так:** если обе строки называют `InvalidDataException`, во
+втором блоке остался `await` вместо `.Result`. Если программа печатает
+`Unhandled exception: System.AggregateException`, блок `catch` написан для
+`InvalidDataException` и обёртку не ловит.
+
+##### Шаг 8. Добавить тесты и прогнать их
+
+**Зачем:** тесты фиксируют, что последовательный и параллельный режимы дают
+одинаковый итог, а отмена и повреждённый отчёт не превращаются в молчаливый
+сбой.
+
+**Выполните:** создайте проект тестов и свяжите его с программой.
+
+```bash
+dotnet new xunit -o tests/AsyncLoad.Tests -f net10.0
+dotnet add tests/AsyncLoad.Tests reference src/AsyncLoad
+dotnet sln Practice08.slnx add \
+    tests/AsyncLoad.Tests/AsyncLoad.Tests.csproj
+```
+
+**Ожидаемый вывод:**
+
+```text
+The template "xUnit Test Project" was created successfully.
+Reference `..\..\src\AsyncLoad\AsyncLoad.csproj` added to the project.
+Project `tests/AsyncLoad.Tests/AsyncLoad.Tests.csproj` added to the solution.
+```
+
+**Выполните:** удалите из проекта тестов файл `UnitTest1.cs` и создайте три
+файла с проверками.
+
+```csharp
+using AsyncLoad;
+
+namespace AsyncLoad.Tests;
+
+public class ReportTests
+{
+    [Fact]
+    public void Valid_line_is_parsed()
+    {
+        bool parsed =
+            Report.TryParse("sales.csv:300:10,20,30", out Report report);
+
+        Assert.True(parsed);
+        Assert.Equal("sales.csv", report.Name);
+        Assert.Equal(300, report.DelayMs);
+        Assert.Equal(new[] { 10, 20, 30 }, report.Rows);
+        Assert.False(report.IsBroken);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("sales.csv")]
+    [InlineData("sales.csv:x:10")]
+    [InlineData("sales.csv:0:10")]
+    [InlineData("sales.csv:100:")]
+    [InlineData("sales.csv:100:10,x")]
+    [InlineData("sales.csv:100:-5")]
+    [InlineData(":100:10")]
+    public void Broken_line_is_rejected(string line)
+    {
+        Assert.False(Report.TryParse(line, out _));
+    }
+
+    [Fact]
+    public void Error_marker_marks_report_as_broken()
+    {
+        bool parsed =
+            Report.TryParse("broken.csv:50:ошибка", out Report report);
+
+        Assert.True(parsed);
+        Assert.True(report.IsBroken);
+        Assert.Null(report.Rows);
+    }
+}
+```
+
+```csharp
+using AsyncLoad;
+
+namespace AsyncLoad.Tests;
+
+public class LoaderTests
+{
+    [Fact]
+    public async Task Load_returns_rows_and_sum()
+    {
+        Report report = Parse("sales.csv:10:10,20,30");
+
+        LoadedReport loaded =
+            await ReportLoader.LoadAsync(report, CancellationToken.None);
+
+        Assert.Equal("sales.csv", loaded.Name);
+        Assert.Equal(3, loaded.Rows);
+        Assert.Equal(60, loaded.Sum);
+    }
+
+    [Fact]
+    public async Task Await_throws_original_exception()
+    {
+        Report report = Parse("broken.csv:10:ошибка");
+
+        await Assert.ThrowsAsync<InvalidDataException>(
+            () => ReportLoader.LoadAsync(report, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Result_wraps_exception_into_aggregate()
+    {
+        Report broken = Parse("broken.csv:10:ошибка");
+        Task<LoadedReport> task =
+            ReportLoader.LoadAsync(broken, CancellationToken.None);
+
+        try
+        {
+            // .Result здесь — предмет проверки, а не способ ждать.
+#pragma warning disable xUnit1031
+            _ = task.Result;
+#pragma warning restore xUnit1031
+            Assert.Fail("ожидали AggregateException");
+        }
+        catch (AggregateException error)
+        {
+            Assert.IsType<InvalidDataException>(error.InnerException);
+        }
+    }
+
+    [Fact]
+    public async Task Load_honours_cancellation()
+    {
+        Report report = Parse("archive.csv:5000:1,2");
+        using var source = new CancellationTokenSource(50);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => ReportLoader.LoadAsync(report, source.Token));
+    }
+
+    private static Report Parse(string line)
+    {
+        return Report.TryParse(line, out Report report)
+            ? report
+            : throw new ArgumentException($"строка не разобрана: {line}");
+    }
+}
+```
+
+```csharp
+using AsyncLoad;
+
+namespace AsyncLoad.Tests;
+
+public class BatchTests
+{
+    private static readonly Report[] Small =
+    {
+        Parse("a.csv:40:1,2"),
+        Parse("b.csv:40:3"),
+        Parse("c.csv:40:4,5"),
+    };
+
+    [Fact]
+    public async Task Sequential_sums_all_reports()
+    {
+        BatchResult result =
+            await Batch.SequentialAsync(Small, CancellationToken.None);
+
+        Assert.Equal(3, result.Files.Count);
+        Assert.Equal(5, result.TotalRows);
+        Assert.Equal(15, result.TotalSum);
+    }
+
+    [Fact]
+    public async Task Parallel_gives_the_same_totals()
+    {
+        BatchResult result =
+            await Batch.ParallelAsync(Small, CancellationToken.None);
+
+        Assert.Equal(3, result.Files.Count);
+        Assert.Equal(5, result.TotalRows);
+        Assert.Equal(15, result.TotalSum);
+    }
+
+    [Fact]
+    public async Task Parallel_finishes_faster_than_sequential()
+    {
+        BatchResult sequential =
+            await Batch.SequentialAsync(Small, CancellationToken.None);
+        BatchResult parallel =
+            await Batch.ParallelAsync(Small, CancellationToken.None);
+
+        Assert.True(parallel.ElapsedMs < sequential.ElapsedMs);
+    }
+
+    [Fact]
+    public async Task WhenAny_returns_the_fastest_report()
+    {
+        Report[] reports =
+        {
+            Parse("slow.csv:300:1"),
+            Parse("fast.csv:20:2"),
+        };
+
+        LoadedReport first =
+            await Batch.FirstLoadedAsync(reports, CancellationToken.None);
+
+        Assert.Equal("fast.csv", first.Name);
+    }
+
+    private static Report Parse(string line)
+    {
+        return Report.TryParse(line, out Report report)
+            ? report
+            : throw new ArgumentException($"строка не разобрана: {line}");
+    }
+}
+```
+
+Шаблон `net10.0` подключает пространство `Xunit` глобально, поэтому `[Fact]` и
+`Assert` видны без отдельной директивы.
+
+```bash
+dotnet test Practice08.slnx --nologo -v q
+```
+
+**Ожидаемый вывод:**
+
+```text
+Passed!  - Failed:     0, Passed:    18, Skipped:     0, Total:    18,
+Duration: 1 s - AsyncLoad.Tests.dll (net10.0)
+```
+
+В консоли итоговая строка печатается одной строкой; здесь она перенесена,
+чтобы не выходить за 80 знаков.
+
+**Проверка:** в строке `Passed!` стоит `Failed: 0` и `Passed: 18`; код возврата
+`dotnet test` равен 0. Восемнадцать тестов складываются из восьми случаев
+`[Theory]` и десяти `[Fact]`.
+
+**Скриншот:**
+
+![Фактический прогон: тесты эталона зелёные](../../course/chapter-03/assets/screenshots/3-p8/step-08.png)
+
+На снимке фактический вывод `dotnet test` для решения практики: одна тестовая
+сборка, восемнадцать пройденных тестов, ноль упавших.
+
+**Если пошло не так:** сообщение `CS0246` про тип `Batch` означает, что не
+выполнена команда `dotnet add` со словом `reference`; красный тест
+`Parallel_finishes_faster_than_sequential` на быстрой машине говорит о том, что
+задержки в `Small` слишком малы — увеличьте их до 100 мс. Если сборка выдаёт
+предупреждение `xUnit1031` на `.Result`, в тесте нет строк
+`#pragma warning disable xUnit1031` и `restore`: анализатор не знает, что
+блокирующее ожидание здесь — предмет проверки.
+
+#### Варианты заданий
+
+Контракт во всех вариантах один: манифест из трёх строк вида
+`имя:задержка:строки`, загрузка через `Task.Delay`, суммирование через
+`Task.Run`, отмена по таймауту 250 мс и сравнение `await` с `.Result`. Меняются
+предметная область и набор файлов в манифесте. Столбец «Ожидаемый результат»
+показывает итог последовательной загрузки и время параллельной.
+
+| № | Данные и предметная область | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Склад стройматериалов: `goods.csv:300:10,20,30`, `stock.csv:100:5,5`, `visits.csv:200:1,2,3` | строк 8, сумма 76; 600 мс и 300 мс |
+| 2 | Аптека: `sales.csv:150:4,6`, `stock.csv:250:3`, `orders.csv:50:2,2,2` | строк 6, сумма 19; 450 мс и 250 мс |
+| 3 | Библиотека: `books.csv:200:7,3`, `readers.csv:100:1`, `loans.csv:400:5,5,5` | строк 6, сумма 26; 700 мс и 400 мс |
+| 4 | Автосервис: `work.csv:120:9,1`, `parts.csv:260:4`, `pay.csv:80:6,6` | строк 5, сумма 26; 460 мс и 260 мс |
+| 5 | Кофейня: `day.csv:90:3,7`, `week.csv:310:5`, `month.csv:180:2,8,10` | строк 6, сумма 35; 580 мс и 310 мс |
+| 6 | Поликлиника: `receipts.csv:240:2,4,6`, `visits.csv:60:1`, `plans.csv:300:9` | строк 5, сумма 22; 600 мс и 300 мс |
+| 7 | Университет: `exams.csv:180:5,5`, `scores.csv:220:4,4`, `plans.csv:140:6` | строк 5, сумма 24; 540 мс и 220 мс |
+| 8 | Логистика: `trips.csv:350:8`, `routes.csv:150:2,2`, `fuel.csv:200:3,4` | строк 5, сумма 19; 700 мс и 350 мс |
+| 9 | Банк: `payments.csv:120:7,7,7`, `limits.csv:280:1`, `fees.csv:160:2` | строк 5, сумма 24; 560 мс и 280 мс |
+| 10 | Типография: `orders.csv:210:4,4`, `paper.csv:90:6`, `ink.csv:130:5,5` | строк 5, сумма 24; 430 мс и 210 мс |
+| 11 | Ферма: `milk.csv:300:12`, `feed.csv:120:3,3`, `herd.csv:180:4,4` | строк 5, сумма 26; 600 мс и 300 мс |
+| 12 | Телеком: `calls.csv:160:9,1`, `sms.csv:240:2`, `traffic.csv:80:3,3,3` | строк 6, сумма 21; 480 мс и 240 мс |
+| 13 | Школа: `grades.csv:140:5,4,3`, `classes.csv:260:2`, `parents.csv:100:1,1` | строк 6, сумма 16; 500 мс и 260 мс |
+| 14 | Кинотеатр: `tickets.csv:220:6,6`, `halls.csv:340:1`, `snacks.csv:120:4,4` | строк 5, сумма 21; 680 мс и 340 мс |
+| 15 | ЖКХ: `meters.csv:110:8,2`, `bills.csv:290:5`, `payments.csv:170:7,3` | строк 5, сумма 25; 570 мс и 290 мс |
+
+Приёмочный критерий варианта: программа, запущенная на манифесте своего
+варианта, печатает то же число строк и ту же сумму, а параллельное время
+примерно равно самой долгой задержке набора; команда
+`dotnet test Practice08.slnx --nologo -v q` остаётся зелёной.
+
+#### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, режим `manifest` печатает разбор манифеста | 10 |
+| `TryParse` отклоняет испорченные строки и узнаёт пометку «ошибка» | 15 |
+| Последовательная загрузка через `await` в цикле и `Stopwatch` | 15 |
+| `Task.WhenAll` даёт тот же итог при меньшем времени | 20 |
+| `Task.WhenAny` возвращает первым самый быстрый отчёт | 10 |
+| Отмена через `CancellationTokenSource` даёт `OperationCanceledException` | 15 |
+| Разница `await` и `.Result` показана на повреждённом отчёте | 5 |
+| Тесты добавлены, `dotnet test` зелёный, не меньше шести тестов | 10 |
+
+#### Контрольные вопросы
+
+1. Почему `await Task.Delay` не занимает поток пула, а `Thread.Sleep` занимает?
+2. Почему параллельная загрузка трёх отчётов занимает около 300 мс, а не
+   около 600?
+3. Чем `Task.WhenAny` отличается от `Task.WhenAll` и когда нужен каждый?
+4. Почему `await` пробрасывает `InvalidDataException`, а `.Result` —
+   `AggregateException`, и чем опасно `.Result` в потоке интерфейса?
+5. Что произойдёт, если передать в `LoadAsync` токен с уже истёкшим таймаутом,
+   и почему отмена сработает раньше задержки?
+
+#### Требования к репозиторию
+
+- Проекты `src/AsyncLoad` и `tests/AsyncLoad.Tests` в решении
+  `Practice08.slnx`.
+- `dotnet build` и `dotnet test` проходят без ошибок.
+- В `README.md` указаны номер варианта, манифест варианта и команда запуска.
+- Сообщения программы написаны по-русски и объясняют, что происходит с
+  загрузкой; это результат ОК 5.
+
+#### Материалы
+
+- [Асинхронное программирование в C#](https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/)
+  — `async`, `await` и возвращаемые типы.
+- [Сценарии асинхронного программирования](https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/async-scenarios)
+  — когда ждать набор задач, а когда первую.
+- [Класс Thread](https://learn.microsoft.com/ru-ru/dotnet/api/system.threading.thread)
+  — сравнение потока с задачей из пула.
+- Эталон решения есть у преподавателя: `solutions/practice-08/`.
+
 <!-- PAGEBREAK -->
 ## Раздел 4. Работа с базами данных. Entity Framework Core
 
@@ -5744,7 +9371,11 @@ public class ShopContext : DbContext
 единственный способ применить изменение — удалить базу.
 
 ```csharp
-using var db = new ShopContext();
+var options = new DbContextOptionsBuilder<ShopContext>()
+    .UseSqlite("Data Source=shop.db")
+    .Options;
+
+using var db = new ShopContext(options);
 db.Database.EnsureCreated();
 
 db.Products.Add(new Product { Name = "Ручка", Price = 45.50m });
@@ -5765,7 +9396,9 @@ foreach (Product product in db.Products.OrderBy(p => p.Price))
 сохранения читает уже из базы, поэтому `Id` заполнен.
 
 Миграции создают командой `dotnet ef migrations add <Имя>` и применяют командой
-`dotnet ef database update`. В проект добавляется папка `Migrations` с файлами,
+`dotnet ef database update`. Команда `dotnet ef` — отдельный инструмент: его
+ставят командой `dotnet tool install --global dotnet-ef`, а в проект добавляют
+пакет `Microsoft.EntityFrameworkCore.Design`. В проект добавляется папка `Migrations` с файлами,
 описывающими изменение схемы; они входят в репозиторий и применяются на любой
 машине.
 
@@ -5869,8 +9502,8 @@ app.Run();
 ```
 
 ORM вернул объекты, платформа превратила их в JSON по именам свойств. Обратите
-внимание: `45.50` в JSON стало `45.5` — тип `decimal` сериализуется как число,
-а хвостовой ноль не хранится.
+внимание: `45.50` в JSON стало `45.5` — сериализатор записывает число в
+кратчайшем виде, и хвостовой ноль в значение не попадает.
 
 Типичная ошибка — отдавать наружу класс модели со всеми полями, включая
 служебные. Для API заводят отдельный класс ответа (`DTO`), чтобы модель базы и
@@ -5937,6 +9570,3011 @@ ORM ускоряет работу, но не отменяет знания ба�
 - [Настройка DbContext](https://learn.microsoft.com/ru-ru/ef/core/dbcontext-configuration/)
 - [Запросы в EF Core](https://learn.microsoft.com/ru-ru/ef/core/querying/)
 - [Веб-API ASP.NET Core](https://learn.microsoft.com/ru-ru/aspnet/core/web-api/)
+
+#### Презентация к занятию 4-l5
+
+
+МДК 01.04 Системное программирование · занятие 4-l5 · 2 часа
+
+<!-- notes: Приветствие, связь с практикой 8: там был async, теперь async плюс база. Время 1 минута. -->
+
+---
+
+##### ORM связывает классы с таблицами
+
+- Вы пишете запрос на C#, ORM строит SQL
+- Компилятор проверяет имена свойств и типы
+- Цена — скрытая работа: запрос может быть неоптимальным
+- Правило курса: видеть SQL, который получился
+
+<!-- notes: Спросить, какие ошибки ручного SQL ловятся только в работе. Время 3 минуты. -->
+
+---
+
+##### Модель — класс, посредник — `DbContext`
+
+```csharp
+public class Product
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public decimal Price { get; set; }
+}
+
+public class ShopContext : DbContext
+{
+    public ShopContext(DbContextOptions<ShopContext> options)
+        : base(options) { }
+
+    public DbSet<Product> Products => Set<Product>();
+}
+```
+
+<!-- notes: Пояснить соглашение об Id и почему цена decimal. Время 4 минуты. -->
+
+---
+
+##### Строка подключения приходит извне
+
+- Контекст принимает `DbContextOptions` в конструкторе
+- Строку задаёт вызывающий код
+- В тестах подставляют базу в памяти
+- Зашитая строка подключения — ошибка проектирования
+
+<!-- notes: Показать регистрацию в builder.Services в веб-проекте. Время 3 минуты. -->
+
+---
+
+##### `EnsureCreated` для примера, миграции для проекта
+
+- `EnsureCreated` строит схему по модели, изменять её не умеет
+- Миграции — версии схемы, применяются командой `dotnet ef database update`
+- Файлы миграций хранят в репозитории
+- Смешивать два подхода нельзя
+
+<!-- notes: Показать папку Migrations в реальном проекте. Время 4 минуты. -->
+
+---
+
+##### Запросы превращаются в SQL, а не выполняются в памяти
+
+```csharp
+var query = db.Products
+    .Where(p => p.Name.Contains(search))
+    .OrderBy(p => p.Price)
+    .Skip((page - 1) * size)
+    .Take(size);
+
+List<Product> items = query.ToList();
+```
+
+<!-- notes: Подчеркнуть: ToList вызывают последним. Время 4 минуты. -->
+
+---
+
+##### Журнал SQL показывает цену запроса
+
+```text
+      SELECT "p"."Id", "p"."Name", "p"."Price"
+      FROM "Products" AS "p"
+      ORDER BY "p"."Price" COLLATE EF_DECIMAL
+```
+
+- `COLLATE EF_DECIMAL` появляется потому, что SQLite хранит `decimal` как текст
+- Десять однотипных `SELECT` в журнале — проблема N+1
+- Журнал включают в разработке, а не в проде
+
+<!-- notes: Разобрать запрос построчно, спросить про N+1. Время 5 минут. -->
+
+---
+
+##### Минимальный API отдаёт модель по HTTP
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<ShopContext>(options =>
+    options.UseSqlite("Data Source=shop.db"));
+var app = builder.Build();
+
+app.MapGet("/api/products", (ShopContext db) =>
+    db.Products.OrderBy(p => p.Price).ToList());
+
+app.Run();
+```
+
+<!-- notes: Показать фактический ответ JSON и объяснить, откуда взялись имена полей. Время 4 минуты. -->
+
+---
+
+##### Ответ API отделяют от модели базы
+
+- Модель базы меняется вслед за схемой
+- Формат ответа меняется вслед за клиентом
+- DTO разводит эти две причины изменений
+- Лишние поля наружу не отдают
+
+<!-- notes: Пример: служебное поле или внутренний идентификатор в ответе. Время 3 минуты. -->
+
+---
+
+##### Четыре дефекта ORM
+
+- N+1: связь читается в цикле
+- `ToList` в середине цепочки: фильтрация уехала в память
+- `EnsureCreated` в рабочем проекте: схема не обновляется
+- Общий `DbContext` на всё приложение: не потокобезопасен
+
+<!-- notes: Дать группе определить дефект по симптому из журнала. Время 4 минуты. -->
+
+---
+
+##### Резюме
+
+- ORM экономит код и проверяет имена на компиляции
+- Модель и `DbContext` — основа работы с базой
+- Миграции вместо `EnsureCreated` в проекте
+- Цепочка запроса превращается в SQL: смотрите журнал
+- API отдаёт DTO, а не модель базы
+- Четыре дефекта ORM ловятся на ревью
+
+<!-- notes: Свести, раздать контрольные вопросы. Время 2 минуты. -->
+
+---
+
+##### Контрольные вопросы
+
+1. Какую ошибку ловит компилятор при работе через ORM?
+2. Чем `EnsureCreated` отличается от миграций?
+3. Что произойдёт, если вызвать `ToList` перед `Where`?
+4. Почему `Skip` и `Take` ставят после `OrderBy`?
+5. Как заметить N+1 в журнале SQL?
+6. Почему `DbContext` не делают общим на всё приложение?
+
+<!-- notes: Разбор в парах. Время 3 минуты. -->
+
+---
+
+##### Дальше: практики 9–12
+
+- Практика 9: Code First и Database First
+- Практика 10: конфигурирование базы
+- Практика 11: REST API
+- Практика 12: сортировка, фильтрация, поиск, пагинация
+
+<!-- notes: Напомнить про сквозной проект раздела и защиту работы. Время 1 минута. -->
+
+<!-- PAGEBREAK -->
+### Практическое занятие 15. Подходы Code First и Database First
+
+
+
+**Тема:** модель как источник схемы, контекст, создание базы, чтение и запись
+данных.
+**Аудитория:** группа ИБ-243, 3 курс, 5 семестр.
+**Время:** 2 часа.
+**Пререквизиты:** лекция 5 «Entity Framework Core. ORM для C#».
+
+#### Цель работы
+
+Собрать консольную программу учёта заказов, в которой таблица создаётся по
+классу модели, а данные читаются и записываются через `DbContext`; объяснить,
+чем Code First отличается от Database First и что выбрать в своём проекте.
+
+#### Что должно получиться
+
+Решение `Practice09.slnx` с проектами `src/CodeFirst` и `tests/CodeFirst.Tests`;
+база `orders.db` создаётся при первом запуске; программа печатает число заказов
+и итог по покупателю; `dotnet test` зелёный.
+
+#### Теоретическая часть
+
+Из лекции 5 нужны три факта. Первый: класс модели плюс `DbContext` — это и есть
+описание схемы, поэтому таблица создаётся из кода, а не из SQL-скрипта. Второй:
+`EnsureCreated` строит схему по модели один раз и не умеет её обновлять; для
+рабочего проекта нужны миграции. Третий: тесты не должны зависеть от файла
+базы, поэтому в тестах берут провайдер `InMemory`.
+
+#### Пошаговая реализация
+
+##### Шаг 1. Создать решение, проект и добавить провайдер
+
+**Зачем:** без провайдера `DbContext` не знает, с какой базой работать; на этом
+шаге подключается SQLite.
+
+**Выполните:**
+
+```bash
+dotnet new sln -n Practice09
+dotnet new console -o src/CodeFirst -f net10.0
+dotnet add src/CodeFirst package Microsoft.EntityFrameworkCore.Sqlite \
+    --version 10.0.0
+dotnet sln Practice09.slnx add src/CodeFirst/CodeFirst.csproj
+```
+
+**Ожидаемый вывод:** восстановление пакетов завершается строкой `Restored
+src/CodeFirst/CodeFirst.csproj`, в файле проекта появляется
+`PackageReference` на `Microsoft.EntityFrameworkCore.Sqlite`.
+
+**Проверка:** команда `grep PackageReference src/CodeFirst/CodeFirst.csproj`
+показывает ссылку на пакет с версией `10.0.0`.
+
+**Скриншот:** `assets/screenshots/4-p9/step-02.png` — фактический прогон, где
+видно и вывод программы, и созданный файл базы.
+
+**Если пошло не так:** ошибка `NU1202: Package is not compatible with net10.0` означает, что взята версия пакета для другой платформы; укажите
+`--version 10.0.0`.
+
+##### Шаг 2. Описать модель заказа
+
+**Зачем:** модель — единственный источник схемы при Code First, поэтому от
+свойств зависит, какие столбцы появятся в таблице.
+
+**Выполните:** добавьте класс `Order` в проект.
+
+```csharp
+public class Order
+{
+    public int Id { get; set; }
+
+    public string Customer { get; set; } = string.Empty;
+
+    public string Product { get; set; } = string.Empty;
+
+    public int Quantity { get; set; }
+
+    public decimal Price { get; set; }
+
+    public decimal Total => Price * Quantity;
+}
+```
+
+**Ожидаемый вывод:** шаг не печатает ничего; проверяется сборкой на следующем
+шаге.
+
+**Проверка:** `dotnet build src/CodeFirst` завершается без ошибок, свойство
+`Total` не попадает в таблицу, потому что у него нет сеттера.
+
+**Скриншот:** `assets/screenshots/4-p9/step-01.png` — фактический прогон, где
+программа уже считает итог по заказам модели.
+
+**Если пошло не так:** если `Customer` объявлен без инициализатора, компилятор
+предупредит о возможном `null`; инициализатор `= string.Empty` убирает
+предупреждение.
+
+##### Шаг 3. Настроить контекст и ограничения модели
+
+**Зачем:** без ограничений строка покупателя получит неограниченную длину, а
+цена — точность по умолчанию; на реальной базе это приведёт к неожиданному
+поведению.
+
+**Выполните:** добавьте `OrdersContext` с настройкой в `OnModelCreating`.
+
+```csharp
+// src/CodeFirst/OrdersContext.cs
+using Microsoft.EntityFrameworkCore;
+
+namespace CodeFirst;
+
+public class OrdersContext : DbContext
+{
+    public OrdersContext(DbContextOptions<OrdersContext> options)
+        : base(options) { }
+
+    public DbSet<Order> Orders => Set<Order>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+{
+    model.Entity<Order>()
+        .Property(order => order.Customer)
+        .HasMaxLength(80)
+        .IsRequired();
+
+    model.Entity<Order>()
+        .Property(order => order.Price)
+        .HasPrecision(10, 2);
+}
+```
+
+**Ожидаемый вывод:** шаг проверяется схемой, созданной на следующем шаге.
+Важно понимать предел: в SQLite строка объявляется как `TEXT NOT NULL` без
+длины, потому что `HasMaxLength` там не превращается в ограничение — длина
+проверяется EF Core на клиенте. Для точности `decimal` в SQLite действует та же
+оговорка: тип хранится как `TEXT`, а точность обеспечивает EF Core.
+
+**Проверка:** `HasMaxLength(80)` и `HasPrecision(10, 2)` присутствуют в коде,
+`IsRequired()` стоит у строкового свойства.
+
+**Скриншот:** `assets/screenshots/4-p9/step-02.png` — фактический прогон, где
+база создаётся по настроенной модели.
+
+**Если пошло не так:** `InvalidOperationException: The entity type was not found` значит, что класс модели не добавлен в `DbSet` контекста.
+
+##### Шаг 4. Создать базу и записать заказы
+
+**Зачем:** на этом шаге проверяется, что модель действительно превращается в
+таблицу, а не остаётся описанием в коде.
+
+**Выполните:** добавьте класс `OrderBook` с записью и подсчётом, затем соберите
+контекст с файлом SQLite и добавьте три заказа.
+
+```csharp
+// src/CodeFirst/OrderBook.cs
+public class OrderBook
+{
+    private readonly OrdersContext _context;
+
+    public OrderBook(OrdersContext context) => _context = context;
+
+    public void Add(string customer, string product, int quantity,
+        decimal price)
+    {
+        if (quantity <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(quantity),
+                "Количество должно быть положительным");
+        }
+
+        _context.Orders.Add(new Order
+        {
+            Customer = customer,
+            Product = product,
+            Quantity = quantity,
+            Price = price,
+        });
+        _context.SaveChanges();
+    }
+
+    public decimal TotalFor(string customer)
+    {
+        return _context.Orders
+            .Where(order => order.Customer == customer)
+            .Sum(order => order.Price * order.Quantity);
+    }
+
+    public int Count() => _context.Orders.Count();
+}
+```
+
+```csharp
+// src/CodeFirst/Program.cs
+using CodeFirst;
+using Microsoft.EntityFrameworkCore;
+
+var options = new DbContextOptionsBuilder<OrdersContext>()
+    .UseSqlite("Data Source=orders.db")
+    .Options;
+
+using var context = new OrdersContext(options);
+context.Database.EnsureCreated();
+
+var book = new OrderBook(context);
+book.Add("Иванов", "Ручка", 10, 45.50m);
+book.Add("Иванов", "Тетрадь", 3, 89.00m);
+book.Add("Петров", "Блокнот", 1, 150.00m);
+
+Console.WriteLine($"заказов: {book.Count()}");
+Console.WriteLine($"итог Иванова: {book.TotalFor("Иванов"):0.00}");
+```
+
+```bash
+rm -f orders.db
+dotnet run --project src/CodeFirst
+```
+
+**Ожидаемый вывод:**
+
+```text
+заказов: 3
+итог Иванова: 722.00
+```
+
+**Проверка:** файл `orders.db` появился в каталоге запуска (при запуске из корня
+решения это корень решения, а не `src/CodeFirst`); итог равен
+10 × 45.50 + 3 × 89.00 = 722.00, и это подтверждает, что данные дошли до базы и
+вернулись из неё.
+
+**Скриншот:**
+
+![Фактический прогон: база создана, заказы записаны](../../course/chapter-04/assets/screenshots/4-p9/step-01.png)
+
+На снимке виден фактический вывод программы и число заказов в созданной базе.
+
+**Если пошло не так:** если при повторном запуске заказов становится шесть,
+значит база не удалена; `EnsureCreated` не очищает таблицу, поэтому перед
+демонстрацией удаляйте файл базы.
+
+##### Шаг 5. Проверить создание базы и файл данных
+
+**Зачем:** важно увидеть артефакт своими глазами: база — это файл, а не
+абстракция, и его нужно уметь найти.
+
+**Выполните:**
+
+```bash
+ls -la orders.db
+```
+
+**Ожидаемый вывод:** строка с именем `orders.db`, датой создания и ненулевым
+размером.
+
+**Проверка:** файл существует и имеет размер больше нуля; после удаления файла
+программа создаёт его заново.
+
+**Скриншот:**
+
+![Фактический прогон: файл базы в каталоге проекта](../../course/chapter-04/assets/screenshots/4-p9/step-02.png)
+
+На снимке виден фактический вывод программы и результат `ls` для файла базы.
+
+**Если пошло не так:** если файл создаётся не в каталоге проекта, а в другом
+месте, значит строка подключения относительная и зависит от рабочего каталога
+запуска.
+
+##### Шаг 6. Покрыть работу тестами на провайдере InMemory
+
+**Зачем:** тесты не должны трогать файл базы, иначе они влияют друг на друга;
+провайдер `InMemory` даёт чистую базу на каждый тест.
+
+**Выполните:** создайте проект тестов, добавьте `InMemory` и напишите проверки.
+
+```bash
+dotnet new xunit -o tests/CodeFirst.Tests -f net10.0
+rm tests/CodeFirst.Tests/UnitTest1.cs
+dotnet add tests/CodeFirst.Tests package \
+    Microsoft.EntityFrameworkCore.InMemory --version 10.0.0
+dotnet add tests/CodeFirst.Tests reference src/CodeFirst
+dotnet sln Practice09.slnx add tests/CodeFirst.Tests/CodeFirst.Tests.csproj
+```
+
+```csharp
+// tests/CodeFirst.Tests/OrderBookTests.cs
+using CodeFirst;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace CodeFirst.Tests;
+
+public class OrderBookTests
+{
+    private static OrdersContext NewContext()
+    {
+        var options = new DbContextOptionsBuilder<OrdersContext>()
+            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+            .Options;
+        return new OrdersContext(options);
+    }
+
+    [Fact]
+    public void Added_order_is_stored()
+    {
+        using OrdersContext context = NewContext();
+        var book = new OrderBook(context);
+
+        book.Add("Иванов", "Ручка", 10, 45.50m);
+
+        Assert.Equal(1, book.Count());
+    }
+
+    [Fact]
+    public void Total_is_sum_of_quantity_times_price()
+    {
+        using OrdersContext context = NewContext();
+        var book = new OrderBook(context);
+        book.Add("Иванов", "Ручка", 10, 45.50m);
+        book.Add("Иванов", "Тетрадь", 3, 89.00m);
+
+        Assert.Equal(722.00m, book.TotalFor("Иванов"));
+    }
+}
+```
+
+Остальные проверки добавьте по образцу: итог для неизвестного покупателя равен
+нулю, неположительное количество отклоняется, `Total` заказа равен произведению
+цены и количества.
+
+```csharp
+private static OrdersContext NewContext()
+{
+    var options = new DbContextOptionsBuilder<OrdersContext>()
+        .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+        .Options;
+    return new OrdersContext(options);
+}
+```
+
+```bash
+dotnet test Practice09.slnx --nologo -v q
+```
+
+**Ожидаемый вывод:**
+
+```text
+Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6,
+Duration: 834 ms - CodeFirst.Tests.dll (net10.0)
+```
+
+В консоли итог печатается одной строкой; здесь она перенесена для читаемости.
+
+**Проверка:** шесть тестов пройдены, ноль упавших; тест на неположительное
+количество проверяет, что `ArgumentOutOfRangeException` действительно бросается.
+
+**Скриншот:**
+
+![Фактический прогон: тесты на InMemory зелёные](../../course/chapter-04/assets/screenshots/4-p9/step-03.png)
+
+На снимке виден фактический прогон `dotnet test` для решения практики.
+
+**Если пошло не так:** при восстановлении пакетов появляется предупреждение
+`NU1903` о уязвимости транзитивной библиотеки `SQLitePCLRaw`; это наблюдение о
+зависимости, а не ошибка вашего кода — на защите объясните, откуда она взялась и
+что версия обновляется вместе с пакетом провайдера.
+
+#### Варианты заданий
+
+Вариант задаёт предметную область заказов и набор строк; контракт один: данные
+пишутся через `SaveChanges`, читаются запросом, итог считается как
+«цена умножить на количество».
+
+| № | Предметная область и заказы | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Склад: 10 × 45.50 и 3 × 89.00 | `722.00` |
+| 2 | Аптека: 2 × 310.00 и 1 × 120.00 | `740.00` |
+| 3 | Книги: 4 × 550.00 | `2200.00` |
+| 4 | Кофейня: 3 × 120.50 и 2 × 89.90 | `541.30` |
+| 5 | Канцтовары: 12 × 25.00 и 1 × 199.00 | `499.00` |
+| 6 | Техника: 1 × 12990.00 | `12990.00` |
+| 7 | Продукты: 5 × 79.90 и 2 × 149.00 | `697.50` |
+| 8 | Спорт: 3 × 1490.00 | `4470.00` |
+| 9 | Цветы: 7 × 250.00 | `1750.00` |
+| 10 | Игрушки: 2 × 899.00 и 1 × 349.00 | `2147.00` |
+| 11 | Мебель: 1 × 5990.00 и 2 × 1290.00 | `8570.00` |
+| 12 | Зоотовары: 6 × 89.50 | `537.00` |
+| 13 | Стройматериалы: 8 × 320.00 и 1 × 1050.00 | `3610.00` |
+| 14 | Обувь: 2 × 3490.00 | `6980.00` |
+| 15 | Автотовары: 4 × 1290.00 и 3 × 220.00 | `5820.00` |
+
+Приёмочный критерий варианта: программа печатает число заказов варианта и итог,
+совпадающий со столбцом, база создаётся заново после удаления файла.
+
+#### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается и запускается | 15 |
+| Модель описана классом с ограничениями в `OnModelCreating` | 20 |
+| База создаётся по модели, заказы записываются и читаются | 25 |
+| Итог по покупателю считается запросом, а не в памяти | 20 |
+| Тесты на `InMemory` покрывают запись, итог и границы | 20 |
+
+#### Контрольные вопросы
+
+1. Почему при Code First схема создаётся из классов, а не из SQL-скрипта?
+2. Чем `EnsureCreated` отличается от миграций и когда каждый уместен?
+3. Что произойдёт с таблицей при изменении модели после `EnsureCreated`?
+4. Почему тесты берут провайдер `InMemory`, а не файл базы?
+5. Чем Database First отличается от Code First и что выбрать для чужой базы?
+
+#### Требования к репозиторию
+
+- Решение `Practice09.slnx` с проектами `src/CodeFirst` и `tests/CodeFirst.Tests`.
+- README с командой запуска и номером варианта.
+- Файл базы `orders.db` в репозиторий не добавляется.
+
+#### Материалы
+
+- [Обзор Entity Framework Core](https://learn.microsoft.com/ru-ru/ef/core/)
+- [Настройка DbContext](https://learn.microsoft.com/ru-ru/ef/core/dbcontext-configuration/)
+- [Миграции в EF Core](https://learn.microsoft.com/ru-ru/ef/core/managing-schemas/migrations/)
+- [Запросы в EF Core](https://learn.microsoft.com/ru-ru/ef/core/querying/)
+- Эталон решения есть у преподавателя: `solutions/practice-09/`.
+
+<!-- PAGEBREAK -->
+### Практическое занятие 16. Конфигурирование базы данных
+
+
+
+**Тема:** строка подключения, `DbContextOptions` и правила схемы в
+`OnModelCreating`; программа учёта товаров, которая отклоняет плохие строки до
+того, как они попадут в каталог.
+**Аудитория:** группа ИБ-243, 3 курс, 5 семестр.
+**Время:** 2 часа.
+**Пререквизиты:** лекция 5 «Entity Framework Core. ORM для C#» — `DbContext`,
+`DbSet<T>`, `EnsureCreated`, журнал SQL, правило «контекст живёт один запрос»;
+практическая работа 9 — подход Code First.
+
+#### Цель работы
+
+Собрать консольную программу учёта товаров, у которой схема базы описана явно:
+обязательные поля, максимальная длина, индексы и точность цены заданы в одном
+месте, строка подключения приходит снаружи, а каждая операция идёт в своём
+контексте.
+
+#### Что должно получиться
+
+К концу занятия в вашем репозитории лежит решение `Practice10.slnx` с проектами
+`src/DbConfig` и `tests/DbConfig.Tests`; `dotnet test` завершается строкой
+`Passed!` с восемью тестами, а программа печатает правила схемы, добавляет три
+товара, отклоняет дубликат артикула и слишком длинное название и выводит каталог
+по возрастанию цены.
+
+#### Теоретическая часть
+
+Лекция 5 дала три вещи: класс-модель, класс `DbContext` с `DbSet<T>` и правило
+«контекст живёт один запрос». Строку подключения лекция передавала прямо в
+`UseSqlite`, и для одного примера этого хватало. В рабочем проекте так не
+выходит: одна и та же модель должна открывать файл, базу в памяти для тестов и
+серверную базу, а правила схемы должны быть записаны там, где их видят и
+программа, и тест.
+
+Второй пробел — ограничения. Класс `Product` говорит только о типах; из него не
+видно, что артикул уникален, а название не длиннее ста символов. Эти правила
+задают в `OnModelCreating` — методе контекста, который EF Core вызывает один раз
+при построении модели. Четыре вызова закрывают почти весь список требований:
+`IsRequired()` объявляет колонку обязательной, `HasMaxLength(n)` записывает предел
+длины в метаданные, `HasIndex(p => p.Sku).IsUnique()` создаёт уникальный индекс,
+`HasPrecision(10, 2)` фиксирует точность денежного поля.
+
+Про SQLite нужно знать две вещи, иначе проверка обманет. Строковая колонка
+объявляется как `TEXT`, поэтому длину база не проверяет: предел живёт в
+метаданных модели и в константе, которую использует проверка в коде. Тип
+`decimal` SQLite хранит как текст (в лекции это был `COLLATE EF_DECIMAL`), так что
+точность тоже остаётся правилом модели, а не ограничением файла. Уникальность —
+исключение: индекс создаётся в базе, и дубликат отклоняет она сама.
+
+Журнал SQL включает `LogTo` в настройке контекста. Он показывает команды,
+которые EF Core отправил: `CREATE TABLE`, `CREATE UNIQUE INDEX`, затем `INSERT` с
+параметрами. Без журнала не убедиться, что настройки дошли до схемы, а не
+остались строчкой в коде.
+
+#### Пошаговая реализация
+
+##### Шаг 1. Создать решение, проект и подключить пакет EF Core
+
+**Зачем:** программа и тесты живут в одном решении, а провайдер базы — это
+пакет: без него типы `DbContext` и метод `UseSqlite` не компилируются.
+
+**Выполните:**
+
+```bash
+dotnet new sln -n Practice10
+dotnet new console -o src/DbConfig -f net10.0
+dotnet sln Practice10.slnx add src/DbConfig/DbConfig.csproj
+dotnet add src/DbConfig package Microsoft.EntityFrameworkCore.Sqlite \
+    --version 10.0.0 --no-restore
+dotnet restore
+```
+
+**Ожидаемый вывод:**
+
+```text
+The template "Solution File" was created successfully.
+The template "Console App" was created successfully.
+Project `src/DbConfig/DbConfig.csproj` added to the solution.
+info : Adding PackageReference for package
+'Microsoft.EntityFrameworkCore.Sqlite' into project
+'/home/student/practice-10/src/DbConfig/DbConfig.csproj'.
+warn : --no-restore|-n flag was used. No compatibility check will be done
+and the added package reference will be unconditional.
+info : PackageReference for package 'Microsoft.EntityFrameworkCore.Sqlite'
+version '10.0.0' added to file
+'/home/student/practice-10/src/DbConfig/DbConfig.csproj'.
+  Restored /home/student/practice-10/src/DbConfig/DbConfig.csproj
+(in 2.1 sec).
+```
+
+Длинные строки в блоке перенесены, чтобы не выходить за 80 знаков; путь к
+проекту на вашей машине будет другим. Ключ `--no-restore` оставляет добавление
+пакета без проверки совместимости, поэтому следом идёт отдельный `restore`.
+
+**Проверка:** команда `dotnet build src/DbConfig --nologo` печатает
+`Build succeeded.` и `0 Error(s)`, а в файле `src/DbConfig/DbConfig.csproj`
+появился элемент `PackageReference` для пакета
+`Microsoft.EntityFrameworkCore.Sqlite` версии `10.0.0`.
+
+**Скриншот:**
+
+![Фактический прогон: сборка проекта после подключения пакета EF Core](../../course/chapter-04/assets/screenshots/4-p10/step-01.png)
+
+На снимке фактический вывод `dotnet build` после подключения пакета: сборка
+прошла, ошибок нет, предупреждений нет.
+
+**Если пошло не так:** `NU1101: Unable to find package` означает, что нет сети
+или запрошена версия, которой нет в источнике; `NETSDK1045` — что установленный
+SDK старее платформы `net10.0`. Ключ `--version` обязателен: без него
+восстанавливается последняя версия, и поведение меняется от машины к машине.
+Предупреждение `NU1903` про пакет `SQLitePCLRaw` — это отчёт аудита NuGet о
+версии, которую тянет EF Core 10.0.0; сборку оно не останавливает, а в рабочем
+проекте такой пакет обновляют до исправленной версии.
+
+##### Шаг 2. Описать модель и правила схемы в OnModelCreating
+
+**Зачем:** правила «сколько символов, обязательно ли поле, что уникально» нужны
+в одном месте. Если они разойдутся между классом, базой и проверкой в коде,
+программа начнёт отклонять хорошие строки или принимать плохие.
+
+**Выполните:** создайте `src/DbConfig/Product.cs`.
+
+```csharp
+namespace DbConfig;
+
+public class Product
+{
+    public int Id { get; set; }
+
+    public string Sku { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public string Category { get; set; } = string.Empty;
+
+    public decimal Price { get; set; }
+
+    public int Quantity { get; set; }
+}
+```
+
+**Выполните:** создайте `src/DbConfig/ShopContext.cs` с правилами схемы.
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace DbConfig;
+
+public class ShopContext : DbContext
+{
+    public const int SkuMaxLength = 12;
+    public const int NameMaxLength = 100;
+    public const int CategoryMaxLength = 40;
+
+    public ShopContext(DbContextOptions<ShopContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<Product> Products => Set<Product>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        EntityTypeBuilder<Product> product = model.Entity<Product>();
+        product.ToTable("Products");
+
+        product.Property(p => p.Sku)
+            .IsRequired()
+            .HasMaxLength(SkuMaxLength);
+        product.Property(p => p.Name)
+            .IsRequired()
+            .HasMaxLength(NameMaxLength);
+        product.Property(p => p.Category)
+            .IsRequired()
+            .HasMaxLength(CategoryMaxLength);
+        product.Property(p => p.Price)
+            .HasPrecision(10, 2);
+
+        product.HasIndex(p => p.Sku)
+            .IsUnique()
+            .HasDatabaseName("IX_Products_Sku");
+        product.HasIndex(p => p.Name)
+            .HasDatabaseName("IX_Products_Name");
+    }
+}
+```
+
+Разбор по строкам: `IsRequired()` превращает колонку в `NOT NULL`;
+`HasMaxLength` пишет предел в метаданные, а не в файл базы; `HasIndex` с
+`IsUnique()` даёт команду `CREATE UNIQUE INDEX`, и дубликат артикула отклонит
+база; `HasPrecision(10, 2)` означает десять значащих цифр и два знака
+после запятой. Константы `SkuMaxLength` и `NameMaxLength` объявлены публичными
+не для красоты: проверка в шаге 6 возьмёт предел оттуда, и число будет ровно
+одно.
+
+Тонкость про `IsRequired()`. Проект собран с включённым режимом `Nullable`, а
+свойство `Name` объявлено как `string`, а не `string?`; такое свойство EF Core
+считает обязательным и без явного вызова. Явный вызов нужен по двум причинам:
+правило видно в `OnModelCreating`, где его ищут, и оно сохранится, если режим
+`Nullable` в проекте выключат.
+
+**Ожидаемый вывод:** после добавления двух файлов проект собирается, и
+`dotnet build src/DbConfig --nologo` печатает:
+
+```text
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+```
+
+**Проверка:** в выводе сборки ноль ошибок; файл `src/DbConfig/ShopContext.cs`
+содержит `OnModelCreating` с четырьмя вызовами настройки и двумя индексами,
+модель `Product` — шесть свойств, включая `decimal Price`.
+
+**Скриншот:** `assets/screenshots/4-p10/step-03.png` — правила модели видно
+только после создания базы, поэтому снимок относится к шагу 3: до него
+проверить конфигурацию нечем.
+
+**Если пошло не так:** `CS0246` про тип `DbContext` — не выполнен
+`dotnet restore` после подключения пакета; `CS0115` про `OnModelCreating` — в
+сигнатуре потерян модификатор `override`; `CS0246` про `EntityTypeBuilder` — нет
+строки `using Microsoft.EntityFrameworkCore.Metadata.Builders;`.
+
+##### Шаг 3. Собрать DbContextOptions и создать базу по модели
+
+**Зачем:** контекст не знает, к какой базе подключаться, и не должен знать:
+строку подключения передают снаружи, чтобы одна модель работала и с файлом, и с
+базой в памяти в тестах.
+
+**Выполните:** создайте `src/DbConfig/ShopOptions.cs`.
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+
+namespace DbConfig;
+
+public static class ShopOptions
+{
+    public static DbContextOptions<ShopContext> ForFile(string path)
+    {
+        DbContextOptionsBuilder<ShopContext> builder = new();
+        builder.UseSqlite($"Data Source={path}");
+        return builder.Options;
+    }
+}
+```
+
+**Выполните:** создайте `src/DbConfig/ModelReport.cs` — он читает настройки
+обратно из построенной модели.
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+
+namespace DbConfig;
+
+public static class ModelReport
+{
+    public static IReadOnlyList<string> Describe(IModel model)
+    {
+        IEntityType entity = model.FindEntityType(typeof(Product))
+            ?? throw new InvalidOperationException("в модели нет Product");
+
+        List<string> lines = new() { $"таблица: {entity.GetTableName()}" };
+        foreach (IProperty property in entity.GetProperties())
+        {
+            lines.Add(DescribeProperty(property));
+        }
+
+        foreach (IIndex index in entity.GetIndexes())
+        {
+            string columns = string.Join(", ",
+                index.Properties.Select(p => p.Name));
+            string kind = index.IsUnique ? "уникальный" : "поисковый";
+            lines.Add($"{kind} индекс: {columns}");
+        }
+
+        return lines;
+    }
+
+    private static string DescribeProperty(IProperty property)
+    {
+        List<string> parts = new()
+        {
+            property.Name,
+            property.GetColumnType(),
+            property.IsNullable ? "необязательное" : "обязательное",
+        };
+
+        if (property.GetMaxLength() is int length)
+        {
+            parts.Add($"длина {length}");
+        }
+
+        if (property.GetPrecision() is int precision)
+        {
+            parts.Add($"точность {precision},{property.GetScale() ?? 0}");
+        }
+
+        return string.Join(", ", parts);
+    }
+}
+```
+
+**Выполните:** замените `src/DbConfig/Program.cs`.
+
+```csharp
+using DbConfig;
+using Microsoft.EntityFrameworkCore;
+
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+string databasePath = Path.Combine(AppContext.BaseDirectory, "shop.db");
+File.Delete(databasePath);
+
+DbContextOptions<ShopContext> options = ShopOptions.ForFile(databasePath);
+using ShopContext schemaSource = new(options);
+schemaSource.Database.EnsureCreated();
+foreach (string line in ModelReport.Describe(schemaSource.Model))
+{
+    Console.WriteLine(line);
+}
+```
+
+```bash
+dotnet run --project src/DbConfig
+```
+
+**Ожидаемый вывод:**
+
+```text
+таблица: Products
+Id, INTEGER, обязательное
+Category, TEXT, обязательное, длина 40
+Name, TEXT, обязательное, длина 100
+Price, TEXT, обязательное, точность 10,2
+Quantity, INTEGER, обязательное
+Sku, TEXT, обязательное, длина 12
+поисковый индекс: Name
+уникальный индекс: Sku
+```
+
+**Проверка:** в выводе девять строк, числа `12`, `40`, `100` и `10,2` совпадают
+с константами и `HasPrecision` в `ShopContext`, а в каталоге сборки
+(`src/DbConfig/bin/Debug/net10.0`) появился файл `shop.db`.
+
+**Скриншот:**
+
+![Фактический прогон: правила схемы, прочитанные из модели](../../course/chapter-04/assets/screenshots/4-p10/step-03.png)
+
+На снимке фактический запуск программы: таблица `Products`, шесть колонок с
+длинами и точностью, два индекса. Значения взяты из модели, а не из кода
+программы.
+
+**Если пошло не так:** исключение с текстом «в модели нет Product» — в
+контексте нет свойства `DbSet<Product>`; `SqliteException` с сообщением
+`unable to open database file` — каталога сборки нет, запустите `dotnet build`
+перед `dotnet run`; пустой список строк — `EnsureCreated` вызван, но модель
+построена от другого контекста.
+
+##### Шаг 4. Включить журнал SQL через LogTo
+
+**Зачем:** журнал показывает, что настройки шага 2 дошли до схемы. Без него
+`HasPrecision` и `HasMaxLength` остаются обещанием в коде, которое никто не
+проверил.
+
+**Выполните:** добавьте журнал в `src/DbConfig/ShopOptions.cs`.
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
+
+namespace DbConfig;
+
+public static class ShopOptions
+{
+    public static DbContextOptions<ShopContext> ForFile(
+        string path, Action<string>? journal = null)
+    {
+        DbContextOptionsBuilder<ShopContext> builder = new();
+        builder.UseSqlite($"Data Source={path}");
+        if (journal is not null)
+        {
+            builder.LogTo(
+                journal,
+                new[] { RelationalEventId.CommandExecuted },
+                LogLevel.Information);
+        }
+
+        return builder.Options;
+    }
+}
+```
+
+**Выполните:** добавьте в `Program.cs` переключатель журнала и передайте ему
+вывод консоли.
+
+```csharp
+bool showSql = args.Contains("--sql");
+DbContextOptions<ShopContext> options = ShopOptions.ForFile(
+    databasePath, showSql ? Console.WriteLine : null);
+```
+
+```bash
+dotnet run --project src/DbConfig -- --sql
+```
+
+**Ожидаемый вывод:** в журнале сначала идут команды схемы, потом `INSERT`. Ниже
+строки из фактического прогона; отметки времени и строки шире 80 знаков в блок
+не вошли.
+
+```text
+      CREATE UNIQUE INDEX "IX_Products_Sku" ON "Products" ("Sku");
+```
+
+```text
+      INSERT INTO "Products" ("Category", "Name", "Price", "Quantity", "Sku")
+      VALUES (@p0, @p1, @p2, @p3, @p4)
+      RETURNING "Id";
+```
+
+Первый блок подтверждает: `IsUnique()` превратился в команду базы. Второй
+показывает, что значения уходят параметрами `@p0`–`@p4`, а не склейкой строки
+запроса. Перед ними в журнале стоит `CREATE TABLE "Products"` с колонками
+`NOT NULL` — так `IsRequired()` стал ограничением файла.
+
+**Проверка:** в выводе есть `CREATE TABLE "Products"`,
+`CREATE UNIQUE INDEX "IX_Products_Sku"` и `VALUES (@p0, @p1, @p2, @p3, @p4)`;
+без ключа `--sql` тех же строк в консоли нет.
+
+**Скриншот:**
+
+![Фактический прогон: журнал SQL показывает создание схемы](../../course/chapter-04/assets/screenshots/4-p10/step-04.png)
+
+На снимке фактический запуск с ключом `--sql`: объявление таблицы `Products` и
+шесть колонок с `NOT NULL`. Строка `CREATE UNIQUE INDEX` идёт следующей командой
+журнала.
+
+**Если пошло не так:** журнал пуст — в вызов `ShopOptions.ForFile` передан
+`null` вместо `Console.WriteLine`; в журнале нет `INSERT` — изменения не
+отправлены, потому что `SaveChanges` в этом шаге ещё не вызывается; строки идут
+без SQL — вместо `RelationalEventId.CommandExecuted` выбран другой фильтр
+событий.
+
+##### Шаг 5. Выполнять каждую операцию в отдельном контексте
+
+**Зачем:** в лекции правило звучит так: контекст живёт один запрос или один
+вызов. Общий контекст на всю программу копит отслеживаемые объекты и ломается
+при параллельных вызовах, поэтому операции складывают в класс, где каждый метод
+открывает свой контекст.
+
+**Выполните:** создайте `src/DbConfig/ProductStore.cs`.
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+
+namespace DbConfig;
+
+public sealed class ProductStore
+{
+    private readonly DbContextOptions<ShopContext> _options;
+
+    public ProductStore(DbContextOptions<ShopContext> options)
+    {
+        _options = options;
+    }
+
+    public void Add(Product product)
+    {
+        using ShopContext db = new(_options);
+        db.Products.Add(product);
+        db.SaveChanges();
+    }
+
+    public IReadOnlyList<Product> All()
+    {
+        using ShopContext db = new(_options);
+        return db.Products
+            .OrderBy(p => p.Price)
+            .ThenBy(p => p.Sku)
+            .ToList();
+    }
+
+    public int Count()
+    {
+        using ShopContext db = new(_options);
+        return db.Products.Count();
+    }
+}
+```
+
+**Выполните:** добавьте в конец `Program.cs` наполнение каталога и его вывод.
+
+```csharp
+ProductStore store = new(options);
+foreach (Product product in Batch())
+{
+    store.Add(product);
+}
+
+Console.WriteLine($"в каталоге: {store.Count()}");
+foreach (Product product in store.All())
+{
+    Console.WriteLine(
+        $"#{product.Id} {product.Sku} {product.Name} {product.Price:0.00}");
+}
+
+static Product[] Batch()
+{
+    return new[]
+    {
+        Row("SKU-1001", "Ручка шариковая", "Канцтовары", 45.50m, 120),
+        Row("SKU-1002", "Тетрадь 48 листов", "Канцтовары", 89.00m, 60),
+        Row("SKU-1003", "Калькулятор", "Техника", 1250.00m, 7),
+    };
+}
+
+static Product Row(string sku, string name, string category,
+    decimal price, int quantity)
+{
+    return new Product
+    {
+        Sku = sku,
+        Name = name,
+        Category = category,
+        Price = price,
+        Quantity = quantity,
+    };
+}
+```
+
+```bash
+dotnet run --project src/DbConfig
+```
+
+**Ожидаемый вывод:** в блоке последние четыре строки прогона, перед ними идут
+правила схемы из шага 3.
+
+```text
+в каталоге: 3
+#1 SKU-1001 Ручка шариковая 45.50
+#2 SKU-1002 Тетрадь 48 листов 89.00
+#3 SKU-1003 Калькулятор 1250.00
+```
+
+**Проверка:** число `3` совпадает с числом вызовов `Add`; идентификаторы `#1`–`#3`
+проставила база, значит `SaveChanges` прошёл; `All()` сортирует по цене, поэтому
+калькулятор оказался последним.
+
+**Скриншот:**
+
+![Фактический прогон: каталог из трёх товаров](../../course/chapter-04/assets/screenshots/4-p10/step-05.png)
+
+На снимке фактический запуск: последние четыре строки — число товаров в каталоге
+и три позиции по возрастанию цены. Строка «добавлено» появится в шаге 6.
+
+**Если пошло не так:** `в каталоге: 0` — в `Add` нет `SaveChanges`, и изменения
+остаются в контексте, который тут же закрывается; `SQLite Error 1` про
+отсутствующую таблицу `Products` — база создана другим файлом, проверьте, что оба
+места берут путь из одной переменной.
+
+##### Шаг 6. Проверить ограничения схемы на живых данных
+
+**Зачем:** ограничения нужны не в теории. Плохая строка из формы или файла не
+должна попадать в каталог, а сообщение об отказе должно объяснять, что не так.
+
+**Выполните:** создайте `src/DbConfig/ProductRules.cs`.
+
+```csharp
+using static DbConfig.ShopContext;
+
+namespace DbConfig;
+
+public static class ProductRules
+{
+    public static bool IsValid(Product product, out string error)
+    {
+        error = string.Empty;
+        if (string.IsNullOrWhiteSpace(product.Sku))
+        {
+            error = "артикул не заполнен";
+            return false;
+        }
+
+        if (product.Sku.Length > SkuMaxLength)
+        {
+            error = $"артикул длиннее {SkuMaxLength} символов";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(product.Name))
+        {
+            error = "название не заполнено";
+            return false;
+        }
+
+        if (product.Name.Length > NameMaxLength)
+        {
+            error = $"название длиннее {NameMaxLength} символов";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(product.Category))
+        {
+            error = "категория не заполнена";
+            return false;
+        }
+
+        if (product.Category.Length > CategoryMaxLength)
+        {
+            error = $"категория длиннее {CategoryMaxLength} символов";
+            return false;
+        }
+
+        if (product.Price < 0m)
+        {
+            error = "цена отрицательная";
+            return false;
+        }
+
+        return true;
+    }
+}
+```
+
+Директива `using static DbConfig.ShopContext;` подтягивает константы контекста,
+поэтому в проверке стоит `NameMaxLength`, а не длинное
+`ShopContext.NameMaxLength`. Предел длины по-прежнему объявлен один раз, в
+модели.
+
+**Выполните:** замените в `Program.cs` цикл наполнения на проверку с обработкой
+ошибки базы.
+
+```csharp
+foreach (Product product in Batch())
+{
+    AddOrReport(store, product);
+}
+
+static void AddOrReport(ProductStore store, Product product)
+{
+    if (!ProductRules.IsValid(product, out string problem))
+    {
+        Console.WriteLine($"отклонено: {problem}");
+        return;
+    }
+
+    try
+    {
+        store.Add(product);
+        Console.WriteLine($"добавлено: {product.Sku}");
+    }
+    catch (DbUpdateException failure)
+    {
+        Exception? inner = failure.InnerException;
+        string reason = inner?.Message ?? failure.Message;
+        Console.WriteLine($"отклонено базой: {reason}");
+    }
+}
+```
+
+**Выполните:** добавьте в `Batch()` две испорченные строки: повтор артикула и
+название из 120 символов.
+
+```csharp
+        Row("SKU-1001", "Ручка гелевая", "Канцтовары", 65.00m, 40),
+        Row("SKU-1004", new string('Я', 120), "Канцтовары", 10.00m, 5),
+```
+
+```bash
+dotnet run --project src/DbConfig
+```
+
+**Ожидаемый вывод:** две строки отказа из середины прогона.
+
+```text
+отклонено базой: SQLite Error 19: 'UNIQUE constraint failed: Products.Sku'.
+отклонено: название длиннее 100 символов
+```
+
+**Проверка:** дубликат артикула остановила база через уникальный индекс
+(`UNIQUE constraint failed`), длинное название отсекла проверка `ProductRules`
+до обращения к базе; в каталоге по-прежнему три товара, а не пять.
+
+**Скриншот:**
+
+![Фактический прогон: база и проверка отклонили две строки](../../course/chapter-04/assets/screenshots/4-p10/step-06.png)
+
+На снимке фактический запуск: две строки отказа. Дубликат артикула остановила
+база, длинное название — проверка до обращения к ней.
+
+**Если пошло не так:** `Unhandled exception: DbUpdateException` — вызов
+`store.Add` не обёрнут в `try`/`catch`; длинное название попало в каталог —
+проверка сравнивает длину со своим числом, а не с `NameMaxLength`;
+сообщение базы обрезано до `DbUpdateException`, потому что печатается
+`Message` внешнего исключения, а причина лежит в `InnerException`.
+
+##### Шаг 7. Закрепить конфигурацию тестами
+
+**Зачем:** тест на метаданные падает, если кто-то уберёт `IsRequired` или
+`HasMaxLength`. Без теста правило исчезнет молча: программа продолжит работать,
+а данные станут другими.
+
+**Выполните:** создайте проект тестов и свяжите его с программой.
+
+```bash
+dotnet new xunit -o tests/DbConfig.Tests -f net10.0
+dotnet add tests/DbConfig.Tests reference src/DbConfig
+dotnet sln Practice10.slnx add \
+    tests/DbConfig.Tests/DbConfig.Tests.csproj
+```
+
+**Ожидаемый вывод:**
+
+```text
+The template "xUnit Test Project" was created successfully.
+Project `tests/DbConfig.Tests/DbConfig.Tests.csproj` added to the
+solution.
+```
+
+Команда `dotnet add tests/DbConfig.Tests reference src/DbConfig` между этими
+двумя строками печатает сообщение о добавленной ссылке на проект `src/DbConfig`.
+Последняя строка в консоли выводится целиком; в блоке она перенесена, чтобы не
+выходить за 80 знаков.
+
+**Выполните:** удалите `tests/DbConfig.Tests/UnitTest1.cs` и создайте
+`tests/DbConfig.Tests/TestDatabase.cs` — база в памяти на каждый тест.
+
+```csharp
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace DbConfig.Tests;
+
+public sealed class TestDatabase : IDisposable
+{
+    private readonly SqliteConnection _connection;
+
+    public TestDatabase()
+    {
+        _connection = new SqliteConnection("Data Source=:memory:");
+        _connection.Open();
+        Options = new DbContextOptionsBuilder<ShopContext>()
+            .UseSqlite(_connection)
+            .Options;
+
+        using ShopContext db = NewContext();
+        db.Database.EnsureCreated();
+    }
+
+    public DbContextOptions<ShopContext> Options { get; }
+
+    public ShopContext NewContext()
+    {
+        return new ShopContext(Options);
+    }
+
+    public void Dispose()
+    {
+        _connection.Dispose();
+    }
+
+    public static Product Row(string sku = "SKU-1001",
+        string name = "Ручка шариковая", decimal price = 45.50m)
+    {
+        return new Product
+        {
+            Sku = sku,
+            Name = name,
+            Category = "Канцтовары",
+            Price = price,
+            Quantity = 10,
+        };
+    }
+}
+```
+
+Соединение открывается один раз: база `Data Source=:memory:` живёт, пока открыто
+соединение, и закрывается вместе с ним. Поэтому тест получает и схему, и данные
+без файла на диске.
+
+**Выполните:** добавьте три файла проверок.
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+
+namespace DbConfig.Tests;
+
+public class ModelConfigTests
+{
+    [Fact]
+    public void Name_is_required_and_limited_to_hundred_chars()
+    {
+        using TestDatabase database = new();
+        using ShopContext db = database.NewContext();
+        IProperty name = Property(db, nameof(Product.Name));
+
+        Assert.False(name.IsNullable);
+        Assert.Equal(100, name.GetMaxLength());
+    }
+
+    [Fact]
+    public void Sku_has_unique_index()
+    {
+        using TestDatabase database = new();
+        using ShopContext db = database.NewContext();
+        IIndex index = db.Model
+            .FindEntityType(typeof(Product))!
+            .GetIndexes()
+            .Single(i => i.Properties.Single().Name == nameof(Product.Sku));
+
+        Assert.True(index.IsUnique);
+        Assert.Equal("IX_Products_Sku", index.GetDatabaseName());
+    }
+
+    [Fact]
+    public void Price_has_precision_ten_and_scale_two()
+    {
+        using TestDatabase database = new();
+        using ShopContext db = database.NewContext();
+        IProperty price = Property(db, nameof(Product.Price));
+
+        Assert.Equal(10, price.GetPrecision());
+        Assert.Equal(2, price.GetScale());
+    }
+
+    private static IProperty Property(ShopContext db, string name)
+    {
+        return db.Model
+            .FindEntityType(typeof(Product))!
+            .FindProperty(name)!;
+    }
+}
+```
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+
+namespace DbConfig.Tests;
+
+public class StoreTests
+{
+    [Fact]
+    public void Row_saved_in_one_context_is_visible_in_another()
+    {
+        using TestDatabase database = new();
+        ProductStore writer = new(database.Options);
+        writer.Add(TestDatabase.Row());
+
+        ProductStore reader = new(database.Options);
+        IReadOnlyList<Product> rows = reader.All();
+
+        Assert.Single(rows);
+        Assert.Equal("SKU-1001", rows[0].Sku);
+        Assert.Equal(45.50m, rows[0].Price);
+    }
+
+    [Fact]
+    public void Catalog_is_sorted_by_price()
+    {
+        using TestDatabase database = new();
+        ProductStore store = new(database.Options);
+        store.Add(TestDatabase.Row("SKU-1002", "Тетрадь", 89.00m));
+        store.Add(TestDatabase.Row("SKU-1001", "Ручка", 45.50m));
+
+        IReadOnlyList<Product> rows = store.All();
+
+        Assert.Equal(new[] { "SKU-1001", "SKU-1002" },
+            rows.Select(p => p.Sku).ToArray());
+    }
+
+    [Fact]
+    public void Duplicate_sku_is_rejected_by_database()
+    {
+        using TestDatabase database = new();
+        ProductStore store = new(database.Options);
+        store.Add(TestDatabase.Row("SKU-1001"));
+
+        DbUpdateException failure = Assert.Throws<DbUpdateException>(
+            () => store.Add(TestDatabase.Row("SKU-1001", "Ручка гелевая")));
+
+        Assert.Contains("UNIQUE constraint failed",
+            failure.InnerException!.Message);
+        Assert.Equal(1, store.Count());
+    }
+}
+```
+
+```csharp
+namespace DbConfig.Tests;
+
+public class RulesTests
+{
+    [Fact]
+    public void Long_name_is_rejected()
+    {
+        Product product = TestDatabase.Row(name: new string('Я', 101));
+
+        bool valid = ProductRules.IsValid(product, out string error);
+
+        Assert.False(valid);
+        Assert.Equal("название длиннее 100 символов", error);
+    }
+
+    [Fact]
+    public void Negative_price_is_rejected()
+    {
+        Product product = TestDatabase.Row(price: -1m);
+
+        bool valid = ProductRules.IsValid(product, out string error);
+
+        Assert.False(valid);
+        Assert.Equal("цена отрицательная", error);
+    }
+}
+```
+
+```bash
+dotnet test Practice10.slnx --nologo -v q
+```
+
+**Ожидаемый вывод:**
+
+```text
+Passed!  - Failed:     0, Passed:     8, Skipped:     0, Total:     8,
+Duration: 3 s - DbConfig.Tests.dll (net10.0)
+```
+
+В консоли итоговая строка печатается одной строкой; здесь она перенесена, чтобы
+не выходить за 80 знаков.
+
+**Проверка:** в строке `Passed!` стоит `Failed: 0` и `Passed: 8`, код возврата
+команды равен нулю (это видно по `echo $?` сразу после `dotnet test`). Затем
+уберите `IsUnique()` из `OnModelCreating` и прогоните тесты снова: тест
+`Sku_has_unique_index` станет красным.
+
+**Скриншот:**
+
+![Фактический прогон: восемь тестов конфигурации зелёные](../../course/chapter-04/assets/screenshots/4-p10/step-07.png)
+
+На снимке фактический вывод `dotnet test` для решения практики: одна тестовая
+сборка, восемь пройденных тестов, ноль упавших.
+
+**Если пошло не так:** `CS0246` про тип `ShopContext` — не выполнен
+`dotnet add tests/DbConfig.Tests reference src/DbConfig`, и проект тестов не
+видит программу; красный тест `Name_is_required_and_limited_to_hundred_chars` —
+в модели другой предел длины, например `HasMaxLength(50)` вместо `100`; красный
+тест `Price_has_precision_ten_and_scale_two` — из `OnModelCreating` пропал
+`HasPrecision(10, 2)`; `CS8618` про ненулевое свойство — в `Product` забыт
+инициализатор `= string.Empty`.
+
+#### Варианты заданий
+
+Контракт во всех вариантах один: та же модель, те же четыре правила схемы и та же
+проверка в коде. Вариант задаёт четыре товара своей предметной области, один из
+которых нарушает правило: повтор артикула, пустое название, артикул длиннее
+12 символов или отрицательная цена. Ожидаемый результат — число товаров в
+каталоге и их цены по возрастанию.
+
+| № | Данные и предметная область | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Канцтовары: SKU-1001 Ручка 45.50, SKU-1002 Тетрадь 89.00, SKU-1003 Калькулятор 1250.00, повтор SKU-1001 Ручка гелевая 65.00 | в каталоге 3, цены 45.50, 89.00, 1250.00 |
+| 2 | Аптека: APT-01 Бинт 32.90, APT-02 Аспирин 156.40, APT-03 Тонометр 2890.00, повтор APT-03 Грелка 410.00 | в каталоге 3, цены 32.90, 156.40, 2890.00 |
+| 3 | Кофейня: KOF-01 Эспрессо 120.00, KOF-02 Капучино 180.50, KOF-03 Зерна 899.00, SKU-04 с пустым названием 250.00 | в каталоге 3, цены 120.00, 180.50, 899.00 |
+| 4 | Автосервис: AVT-01 Фильтр 780.00, AVT-02 Колодки 3400.00, AVT-03 Масло 2750.50, AVT-04 Антифриз с ценой -300.00 | в каталоге 3, цены 780.00, 2750.50, 3400.00 |
+| 5 | Книжный магазин: KN-01 Букварь 520.00, KN-02 Сборник 740.00, KN-03 Атлас 1180.00, артикул KN-0000000004 с ценой 300.00 | в каталоге 3, цены 520.00, 740.00, 1180.00 |
+| 6 | Спорттовары: SP-01 Скакалка 390.00, SP-02 Гантель 620.00, SP-03 Коврик 1450.00, повтор SP-02 Гантель 2 кг 980.00 | в каталоге 3, цены 390.00, 620.00, 1450.00 |
+| 7 | Электроника: EL-01 Кабель 250.00, EL-02 Мышь 1290.00, EL-03 Клавиатура 3490.00, EL-04 с пустым названием 1990.00 | в каталоге 3, цены 250.00, 1290.00, 3490.00 |
+| 8 | Зоомагазин: ZOO-01 Корм 450.00, ZOO-02 Поводок 690.00, ZOO-03 Переноска 2100.00, ZOO-04 Игрушка с ценой -150.00 | в каталоге 3, цены 450.00, 690.00, 2100.00 |
+| 9 | Цветочный: FL-01 Роза 190.00, FL-02 Тюльпан 120.00, FL-03 Букет 2400.00, повтор FL-02 Тюльпан белый 130.00 | в каталоге 3, цены 120.00, 190.00, 2400.00 |
+| 10 | Стройматериалы: STR-01 Грунтовка 560.00, STR-02 Шпаклевка 780.00, STR-03 Краска 3200.00, артикул STR-000000001 с ценой 400.00 | в каталоге 3, цены 560.00, 780.00, 3200.00 |
+| 11 | Билетная касса: TIK-01 Партер 3500.00, TIK-02 Балкон 1800.00, TIK-03 Ложа 7600.00, TIK-04 с пустым названием 2200.00 | в каталоге 3, цены 1800.00, 3500.00, 7600.00 |
+| 12 | Химчистка: HIM-01 Пальто 1200.00, HIM-02 Куртка 900.00, HIM-03 Ковер 2400.00, HIM-04 Плед с ценой -100.00 | в каталоге 3, цены 900.00, 1200.00, 2400.00 |
+| 13 | Прокат велосипедов: VEL-01 Горный 600.00, VEL-02 Городской 450.00, VEL-03 Детский 300.00, повтор VEL-01 Горный 2 650.00 | в каталоге 3, цены 300.00, 450.00, 600.00 |
+| 14 | Доставка продуктов: DOS-01 Молоко 89.90, DOS-02 Хлеб 45.00, DOS-03 Сыр 420.00, артикул DOS-000000001 с ценой 130.00 | в каталоге 3, цены 45.00, 89.90, 420.00 |
+| 15 | Ремонт техники: REM-01 Диагностика 500.00, REM-02 Замена экрана 4500.00, REM-03 Чистка 1500.00, повтор REM-03 Чистка 2 1200.00 | в каталоге 3, цены 500.00, 1500.00, 4500.00 |
+
+Приёмочный критерий варианта: программа, запущенная на данных своего варианта,
+печатает три строки `добавлено`, одну строку `отклонено`, каталог из трёх
+товаров с ценами из столбца «Ожидаемый результат», а `dotnet test` по решению
+остаётся зелёным.
+
+#### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, программа печатает правила схемы и каталог | 15 |
+| Строка подключения и `DbContextOptions` собраны в `ShopOptions`, контекст получает их в конструкторе | 15 |
+| В `OnModelCreating` заданы обязательность, максимальная длина, два индекса и точность `decimal` | 20 |
+| Журнал SQL включается через `LogTo` и показывает создание схемы | 10 |
+| Каждая операция выполняется в своём контексте | 15 |
+| Ограничения проверены на данных: дубликат артикула и длинное название отклонены | 15 |
+| Тесты конфигурации добавлены, `dotnet test` зелёный | 10 |
+
+#### Контрольные вопросы
+
+1. Где задаётся строка подключения и почему её не пишут внутри класса
+   `ShopContext`?
+2. Почему для цены выбрано `HasPrecision(10, 2)`, а тип `double` в модели не
+   подошёл бы?
+3. Что произойдёт, если убрать `IsRequired()` у свойства `Name`, и заметит ли это
+   SQLite?
+4. Зачем нужен `HasIndex(p => p.Sku).IsUnique()`, если проверка `ProductRules`
+   уже смотрит артикул?
+5. Почему `ProductStore` создаёт контекст в каждом методе, а не хранит одно поле
+   `ShopContext`?
+
+#### Требования к репозиторию
+
+- Проекты `src/DbConfig` и `tests/DbConfig.Tests` в решении `Practice10.slnx`.
+- `dotnet build` и `dotnet test` проходят без ошибок.
+- В `README.md` указаны номер варианта, команда запуска и команда прогона тестов.
+- Файл базы `shop.db` не попадает в репозиторий: он лежит в каталоге сборки.
+
+#### Материалы
+
+- [Настройка DbContext](https://learn.microsoft.com/ru-ru/ef/core/dbcontext-configuration/)
+  — строка подключения, `DbContextOptions`, `LogTo`.
+- [Обзор Entity Framework Core](https://learn.microsoft.com/ru-ru/ef/core/)
+  — модель, контекст, построение схемы.
+- [Миграции в EF Core](https://learn.microsoft.com/ru-ru/ef/core/managing-schemas/migrations/)
+  — что делать со схемой, когда модель меняется.
+- Эталон решения есть у преподавателя: `solutions/practice-10/`.
+
+<!-- PAGEBREAK -->
+### Практическое занятие 17. Разработка REST API
+
+
+
+**Тема:** минимальный API ASP.NET Core поверх EF Core: чтение списка заказов,
+создание записи, коды ответов и проверка полей.
+**Аудитория:** группа ИБ-243, 3 курс, 5 семестр.
+**Время:** 2 часа.
+**Пререквизиты:** лекция 5 «Entity Framework Core. ORM для C#» — разделы 2, 3,
+6: модель, контекст, `EnsureCreated`, минимальный API; практика 10
+«Конфигурирование базы данных» — подключение базы и регистрация контекста.
+
+#### Цель работы
+
+Собрать сервис учёта заказов: адрес `/api/orders` отдаёт список из базы, тот же
+адрес принимает новый заказ, проверяет поля и отвечает кодом 201 или 400.
+Наружу уходит DTO, а не класс модели базы.
+
+#### Что должно получиться
+
+К концу занятия в вашем репозитории лежит решение `Practice11.slnx` с проектами
+`src/OrdersApi` и `tests/OrdersApi.Tests`. Сервис отвечает на запрос списком
+заказов в JSON, создаёт заказ по `POST` и отказывает в создании, если номер,
+заказчик или сумма не годятся. Команда `dotnet test` завершается зелёным:
+тринадцать тестов проверяют разбор запроса, коды ответов и сохранение строки в
+базу.
+
+#### Теоретическая часть
+
+Минимальный API описывает обработчик HTTP одной строкой: `MapGet` читает,
+`MapPost` создаёт. Контекст базы попадает в обработчик параметром, потому что
+зарегистрирован в `builder.Services` вызовом `AddDbContext` (лекция 5, раздел
+6). Схему учебной базы создаёт `EnsureCreated` (раздел 3). Журнал SQL, который
+EF Core печатает при старте, показывает таблицу, построенную по вашей модели
+(раздел 5).
+
+Код ответа — трёхзначное число в первой строке HTTP-ответа. 200 значит «всё
+хорошо, вот данные», 201 — «создано, адрес записи в заголовке `Location`»,
+400 — «в запросе ошибка, вот какая». Клиент различает успех и отказ по коду,
+поэтому код — часть контракта, а не украшение ответа.
+
+DTO (data transfer object) — класс только для обмена с клиентом. Модель базы
+меняется по своим причинам, формат ответа — по своим, и отдельный класс не даёт
+одной правке тянуть за собой другую (лекция 5, раздел 6, последний абзац).
+
+#### Пошаговая реализация
+
+##### Шаг 1. Создать решение и проект сервиса
+
+**Зачем:** сервис и тесты живут в разных проектах одного решения, чтобы одна
+команда собирала и проверяла всё сразу.
+
+**Выполните:**
+
+```bash
+dotnet new sln -n Practice11
+dotnet new console -o src/OrdersApi -f net10.0
+dotnet sln Practice11.slnx add src/OrdersApi/OrdersApi.csproj
+```
+
+**Ожидаемый вывод:**
+
+```text
+The template "Solution File" was created successfully.
+The template "Console App" was created successfully.
+Project `src/OrdersApi/OrdersApi.csproj` added to the solution.
+```
+
+Шаблон печатает ещё строки о восстановлении пакетов; в блоке оставлены только
+сообщения о созданных файлах.
+
+**Выполните:** откройте `src/OrdersApi/OrdersApi.csproj` и добавьте два
+`ItemGroup` после блока `PropertyGroup`.
+
+```xml
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite"
+                      Version="10.0.0" />
+  </ItemGroup>
+```
+
+`FrameworkReference` подключает веб-часть платформы: без неё в проекте нет
+`WebApplication` и `MapGet`. Пакет EF Core в платформу не входит, поэтому его
+добавляют отдельной ссылкой на пакет.
+
+**Проверка:** команда `dotnet sln Practice11.slnx list` перечисляет проект
+сервиса, а первая сборка создаёт каталог `obj` с файлом `project.assets.json`:
+пакет восстановлен.
+
+**Скриншот:**
+
+![Фактический прогон: список проектов решения после первого шага](../../course/chapter-04/assets/screenshots/4-p11/step-01.png)
+
+На снимке фактический вывод `dotnet sln list` сразу после создания проекта: в
+решении одна строка, тестовый проект появится только в шаге 7.
+
+**Если пошло не так:** `MSBUILD : error MSB1003` значит, что команда запущена
+вне каталога с решением. Ошибка `CS0246` про `WebApplication` через шаг
+говорит, что `FrameworkReference` не добавлен. `NU1101` означает, что пакет не
+скачался: проверьте сеть и номер версии.
+
+##### Шаг 2. Описать заказ и контекст базы
+
+**Зачем:** ORM строит таблицу по классу, поэтому сначала появляется модель, а
+схема рождается из неё при первом запуске.
+
+**Выполните:** создайте файл `src/OrdersApi/Order.cs`.
+
+```csharp
+namespace OrdersApi;
+
+public class Order
+{
+    public int Id { get; set; }
+
+    public string Number { get; set; } = string.Empty;
+
+    public string Customer { get; set; } = string.Empty;
+
+    public decimal Amount { get; set; }
+
+    public string ManagerComment { get; set; } = string.Empty;
+}
+```
+
+**Выполните:** создайте файл `src/OrdersApi/OrdersContext.cs`.
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+
+namespace OrdersApi;
+
+public class OrdersContext : DbContext
+{
+    public OrdersContext(DbContextOptions<OrdersContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<Order> Orders => Set<Order>();
+}
+```
+
+Поле `ManagerComment` — внутренняя пометка менеджера. В шаге 4 вы увидите, что
+оно попадает в ответ клиенту, если отдавать наружу `Order` целиком.
+
+**Выполните:** соберите проект.
+
+```bash
+dotnet build src/OrdersApi --nologo
+```
+
+**Ожидаемый вывод:**
+
+```text
+Build succeeded.
+    0 Error(s)
+```
+
+Строку о предупреждениях NuGet здесь не показываем: она сообщает о версии
+SQLite-пакета, а не о вашем коде. Смотрите на `0 Error(s)`.
+
+**Проверка:** сборка дошла до конца, в консоли есть `Build succeeded.`, а файлы
+`Order.cs` и `OrdersContext.cs` лежат рядом с `Program.cs`.
+
+**Скриншот:**
+
+![Фактический прогон: сборка после добавления модели и контекста](../../course/chapter-04/assets/screenshots/4-p11/step-02.png)
+
+На снимке фактическая сборка проекта сервиса: одна строка об успехе и строка об
+отсутствии ошибок.
+
+**Если пошло не так:** `CS0246` про `DbContext` значит, что в файле нет
+`using Microsoft.EntityFrameworkCore;`. `CS0111` про повторное объявление типа —
+класс `Order` уже существует, вероятно вы создали два файла с одной моделью.
+
+##### Шаг 3. Зарегистрировать контекст и отдать список через MapGet
+
+**Зачем:** первый адрес сервиса показывает, что данные приходят из базы, а не
+из массива в памяти.
+
+**Выполните:** создайте файл `src/OrdersApi/OrderEndpoints.cs` с обработчиком в
+отдельном классе — так его можно вызвать из теста, не поднимая веб-сервер.
+
+```csharp
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+
+namespace OrdersApi;
+
+public static class OrderEndpoints
+{
+    public static IResult List(OrdersContext db)
+    {
+        List<Order> orders = db.Orders
+            .OrderBy(order => order.Id)
+            .ToList();
+
+        return Results.Ok(orders);
+    }
+}
+```
+
+`IResult` — описание ответа. `Results.Ok(orders)` превращается в код 200 и JSON
+с объектами.
+
+**Выполните:** замените содержимое `src/OrdersApi/Program.cs` целиком.
+
+```csharp
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using OrdersApi;
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddDbContext<OrdersContext>(options =>
+    options.UseSqlite("Data Source=orders.db"));
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Encoder =
+        JavaScriptEncoder.UnsafeRelaxedJsonEscaping);
+
+WebApplication app = builder.Build();
+
+using (IServiceScope scope = app.Services.CreateScope())
+{
+    OrdersContext db = scope.ServiceProvider
+        .GetRequiredService<OrdersContext>();
+    db.Database.EnsureCreated();
+
+    if (!db.Orders.Any())
+    {
+        db.Orders.Add(new Order
+        {
+            Number = "ORD-1001",
+            Customer = "ИП Петров",
+            Amount = 1250.00m,
+            ManagerComment = "срочная отгрузка",
+        });
+        db.SaveChanges();
+    }
+}
+
+app.MapGet("/api/orders", (OrdersContext db) => OrderEndpoints.List(db));
+
+app.Run();
+```
+
+Разберём три места в этом файле. `AddDbContext` регистрирует контекст: теперь
+платформа создаёт его на каждый запрос и подставляет в обработчик. Блок с
+`EnsureCreated` и одной записью выполняется один раз при старте, чтобы список
+не был пустым. `ConfigureHttpJsonOptions` меняет шифровщик JSON: по умолчанию
+кириллица уходит в ответ последовательностями вида `\u0418`, и читать такой
+ответ в консоли невозможно.
+
+**Выполните:** запустите сервис и оставьте этот терминал открытым.
+
+```bash
+dotnet run --project src/OrdersApi --urls http://localhost:5080
+```
+
+**Ожидаемый вывод:**
+
+```text
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:5080
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+```
+
+Перед этими строками EF Core печатает в журнал команды `CREATE TABLE "Orders"`
+и `INSERT INTO "Orders"`: таблица создана по модели, образец записан.
+
+**Выполните:** во втором терминале запросите список заказов.
+
+```bash
+curl -s -w "\nкод: %{http_code}\n" http://localhost:5080/api/orders
+```
+
+**Ожидаемый вывод:**
+
+```text
+[{"id":1,"number":"ORD-1001","customer":"ИП Петров","amount":1250.0,
+"managerComment":"срочная отгрузка"}]
+код: 200
+```
+
+В консоли ответ печатается одной строкой; в блоке он перенесён по границе
+полей, чтобы строки не выходили за 80 знаков.
+
+**Проверка:** в ответе видны все пять полей класса `Order`, включая
+`managerComment`, а код 200 подтверждает, что адрес найден. Лишнее поле в
+ответе — тот самый дефект, который вы уберёте в шаге 4.
+
+**Скриншот:**
+
+![Фактический прогон: список заказов из модели базы](../../course/chapter-04/assets/screenshots/4-p11/step-03.png)
+
+На снимке фактический ответ `curl` на запущенном сервисе: один заказ в JSON,
+внутренняя пометка `managerComment` и код 200.
+
+**Если пошло не так:** ответ 500 и сообщение в консоли сервиса о том, что
+сервис `OrdersContext` не зарегистрирован, значит, `AddDbContext` пропущен или
+обработчик объявлен без параметра `OrdersContext`. `curl: (7) Failed to
+connect` — сервис ещё не поднялся или слушает другой порт. `SqliteException` с
+текстом `no such table: Orders` — не выполнился `EnsureCreated`.
+
+##### Шаг 4. Отдавать DTO вместо модели базы
+
+**Зачем:** пометка менеджера — внутреннее дело сервиса, а формат ответа должен
+меняться независимо от таблицы.
+
+**Выполните:** создайте файл `src/OrdersApi/Dtos.cs`.
+
+```csharp
+namespace OrdersApi;
+
+public sealed record OrderDto(
+    int Id,
+    string Number,
+    string Customer,
+    decimal Amount);
+
+public sealed record CreateOrderRequest(
+    string? Number,
+    string? Customer,
+    decimal Amount);
+
+public sealed record ErrorDto(string Error);
+```
+
+`OrderDto` — то, что уходит клиенту. `CreateOrderRequest` — то, что придёт в
+`POST` (понадобится в шаге 5), `ErrorDto` — тело ответа с кодом 400.
+
+**Выполните:** замените метод `List` в `OrderEndpoints.cs`.
+
+```csharp
+    public static IResult List(OrdersContext db)
+    {
+        List<OrderDto> orders = db.Orders
+            .OrderBy(order => order.Id)
+            .Select(order => new OrderDto(
+                order.Id,
+                order.Number,
+                order.Customer,
+                order.Amount))
+            .ToList();
+
+        return Results.Ok(orders);
+    }
+```
+
+`Select` уходит в базу: SQLite вернёт четыре колонки вместо пяти. Остановите
+сервис по `Ctrl+C` и запустите его той же командой.
+
+**Выполните:** повторите запрос из шага 3.
+
+```bash
+curl -s -w "\nкод: %{http_code}\n" http://localhost:5080/api/orders
+```
+
+**Ожидаемый вывод:**
+
+```text
+[{"id":1,"number":"ORD-1001","customer":"ИП Петров","amount":1250.0}]
+код: 200
+```
+
+**Проверка:** поле `managerComment` из ответа исчезло, остальные четыре
+остались на месте, код по-прежнему 200.
+
+**Скриншот:**
+
+![Фактический прогон: ответ собран из DTO без служебного поля](../../course/chapter-04/assets/screenshots/4-p11/step-04.png)
+
+На снимке фактический ответ после правки: тот же заказ, но ровно четыре поля и
+код 200.
+
+**Если пошло не так:** `CS0246` про `OrderDto` значит, что файл `Dtos.cs` не
+создан или объявлен в другом пространстве имён. Если ответ не изменился,
+сервис не перезапущен: `dotnet run` держит в памяти старую сборку.
+
+##### Шаг 5. Принять заказ через MapPost
+
+**Зачем:** чтение без записи — половина сервиса; второй адрес принимает заказ
+от клиента и сохраняет его в базу.
+
+**Выполните:** создайте файл `src/OrdersApi/OrderRules.cs`.
+
+```csharp
+namespace OrdersApi;
+
+public static class OrderRules
+{
+    public const decimal MinimalAmount = 0.01m;
+
+    public static bool TryValidate(
+        CreateOrderRequest? request, out string error)
+    {
+        error = string.Empty;
+
+        if (request is null)
+        {
+            error = "тело запроса не разобрано";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Number))
+        {
+            error = "номер заказа не указан";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Customer))
+        {
+            error = "заказчик не указан";
+            return false;
+        }
+
+        if (request.Amount < MinimalAmount)
+        {
+            error = "сумма должна быть больше нуля";
+            return false;
+        }
+
+        return true;
+    }
+}
+```
+
+Проверка возвращает `false` и текст причины вместо исключения: обработчик
+превратит это в код 400, а не в падение сервиса.
+
+**Выполните:** добавьте в `OrderEndpoints.cs` метод `Create`.
+
+```csharp
+    public static IResult Create(
+        OrdersContext db, CreateOrderRequest? request)
+    {
+        if (!OrderRules.TryValidate(request, out string error))
+        {
+            return Results.BadRequest(new ErrorDto(error));
+        }
+
+        Order order = new()
+        {
+            Number = request!.Number!.Trim(),
+            Customer = request.Customer!.Trim(),
+            Amount = request.Amount,
+        };
+
+        db.Orders.Add(order);
+        db.SaveChanges();
+
+        OrderDto created = new(
+            order.Id, order.Number, order.Customer, order.Amount);
+
+        return Results.Created($"/api/orders/{order.Id}", created);
+    }
+```
+
+`Results.Created` ставит код 201, пишет в заголовок `Location` адрес новой
+записи и сериализует `created`. `db.SaveChanges()` отправляет `INSERT`, после
+него `order.Id` заполнен базой.
+
+**Выполните:** добавьте в `Program.cs` второй адрес сразу после строки с
+`MapGet`.
+
+```csharp
+app.MapPost("/api/orders",
+    (OrdersContext db, CreateOrderRequest? request) =>
+        OrderEndpoints.Create(db, request));
+```
+
+Перезапустите сервис и отправьте заказ.
+
+```bash
+curl -s -w "\nкод: %{http_code}\n" -X POST \
+    http://localhost:5080/api/orders \
+    -H "Content-Type: application/json" \
+    -d '{"number":"ORD-2002","customer":"ООО «Ромашка»","amount":540.50}'
+```
+
+**Ожидаемый вывод:**
+
+```text
+{"id":2,"number":"ORD-2002","customer":"ООО «Ромашка»","amount":540.50}
+код: 201
+```
+
+**Проверка:** код 201 и `id` равный 2 в теле означают, что строка сохранилась и
+ключ выдала база. Запросите список ещё раз.
+
+```bash
+curl -s -w "\nкод: %{http_code}\n" http://localhost:5080/api/orders
+```
+
+```text
+[{"id":1,"number":"ORD-1001","customer":"ИП Петров","amount":1250.0},
+{"id":2,"number":"ORD-2002","customer":"ООО «Ромашка»","amount":540.5}]
+код: 200
+```
+
+Записей стало две. Сумма во второй строке записана как `540.5`: при чтении из
+базы хвостовой ноль теряется, а в ответе на создание число брали из памяти.
+Перенос в блоке сделан по границе элементов массива.
+
+**Скриншот:**
+
+![Фактический прогон: создание заказа с кодом 201](../../course/chapter-04/assets/screenshots/4-p11/step-05.png)
+
+На снимке фактический ответ `curl` на `POST`: тело с новым заказом и код 201.
+
+**Если пошло не так:** код 405 значит, что `MapPost` не добавлен и адрес
+принимает только `GET`. Ответ 400 с пустым телом означает, что тело не
+разобрано как JSON: проверьте кавычки и запятые. `NullReferenceException` в
+`Create` — вы обратились к полям `request` до вызова `TryValidate`.
+
+##### Шаг 6. Проверить валидацию и коды ответов
+
+**Зачем:** клиент с ошибкой в данных должен получить понятный отказ и код 400,
+а не запись с нулевой суммой и не падение сервиса.
+
+**Выполните:** отправьте три испорченных заказа по очереди.
+
+```bash
+curl -s -w "\nкод: %{http_code}\n" -X POST \
+    http://localhost:5080/api/orders \
+    -H "Content-Type: application/json" \
+    -d '{"number":"ORD-2003","amount":0}'
+```
+
+```bash
+curl -s -w "\nкод: %{http_code}\n" -X POST \
+    http://localhost:5080/api/orders \
+    -H "Content-Type: application/json" \
+    -d '{"number":"ORD-2004","customer":"ИП Сидоров","amount":0}'
+```
+
+```bash
+curl -s -w "\nкод: %{http_code}\n" -X POST \
+    http://localhost:5080/api/orders \
+    -H "Content-Type: application/json" \
+    -d '{"number":"   ","customer":"ИП Сидоров","amount":100}'
+```
+
+**Ожидаемый вывод:**
+
+```text
+{"error":"заказчик не указан"}
+код: 400
+```
+
+```text
+{"error":"сумма должна быть больше нуля"}
+код: 400
+```
+
+```text
+{"error":"номер заказа не указан"}
+код: 400
+```
+
+**Проверка:** все три ответа пришли с кодом 400 и разными объяснениями;
+запросите список — в нём по-прежнему две записи из шага 5. Отказ не создаёт
+строку.
+
+**Скриншот:**
+
+![Фактический прогон: отказ с кодом 400 и объяснением](../../course/chapter-04/assets/screenshots/4-p11/step-06.png)
+
+На снимке фактический ответ на заказ без заказчика: сообщение об ошибке в теле
+и код 400.
+
+**Если пошло не так:** вместо тела с полем `error` пришло пустое тело с кодом
+500 — обработчик бросил исключение, чаще всего из-за обращения к `request`,
+которого нет. Если неверный заказ всё-таки создан, проверка в `Create` стоит
+после `SaveChanges`, а должна стоять до неё.
+
+##### Шаг 7. Закрепить поведение тестами
+
+**Зачем:** тесты фиксируют контракт: код 201 у создания, код 400 у отказа,
+лишних полей в ответе нет.
+
+**Выполните:** создайте проект тестов и свяжите его с сервисом.
+
+```bash
+dotnet new xunit -o tests/OrdersApi.Tests -f net10.0
+dotnet add tests/OrdersApi.Tests reference src/OrdersApi
+dotnet sln Practice11.slnx add tests/OrdersApi.Tests/OrdersApi.Tests.csproj
+```
+
+**Ожидаемый вывод:**
+
+```text
+The template "xUnit Test Project" was created successfully.
+Project `tests/OrdersApi.Tests/OrdersApi.Tests.csproj` added to the solution.
+```
+
+Вторая команда тоже печатает строку, но в ней путь с обратными слешами, поэтому
+в блоке её нет.
+
+**Выполните:** удалите файл `tests/OrdersApi.Tests/UnitTest1.cs` и создайте
+`tests/OrdersApi.Tests/TestDatabase.cs` — базу в памяти для тестов.
+
+```csharp
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace OrdersApi.Tests;
+
+public sealed class TestDatabase : IDisposable
+{
+    private readonly SqliteConnection _connection;
+
+    public TestDatabase()
+    {
+        _connection = new SqliteConnection("Data Source=:memory:");
+        _connection.Open();
+        Options = new DbContextOptionsBuilder<OrdersContext>()
+            .UseSqlite(_connection)
+            .Options;
+
+        using OrdersContext db = NewContext();
+        db.Database.EnsureCreated();
+    }
+
+    public DbContextOptions<OrdersContext> Options { get; }
+
+    public OrdersContext NewContext()
+    {
+        return new OrdersContext(Options);
+    }
+
+    public void Dispose()
+    {
+        _connection.Dispose();
+    }
+
+    public static CreateOrderRequest Request(
+        string? number = "ORD-2002",
+        string? customer = "ООО «Ромашка»",
+        decimal amount = 540.50m)
+    {
+        return new CreateOrderRequest(number, customer, amount);
+    }
+}
+```
+
+**Выполните:** создайте `tests/OrdersApi.Tests/OrderRulesTests.cs`.
+
+```csharp
+using OrdersApi;
+
+namespace OrdersApi.Tests;
+
+public class OrderRulesTests
+{
+    [Fact]
+    public void Correct_request_is_accepted()
+    {
+        bool valid = OrderRules.TryValidate(
+            TestDatabase.Request(), out string error);
+
+        Assert.True(valid);
+        Assert.Equal(string.Empty, error);
+    }
+
+    [Fact]
+    public void Request_without_number_is_rejected()
+    {
+        bool valid = OrderRules.TryValidate(
+            TestDatabase.Request(number: "  "), out string error);
+
+        Assert.False(valid);
+        Assert.Equal("номер заказа не указан", error);
+    }
+
+    [Fact]
+    public void Request_without_customer_is_rejected()
+    {
+        bool valid = OrderRules.TryValidate(
+            TestDatabase.Request(customer: null), out string error);
+
+        Assert.False(valid);
+        Assert.Equal("заказчик не указан", error);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-15)]
+    public void Request_without_money_is_rejected(decimal amount)
+    {
+        bool valid = OrderRules.TryValidate(
+            TestDatabase.Request(amount: amount), out string error);
+
+        Assert.False(valid);
+        Assert.Equal("сумма должна быть больше нуля", error);
+    }
+
+    [Fact]
+    public void Missing_body_is_rejected()
+    {
+        bool valid = OrderRules.TryValidate(null, out string error);
+
+        Assert.False(valid);
+        Assert.Equal("тело запроса не разобрано", error);
+    }
+}
+```
+
+**Выполните:** создайте `tests/OrdersApi.Tests/OrderEndpointsTests.cs`.
+
+```csharp
+using Microsoft.AspNetCore.Http;
+using OrdersApi;
+
+namespace OrdersApi.Tests;
+
+public class OrderEndpointsTests
+{
+    [Fact]
+    public void List_returns_empty_array_for_empty_database()
+    {
+        using TestDatabase database = new();
+        using OrdersContext db = database.NewContext();
+
+        IResult result = OrderEndpoints.List(db);
+
+        IValueHttpResult payload =
+            Assert.IsAssignableFrom<IValueHttpResult>(result);
+        Assert.Empty(Assert.IsAssignableFrom<List<OrderDto>>(payload.Value));
+    }
+
+    [Fact]
+    public void List_returns_orders_in_id_order()
+    {
+        using TestDatabase database = new();
+        using OrdersContext db = database.NewContext();
+        OrderEndpoints.Create(db, TestDatabase.Request(number: "ORD-3003"));
+        OrderEndpoints.Create(db, TestDatabase.Request(number: "ORD-2002"));
+
+        IResult result = OrderEndpoints.List(db);
+
+        List<OrderDto> orders = Assert.IsAssignableFrom<List<OrderDto>>(
+            Assert.IsAssignableFrom<IValueHttpResult>(result).Value);
+        Assert.Equal(2, orders.Count);
+        Assert.Equal("ORD-3003", orders[0].Number);
+        Assert.Equal("ORD-2002", orders[1].Number);
+    }
+
+    [Fact]
+    public void Create_answers_with_201_and_created_order()
+    {
+        using TestDatabase database = new();
+        using OrdersContext db = database.NewContext();
+
+        IResult result = OrderEndpoints.Create(db, TestDatabase.Request());
+
+        IStatusCodeHttpResult status =
+            Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
+        OrderDto created = Assert.IsType<OrderDto>(
+            Assert.IsAssignableFrom<IValueHttpResult>(result).Value);
+        Assert.Equal(201, status.StatusCode);
+        Assert.Equal("ORD-2002", created.Number);
+        Assert.Equal(540.50m, created.Amount);
+        Assert.True(created.Id > 0);
+    }
+
+    [Fact]
+    public void Create_saves_order_to_database()
+    {
+        using TestDatabase database = new();
+        using OrdersContext db = database.NewContext();
+
+        OrderEndpoints.Create(db, TestDatabase.Request());
+
+        using OrdersContext check = database.NewContext();
+        Order saved = Assert.Single(check.Orders.ToList());
+        Assert.Equal("ООО «Ромашка»", saved.Customer);
+        Assert.Equal(540.50m, saved.Amount);
+    }
+
+    [Fact]
+    public void Create_trims_spaces_around_text()
+    {
+        using TestDatabase database = new();
+        using OrdersContext db = database.NewContext();
+        CreateOrderRequest request = TestDatabase.Request(
+            number: " ORD-4004 ", customer: " ИП Сидоров ");
+
+        IResult result = OrderEndpoints.Create(db, request);
+
+        OrderDto created = Assert.IsType<OrderDto>(
+            Assert.IsAssignableFrom<IValueHttpResult>(result).Value);
+        Assert.Equal("ORD-4004", created.Number);
+        Assert.Equal("ИП Сидоров", created.Customer);
+    }
+
+    [Fact]
+    public void Create_answers_with_400_for_bad_request()
+    {
+        using TestDatabase database = new();
+        using OrdersContext db = database.NewContext();
+
+        IResult result = OrderEndpoints.Create(
+            db, TestDatabase.Request(customer: " "));
+
+        IStatusCodeHttpResult status =
+            Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
+        ErrorDto error = Assert.IsType<ErrorDto>(
+            Assert.IsAssignableFrom<IValueHttpResult>(result).Value);
+        Assert.Equal(400, status.StatusCode);
+        Assert.Equal("заказчик не указан", error.Error);
+    }
+
+    [Fact]
+    public void Bad_request_does_not_add_a_row()
+    {
+        using TestDatabase database = new();
+        using OrdersContext db = database.NewContext();
+
+        OrderEndpoints.Create(db, TestDatabase.Request(amount: 0m));
+
+        using OrdersContext check = database.NewContext();
+        Assert.Empty(check.Orders.ToList());
+    }
+}
+```
+
+`IStatusCodeHttpResult` и `IValueHttpResult` дают доступ к коду и телу ответа:
+тест проверяет контракт, а не строку JSON.
+
+**Выполните:** прогоните тесты.
+
+```bash
+dotnet test Practice11.slnx --nologo -v q
+```
+
+**Ожидаемый вывод:**
+
+```text
+Passed!  - Failed:     0, Passed:    13, Skipped:     0, Total:    13,
+Duration: 1 s - OrdersApi.Tests.dll (net10.0)
+```
+
+В консоли итоговая строка печатается одной строкой; здесь она перенесена, чтобы
+не выходить за 80 знаков.
+
+**Проверка:** в строке `Passed!` стоит `Failed: 0` и `Passed: 13`, а код
+возврата команды равен 0 — это видно по `echo $?` сразу после запуска.
+
+**Скриншот:**
+
+![Фактический прогон: тесты эталона зелёные](../../course/chapter-04/assets/screenshots/4-p11/step-07.png)
+
+На снимке фактический вывод `dotnet test` для решения практики: одна тестовая
+сборка, тринадцать пройденных тестов, ноль упавших. Сборка к этому моменту уже
+выполнена, поэтому на снимке команда запущена с ключом `--no-build`.
+
+**Если пошло не так:** `CS0246` про `OrderEndpoints` значит, что не выполнена
+команда `dotnet add` с ключевым словом `reference`. Красный тест
+`Create_saves_order_to_database` говорит, что в `Create` пропал
+`db.SaveChanges()`. Красный тест на код ответа — в обработчике стоит
+`Results.Ok` вместо `Results.Created` или вместо `Results.BadRequest`.
+
+#### Варианты заданий
+
+Контракт во всех вариантах один: адрес `/api/orders` отдаёт список и принимает
+`POST` с полями `number`, `customer`, `amount`; годный заказ получает код 201,
+испорченный — код 400 и объяснение. Меняются предметная область и данные
+заказа. В таблице записано, что должно прийти в ответ на ваш заказ; после
+успешного создания в списке две записи (образец из шага 3 и ваша), после отказа
+— одна.
+
+| № | Данные и предметная область | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Канцтовары: `ORD-2001`, «ООО «Ромашка»», сумма 1850.53 | код 201, в списке две записи, сумма второй `1850.53` |
+| 2 | Аптека: `ORD-2002`, «ИП Сидорова», сумма 640.25 | код 201, две записи, сумма `640.25` |
+| 3 | Кофейня: `ORD-2003`, «Кофейня «Зерно»», сумма 320.47 | код 201, две записи, сумма `320.47` |
+| 4 | Автосервис: `ORD-2004`, «Автодом», сумма 12500.68 | код 201, две записи, сумма `12500.68` |
+| 5 | Книжный магазин: `ORD-2005`, «Читай-город», сумма 799.99 | код 201, две записи, сумма `799.99` |
+| 6 | Спорттовары: `ORD-2006`, «Спортмастер», сумма 4300.15 | код 201, две записи, сумма `4300.15` |
+| 7 | Электроника: `ORD-2007`, «ТехноМир», сумма 59999.42 | код 201, две записи, сумма `59999.42` |
+| 8 | Зоомагазин: `ORD-2008`, «Кот и пёс», сумма 1250.75 | код 201, две записи, сумма `1250.75` |
+| 9 | Такси: `ORD-2009`, поле `customer` пустое, сумма 320.11 | код 400, `{"error":"заказчик не указан"}`, одна запись |
+| 10 | Доставка продуктов: `ORD-2010`, «Самокат», сумма 2349.93 | код 201, две записи, сумма `2349.93` |
+| 11 | Химчистка: `ORD-2011`, «Чистота», сумма 950.64 | код 201, две записи, сумма `950.64` |
+| 12 | Прокат велосипедов: в поле `number` три пробела, «ВелоПрокат», сумма 1100.37 | код 400, `{"error":"номер заказа не указан"}`, одна запись |
+| 13 | Билетная касса: `ORD-2013`, «Театр оперы», сумма 3600.27 | код 201, две записи, сумма `3600.27` |
+| 14 | Ремонт техники: `ORD-2014`, «МастерБыт», сумма 0 | код 400, `{"error":"сумма должна быть больше нуля"}`, одна запись |
+| 15 | Цветочный магазин: `ORD-2015`, «Флора», сумма 2100.38 | код 201, две записи, сумма `2100.38` |
+
+Приёмочный критерий варианта: `curl` с данными вашего варианта возвращает код
+и тело из столбца «Ожидаемый результат», а последующий запрос списка
+показывает ожидаемое число записей. Суммы в вариантах записаны с двумя
+значащими цифрами после запятой, поэтому они совпадают и в ответе на создание,
+и в списке.
+
+#### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, сервис запускается | 15 |
+| `AddDbContext` регистрирует контекст, таблица создаётся по модели | 15 |
+| `MapGet` отдаёт список из базы с кодом 200 | 15 |
+| `MapPost` создаёт запись и отвечает кодом 201 с телом | 20 |
+| Проверка полей возвращает код 400 и понятное сообщение | 15 |
+| Ответ собран из DTO, служебных полей в нём нет | 10 |
+| Тесты добавлены, `dotnet test` зелёный | 10 |
+
+#### Контрольные вопросы
+
+1. Почему контекст базы приходит в обработчик параметром, а не создаётся через
+   `new` внутри метода?
+2. Что изменится в ответе, если вернуть из `List` объекты `Order` вместо
+   `OrderDto`?
+3. Чем `Results.Created` отличается от `Results.Ok` и что попадает в заголовок
+   `Location`?
+4. Почему проверка полей возвращает `false` и текст ошибки, а не бросает
+   исключение?
+5. Почему сумма `540.50` в ответе на создание и в списке выглядит по-разному?
+
+#### Требования к репозиторию
+
+- Проекты `src/OrdersApi` и `tests/OrdersApi.Tests` в решении `Practice11.slnx`.
+- `dotnet build` и `dotnet test` проходят без ошибок.
+- В `README.md` указаны номер варианта, адрес сервиса и команда запуска.
+- Файл `orders.db` не добавлен в репозиторий: база создаётся при первом
+  запуске.
+
+#### Материалы
+
+- [Настройка DbContext](https://learn.microsoft.com/ru-ru/ef/core/dbcontext-configuration/)
+  — регистрация контекста и время жизни.
+- [Запросы в EF Core](https://learn.microsoft.com/ru-ru/ef/core/querying/)
+  — проекция `Select` и сортировка.
+- [Веб-API ASP.NET Core](https://learn.microsoft.com/ru-ru/aspnet/core/web-api/)
+  — обработчики, коды ответов, JSON.
+- Эталон решения есть у преподавателя: `solutions/practice-11/`.
+
+<!-- PAGEBREAK -->
+### Практическое занятие 18. Сортировка, фильтрация, поиск, пагинация
+
+
+
+**Тема:** запросы EF Core: `Where` и `Contains`, `OrderBy` с `ThenBy`, `Skip` и
+`Take`, подсчёт общего числа записей.
+**Аудитория:** группа ИБ-243, 3 курс, 5 семестр.
+**Время:** 2 часа.
+**Пререквизиты:** лекция 5 «Entity Framework Core» и практика 11 «REST API».
+
+#### Цель работы
+
+Собрать консольную программу каталога, которая ищет товары по части названия,
+сортирует их по цене и выдаёт постранично; проверить, что страницы не
+пересекаются и что неверные параметры страницы отклоняются.
+
+#### Что должно получиться
+
+Решение `Practice12.slnx` с проектами `src/CatalogQuery` и
+`tests/CatalogQuery.Tests`; программа печатает общее число товаров, число
+найденных по запросу и по одному товару на страницу; `dotnet test` зелёный.
+
+#### Теоретическая часть
+
+Из лекции 5 нужны три факта. Первый: `Where` и `Contains` превращаются в `WHERE`
+и `LIKE`, поэтому фильтрация идёт в базе, а не в памяти. Второй: `Skip` и
+`Take` ставят после `OrderBy`, иначе страницы «плавают». Третий: `ToList`
+вызывают последним, иначе остальные операторы выполнятся на клиенте.
+
+#### Пошаговая реализация
+
+##### Шаг 1. Создать решение и подключить провайдер
+
+**Зачем:** каталог хранит товары в SQLite, поэтому нужен тот же провайдер, что и
+в практике 9.
+
+**Выполните:**
+
+```bash
+dotnet new sln -n Practice12
+dotnet new console -o src/CatalogQuery -f net10.0
+dotnet add src/CatalogQuery package Microsoft.EntityFrameworkCore.Sqlite \
+    --version 10.0.0
+dotnet sln Practice12.slnx add src/CatalogQuery/CatalogQuery.csproj
+```
+
+**Ожидаемый вывод:** восстановление пакетов завершается строкой `Restored`,
+дальше команда `dotnet sln list` показывает проект `src/CatalogQuery`.
+
+**Проверка:** файл проекта содержит `PackageReference` на
+`Microsoft.EntityFrameworkCore.Sqlite`, каталог `src/CatalogQuery` существует.
+
+**Скриншот:**
+
+![Фактический прогон: проекты решения каталога](../../course/chapter-04/assets/screenshots/4-p12/step-03.png)
+
+На снимке виден фактический вывод `dotnet sln list` для решения практики.
+
+**Если пошло не так:** `NU1202` означает несовпадение версии пакета с целевой
+платформой; укажите `--version 10.0.0`.
+
+##### Шаг 2. Описать модель и контекст каталога
+
+**Зачем:** без контекста запросы не к чему применять, а без модели нет таблицы.
+
+**Выполните:** добавьте класс `Product` с `Id`, `Name`, `Price` и контекст
+`CatalogContext` с `DbSet<Product>`.
+
+```csharp
+protected override void OnModelCreating(ModelBuilder model)
+{
+    model.Entity<Product>()
+        .Property(product => product.Price)
+        .HasPrecision(10, 2);
+}
+```
+
+**Ожидаемый вывод:** шаг проверяется на следующем шаге: база создаётся, данные
+читаются.
+
+**Проверка:** у контекста есть `DbSet<Product> Products`, у цены задана точность.
+
+**Скриншот:** `assets/screenshots/4-p12/step-01.png` — фактический прогон, где
+каталог уже читает товары из базы.
+
+**Если пошло не так:** `InvalidOperationException: No database provider has been
+configured` значит, что в `DbContextOptions` не указан провайдер.
+
+##### Шаг 3. Реализовать поиск по части названия
+
+**Зачем:** пользователь ищет по слову, а не по точному названию, поэтому фильтр
+строится на `Contains`.
+
+**Выполните:** создайте класс `Catalog` с методом `Filter`, который применяет
+`Where` только при непустом запросе.
+
+```csharp
+// src/CatalogQuery/Catalog.cs
+namespace CatalogQuery;
+
+public class Catalog
+{
+    private readonly CatalogContext _context;
+
+    public Catalog(CatalogContext context) => _context = context;
+
+    private IQueryable<Product> Filter(string? search)
+{
+    IQueryable<Product> query = _context.Products;
+    if (!string.IsNullOrWhiteSpace(search))
+    {
+        query = query.Where(product => product.Name.Contains(search));
+    }
+
+    return query;
+}
+```
+
+**Ожидаемый вывод:** при запуске программа печатает `всего: 4` и
+`найдено по «Ручка»: 2`.
+
+**Проверка:** поиск возвращает две строки из четырёх, при пустом запросе —
+все четыре; регистр учитывается, об этом ниже.
+
+**Скриншот:** `assets/screenshots/4-p12/step-01.png` — фактический прогон, где
+видно и общее число, и результат поиска.
+
+**Если пошло не так:** если поиск по слову «ручка» со строчной буквы ничего не
+находит, это не ошибка кода: EF Core переводит `Contains` для SQLite в функцию
+`instr`, а она чувствительна к регистру для кириллицы. Значит, регистр в данных и
+в запросе должен совпадать, либо запрос строят иначе.
+
+##### Шаг 4. Сортировать и выдавать страницы
+
+**Зачем:** без сортировки страницы «плавают», и одна и та же запись может
+появиться на двух страницах.
+
+**Выполните:** дополните класс `Catalog` методами `Count` и `Page` и добавьте
+точку входа с данными каталога. В `Catalog` из шага 3 остаётся поле `_context` и
+метод `Filter`; ниже они показаны целиком, чтобы файл собирался как есть.
+
+```csharp
+// src/CatalogQuery/Catalog.cs
+namespace CatalogQuery;
+
+public class Catalog
+{
+    private readonly CatalogContext _context;
+
+    public Catalog(CatalogContext context) => _context = context;
+
+    public int Count(string? search = null) => Filter(search).Count();
+
+    public List<Product> Page(string? search, int page, int size)
+    {
+        if (page < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(page));
+        }
+
+        if (size < 1 || size > 50)
+        {
+            throw new ArgumentOutOfRangeException(nameof(size));
+        }
+
+        return Filter(search)
+            .OrderBy(product => product.Price)
+            .ThenBy(product => product.Name)
+            .Skip((page - 1) * size)
+            .Take(size)
+            .ToList();
+    }
+
+    private IQueryable<Product> Filter(string? search)
+    {
+        IQueryable<Product> query = _context.Products;
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(product => product.Name.Contains(search));
+        }
+
+        return query;
+    }
+}
+```
+
+```csharp
+// src/CatalogQuery/Program.cs
+using CatalogQuery;
+using Microsoft.EntityFrameworkCore;
+
+var options = new DbContextOptionsBuilder<CatalogContext>()
+    .UseSqlite("Data Source=catalog.db")
+    .Options;
+
+using var context = new CatalogContext(options);
+context.Database.EnsureCreated();
+if (!context.Products.Any())
+{
+    context.Products.AddRange(
+        new Product { Name = "Ручка синяя", Price = 45.50m },
+        new Product { Name = "Тетрадь", Price = 89.00m },
+        new Product { Name = "Ручка красная", Price = 52.00m },
+        new Product { Name = "Блокнот", Price = 150.00m });
+    context.SaveChanges();
+}
+
+var catalog = new Catalog(context);
+Console.WriteLine($"всего: {catalog.Count()}");
+Console.WriteLine($"найдено по «Ручка»: {catalog.Count("Ручка")}");
+
+foreach (Product product in catalog.Page("Ручка", 1, 1))
+{
+    Console.WriteLine($"стр. 1: {product.Name} — {product.Price:0.00}");
+}
+
+foreach (Product product in catalog.Page("Ручка", 2, 1))
+{
+    Console.WriteLine($"стр. 2: {product.Name} — {product.Price:0.00}");
+}
+```
+
+```bash
+rm -f catalog.db
+dotnet run --project src/CatalogQuery
+```
+
+**Ожидаемый вывод:**
+
+```text
+всего: 4
+найдено по «Ручка»: 2
+стр. 1: Ручка синяя — 45.50
+стр. 2: Ручка красная — 52.00
+```
+
+**Проверка:** первая страница содержит самый дешёвый товар, вторая — следующий по
+цене; `ThenBy` задаёт порядок для равных цен.
+
+**Скриншот:**
+
+![Фактический прогон: две страницы по одному товару](../../course/chapter-04/assets/screenshots/4-p12/step-01.png)
+
+На снимке виден фактический вывод программы с двумя страницами каталога.
+
+**Если пошло не так:** если товары на страницах повторяются, `OrderBy` стоит
+после `Skip` и `Take` или отсутствует; порядок операторов менять нельзя.
+
+##### Шаг 5. Отклонять неверные параметры страницы
+
+**Зачем:** `page = 0` даёт отрицательный `Skip`, а `Skip` с отрицательным
+значением — исключение платформы, которое трудно объяснить пользователю.
+
+**Выполните:** проверки уже стоят в методе `Page` из шага 4 — перечитайте их и
+убедитесь, что они идут до `Skip`:
+
+```csharp
+if (page < 1)
+{
+    throw new ArgumentOutOfRangeException(nameof(page));
+}
+
+if (size < 1 || size > 50)
+{
+    throw new ArgumentOutOfRangeException(nameof(size));
+}
+```
+
+**Ожидаемый вывод:** тесты `Wrong_page_number_is_rejected` и
+`Wrong_page_size_is_rejected` проходят, то есть исключение действительно
+бросается.
+
+**Проверка:** вызов `Page(null, 0, 10)` и `Page(null, 1, 51)` дают
+`ArgumentOutOfRangeException`, а не пустой список.
+
+**Скриншот:** `assets/screenshots/4-p12/step-02.png` — фактический прогон тестов,
+где эти проверки видны в числе пройденных.
+
+**Если пошло не так:** если исключение не бросается, проверки стоят после
+`Skip(page - 1)`, и отрицательное значение уже попало в запрос.
+
+##### Шаг 6. Покрыть страницы и поиск тестами
+
+**Зачем:** тест проверяет то, что трудно увидеть глазами: страницы не
+пересекаются, а поиск возвращает ожидаемое число строк.
+
+**Выполните:** создайте проект тестов с провайдером `InMemory` и добавьте
+проверки страниц.
+
+```bash
+dotnet new xunit -o tests/CatalogQuery.Tests -f net10.0
+rm tests/CatalogQuery.Tests/UnitTest1.cs
+dotnet add tests/CatalogQuery.Tests package \
+    Microsoft.EntityFrameworkCore.InMemory --version 10.0.0
+dotnet add tests/CatalogQuery.Tests reference src/CatalogQuery
+dotnet sln Practice12.slnx add \
+    tests/CatalogQuery.Tests/CatalogQuery.Tests.csproj
+```
+
+```csharp
+// tests/CatalogQuery.Tests/CatalogTests.cs
+using CatalogQuery;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace CatalogQuery.Tests;
+
+public class CatalogTests
+{
+    private static CatalogContext NewContext()
+    {
+        var options = new DbContextOptionsBuilder<CatalogContext>()
+            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+            .Options;
+        var context = new CatalogContext(options);
+        context.Products.AddRange(
+            new Product { Name = "Ручка синяя", Price = 45.50m },
+            new Product { Name = "Ручка красная", Price = 52.00m },
+            new Product { Name = "Тетрадь", Price = 89.00m },
+            new Product { Name = "Блокнот", Price = 150.00m });
+        context.SaveChanges();
+        return context;
+    }
+
+    [Fact]
+    public void Pages_do_not_intersect()
+    {
+        using CatalogContext context = NewContext();
+        var catalog = new Catalog(context);
+
+        var first = catalog.Page(null, 1, 2).Select(item => item.Id).ToList();
+        var second = catalog.Page(null, 2, 2).Select(item => item.Id).ToList();
+
+        Assert.Equal(2, first.Count);
+        Assert.Empty(first.Intersect(second));
+    }
+}
+```
+
+Оба утверждения важны: первое падает, если `Take` игнорируется, второе — если
+`Skip` игнорируется.
+
+```bash
+dotnet test Practice12.slnx --nologo -v q
+```
+
+**Ожидаемый вывод:**
+
+```text
+Passed!  - Failed:     0, Passed:     9, Skipped:     0, Total:     9,
+Duration: 696 ms - CatalogQuery.Tests.dll (net10.0)
+```
+
+В консоли итог печатается одной строкой; здесь она перенесена для читаемости.
+
+**Проверка:** девять тестов пройдены, ноль упавших; пересечение страниц пустое.
+
+**Скриншот:**
+
+![Фактический прогон: тесты каталога зелёные](../../course/chapter-04/assets/screenshots/4-p12/step-02.png)
+
+На снимке виден фактический прогон `dotnet test` для решения практики.
+
+**Если пошло не так:** предупреждение `NU1903` о транзитивной библиотеке
+`SQLitePCLRaw` — это наблюдение о зависимости, а не ошибка вашего кода.
+
+#### Варианты заданий
+
+Вариант задаёт каталог и поисковый запрос; контракт один: поиск по части
+названия, сортировка по цене, страницы по `size` записей без пересечений.
+
+| № | Предметная область и данные | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Канцтовары: 4 товара, поиск «Ручка», страница 1 по 1 | `Ручка синяя` — 45.50 |
+| 2 | Канцтовары: 4 товара, поиск «Ручка», страница 2 по 1 | `Ручка красная` — 52.00 |
+| 3 | Аптека: 5 товаров, страница 1 по 2 | два самых дешёвых товара по возрастанию цены |
+| 4 | Книги: 6 товаров, поиск «Тетрадь» | число найденных равно числу совпадений |
+| 5 | Продукты: 8 товаров, страница 4 по 2 | две последние записи по возрастанию цены |
+| 6 | Техника: 3 товара, страница 1 по 10 | все три товара, порядок по цене |
+| 7 | Спорт: 7 товаров, поиск «Мяч» | все товары с этим словом в названии |
+| 8 | Цветы: 9 товаров, страница 3 по 3 | записи с 7-й по 9-ю по цене |
+| 9 | Мебель: 4 товара, поиск «Стол» | число найденных совпадает с числом совпадений |
+| 10 | Обувь: 5 товаров, страница 1 по 5 | все пять товаров по возрастанию цены |
+| 11 | Игрушки: 10 товаров, страница 2 по 4 | записи с 5-й по 8-ю по цене |
+| 12 | Зоотовары: 6 товаров, поиск «Корм» | число найденных совпадает с числом совпадений |
+| 13 | Стройматериалы: 12 товаров, страница 3 по 5 | записи с 11-й по 12-ю по цене |
+| 14 | Автотовары: 4 товара, поиск «Масло» | число найденных совпадает с числом совпадений |
+| 15 | Кафе: 8 товаров, страница 2 по 3 | записи с 4-й по 6-ю по цене |
+
+Приёмочный критерий варианта: программа печатает число записей на странице, не
+больше заданного `size`; страницы варианта не пересекаются по `Id`; порядок
+соответствует сортировке по цене.
+
+#### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, программа запускается | 15 |
+| Поиск по части названия через `Contains` в запросе | 20 |
+| Сортировка по цене с `ThenBy` для равных значений | 20 |
+| Страницы через `Skip` и `Take`, пересечений нет | 25 |
+| Неверные `page` и `size` отклоняются | 20 |
+
+#### Контрольные вопросы
+
+1. Почему `Where` и `Contains` выполняются в базе, а не в памяти?
+2. Что произойдёт со страницами, если убрать `OrderBy`?
+3. Почему `Skip` и `Take` ставят после сортировки?
+4. Чем `OrderBy` отличается от `ThenBy`?
+5. Почему поиск по кириллице в SQLite чувствителен к регистру?
+
+#### Требования к репозиторию
+
+- Решение `Practice12.slnx` с проектами `src/CatalogQuery` и
+  `tests/CatalogQuery.Tests`.
+- README с командой запуска и номером варианта.
+- Файл базы `catalog.db` в репозиторий не добавляется.
+
+#### Материалы
+
+- [Запросы в EF Core](https://learn.microsoft.com/ru-ru/ef/core/querying/)
+- [Настройка DbContext](https://learn.microsoft.com/ru-ru/ef/core/dbcontext-configuration/)
+- [Веб-API ASP.NET Core](https://learn.microsoft.com/ru-ru/aspnet/core/web-api/)
+- Эталон решения есть у преподавателя: `solutions/practice-12/`.
 
 <!-- PAGEBREAK -->
 # Оценочные средства контроля обучения
@@ -6135,6 +12773,385 @@ ORM ускоряет работу, но не отменяет знания ба�
 | Тесты добавлены, `dotnet test` зелёный | 10 |
 
 
+### Варианты заданий: 2-p5
+
+### Варианты заданий
+
+Контракт во всех вариантах один: строки `вид;назначение;сумма`, где вид —
+`наличные`, `карта`, `онлайн`, `перевод` или `долг`; сумма больше нуля; ставки
+те же, что в шагах: 1.5 процента у карты, плюс 20 рублей у онлайна, 1 процент
+у перевода, но не меньше 30 рублей, ноль у наличных и у долга. Меняются
+предметная область и набор строк. Столбец «Ожидаемый результат» показывает три
+числа из сводки: принятые записи, отклонённые строки и итог к оплате.
+
+| № | Данные и предметная область | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Стройматериалы на объект: `наличные;Оплата бетона;45000`, `карта;Оплата арматуры;18000`, `перевод;Оплата доставки;7000`, `чек;Оплата песка;3000` | записей 3, отклонено 1, к оплате 70340.00 |
+| 2 | Оплата обучения: `наличные;Оплата семестра;62000`, `онлайн;Оплата общежития;8500`, `карта;Продление библиотеки;300` | записей 3, отклонено 0, к оплате 70952.00 |
+| 3 | Медицинский центр: `карта;Приём терапевта;1800`, `онлайн;Анализы крови;3400`, `наличные;Справка для работы;500`, `карта;;1200` | записей 3, отклонено 1, к оплате 5798.00 |
+| 4 | Детский сад: `наличные;Питание за март;3200`, `перевод;Охрана территории;2400`, `онлайн;Кружок рисования;1600`, `долг;Задолженность по питанию;1200` | записей 4, отклонено 0, к оплате 8474.00 |
+| 5 | Автосервис: `карта;Ремонт тормозов;12500`, `наличные;Замена масла;3400`, `перевод;Шиномонтаж;1800`, `карта;Ремонт двигателя;сорок` | записей 3, отклонено 1, к оплате 17917.50 |
+| 6 | Аренда квартиры: `наличные;Аренда за декабрь;35000`, `онлайн;Коммунальные услуги;5400`, `долг;Задолженность за ноябрь;3500`, `карта;Аренда за январь;35000` | записей 4, отклонено 0, к оплате 79526.00 |
+| 7 | Библиотека: `наличные;Штраф за просрочку;150`, `карта;Читательский взнос;400`, `перевод;Копирование документов;1200`, `онлайн;Дистанционный доступ;900` | записей 4, отклонено 0, к оплате 2719.50 |
+| 8 | Спортивная секция: `онлайн;Годовой абонемент;24000`, `наличные;Аренда инвентаря;1500`, `долг;Задолженность за секцию;2000`, `аренда;Разовое занятие;500` | записей 3, отклонено 1, к оплате 27880.00 |
+| 9 | Химчистка: `карта;Чистка пуховика;2100`, `наличные;Чистка ковра;1300`, `перевод;Срочная чистка;4500`, `онлайн;Чистка костюма;1800` | записей 4, отклонено 0, к оплате 9823.50 |
+| 10 | Столовая: `наличные;Обеды за неделю;2800`, `карта;Банкет;15600`, `онлайн;Доставка кофе;1350`, `карта;Обеды за день;99,9` | записей 4, отклонено 0, к оплате 20125.65 |
+| 11 | Ремонт техники: `карта;Замена экрана;7400`, `наличные;Чистка ноутбука;1200`, `перевод;Установка программы;5600`, `онлайн;Диагностика;900`, `долг;Задолженность по ремонту;-1500` | записей 4, отклонено 1, к оплате 15300.50 |
+| 12 | Связь и интернет: `онлайн;Домашний интернет;850`, `карта;Сотовая связь;600`, `наличные;Пополнение счёта;300`, `перевод;Оплата телевидения;1200` | записей 4, отклонено 0, к оплате 3021.75 |
+| 13 | Детский лагерь: `перевод;Путёвка в лагерь;28000`, `онлайн;Экскурсия;2400`, `наличные;Сувениры;900`, `карта;Питание;4000` | записей 4, отклонено 0, к оплате 35696.00 |
+| 14 | Пункт выдачи заказов: `наличные;Выкуп посылки;2300`, `карта;Выкуп посылки;4700`, `онлайн;Доставка курьером;600`, `долг;Задолженность за хранение;350`, `карта;Доставка до двери;8,5,0` | записей 4, отклонено 1, к оплате 8049.50 |
+| 15 | Коммунальные платежи ТСЖ: `наличные;Взнос на капремонт;4500`, `карта;Взнос на содержание;6200`, `онлайн;Взнос на охрану;1100`, `перевод;Пени за просрочку;3800`, `долг;Задолженность за отопление;5600` | записей 5, отклонено 0, к оплате 21367.50 |
+
+Приёмочный критерий варианта: программа, запущенная на строках своего
+варианта, печатает те же числа, что в столбце «Ожидаемый результат», а команда
+`dotnet test Practice05.slnx --nologo -v q` остаётся зелёной.
+
+
+### Критерии оценки: 2-p5
+
+### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, `dotnet run` запускается | 10 |
+| Контракт `IPriceable` объявлен интерфейсом и реализован двумя способами | 15 |
+| Абстрактный класс `Payment` хранит общее состояние, проверяет его и требует `Fee()` | 20 |
+| Четыре вида платежа считают комиссию по своим правилам, `OnlinePayment` надстраивает `base.Fee()` | 15 |
+| Список `List<IPriceable>` смешивает платежи и долг, сводка считается без ветвления по типу | 15 |
+| `Debt` реализует интерфейс явно, метод виден только через `IPriceable` | 10 |
+| `Ledger.TryCreate` строит запись по виду строки и возвращает причину отказа | 10 |
+| Тесты добавлены, `dotnet test` зелёный | 5 |
+
+
+### Варианты заданий: 3-p6
+
+### Варианты заданий
+
+Контракт во всех вариантах один: заказы приходят аргументами `Код:длительность`,
+длительность — целое число миллисекунд от 0 до 60000, испорченный аргумент
+отклоняется с сообщением и не мешает остальным. Меняются предметная область,
+коды заказов и длительности. Столбец «Ожидаемый результат» показывает
+четыре числа: принятые заказы, строки «отклонён аргумент», суммарную обработку
+и число потоков при обработке потоками.
+
+| № | Данные и предметная область | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Пункт выдачи: `ЗК-01:200`, `ЗК-02:200`, `ЗК-03:200`, `ЗК-04:200`, `ЗК-05:срочно` | заказов 4, отклонено 1, сумма 800 мс, потоков 4 |
+| 2 | Кофейня у метро: `КФ-11:150`, `КФ-12:250`, `КФ-13:350` | заказов 3, отклонено 0, сумма 750 мс, потоков 3 |
+| 3 | Хлебозавод: `ХБ-01:400`, `ХБ-02:300`, `ХБ-03:500`, `ХБ-04:100` | заказов 4, отклонено 0, сумма 1300 мс, потоков 4 |
+| 4 | Автомойка: `АМ-01:300`, `АМ-02:450`, `АМ-03:-50`, `АМ-04:250` | заказов 3, отклонено 1, сумма 1000 мс, потоков 3 |
+| 5 | Типография: `ТП-01:600`, `ТП-02:150`, `ТП-03:200`, `ТП-04:250`, `ТП-05:500` | заказов 5, отклонено 0, сумма 1700 мс, потоков 5 |
+| 6 | Фотостудия: `ФС-01:200`, `ФС-02:350`, `ФС-03:250`, `ФС-04:` | заказов 3, отклонено 1, сумма 800 мс, потоков 3 |
+| 7 | Ремонт телефонов: `РТ-01:450`, `РТ-02:550`, `РТ-03:350`, `РТ-04:650` | заказов 4, отклонено 0, сумма 2000 мс, потоков 4 |
+| 8 | Курьерская служба: `КС-01:150`, `КС-02:250`, `КС-03:150`, `КС-04:250` | заказов 4, отклонено 0, сумма 800 мс, потоков 4 |
+| 9 | Пиццерия: `ПЦ-01:350`, `ПЦ-02:450`, `ПЦ-03:350000`, `ПЦ-04:250` | заказов 3, отклонено 1, сумма 1050 мс, потоков 3 |
+| 10 | Мастерская ключей: `МК-01:100`, `МК-02:150`, `МК-03:200`, `МК-04:250`, `МК-05:300` | заказов 5, отклонено 0, сумма 1000 мс, потоков 5 |
+| 11 | Кондитерская: `ПК-01:300`, `ПК-02:300`, `ПК-03:300`, `ПК-04:быстро` | заказов 3, отклонено 1, сумма 900 мс, потоков 3 |
+| 12 | Визитки: `ТВ-01:120`, `ТВ-02:180`, `ТВ-03:240` | заказов 3, отклонено 0, сумма 540 мс, потоков 3 |
+| 13 | Покраска автомобилей: `ПА-01:700`, `ПА-02:600`, `ПА-03:500`, `ПА-04:400` | заказов 4, отклонено 0, сумма 2200 мс, потоков 4 |
+| 14 | Клининг офисов: `КО-01:250`, `КО-02:150`, `КО-03:200`, `КО-04:авария` | заказов 3, отклонено 1, сумма 600 мс, потоков 3 |
+| 15 | Заявки колл-центра: `ЗЯ-01:200`, `ЗЯ-02:400`, `ЗЯ-03:200`, `ЗЯ-04:400` | заказов 4, отклонено 0, сумма 1200 мс, потоков 4 |
+
+Приёмочный критерий варианта: программа, запущенная на аргументах своего
+варианта, печатает те же четыре числа, что в столбце «Ожидаемый результат»,
+время потоков меньше последовательного, а команда `dotnet test
+Practice06.slnx --nologo -v q` остаётся зелёной.
+
+
+### Критерии оценки: 3-p6
+
+### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, `dotnet run` запускается с аргументами | 10 |
+| `OrderParser.TryParse` разбирает `Код:длительность` и отбрасывает испорченные аргументы | 15 |
+| Поток запускается через `Start`, результат забирается после `Join`, состояния напечатаны | 15 |
+| Заказ передаётся в поток параметром `Start`, один заказ замерен через `Stopwatch` | 15 |
+| Последовательная обработка и обработка потоками замерены, ускорение посчитано | 20 |
+| Пул `Task.Run` обрабатывает набор, `Task.WaitAll` дожидается всех задач | 15 |
+| Тесты добавлены, `dotnet test` зелёный, замеры не идут параллельно | 10 |
+
+
+### Варианты заданий: 3-p7
+
+### Варианты заданий
+
+Вариант задаёт предметную область кассы и суммы; контракт один: баланс никогда
+не отрицательный, число успешных операций совпадает с суммой списаний.
+
+| № | Предметная область и данные | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Столовая: баланс 800, пять списаний по 160 | `0.00`, списаний 5 |
+| 2 | Билетная касса: баланс 1500, шесть по 300 | `0.00`, списаний 5 |
+| 3 | Прокат: баланс 600, четыре по 150 | `0.00`, списаний 4 |
+| 4 | Кофейня: баланс 450, пять по 100 | `50.00`, списаний 4 |
+| 5 | Автомойка: баланс 1200, семь по 200 | `0.00`, списаний 6 |
+| 6 | Аптека: баланс 900, четыре по 300 | `0.00`, списаний 3 |
+| 7 | Такси: баланс 750, пять по 250 | `0.00`, списаний 3 |
+| 8 | Фитнес: баланс 5000, десять по 500 | `0.00`, списаний 10 |
+| 9 | Библиотека: баланс 300, четыре по 100 | `0.00`, списаний 3 |
+| 10 | Химчистка: баланс 640, пять по 160 | `0.00`, списаний 4 |
+| 11 | Интернет-магазин: баланс 1000, пять по 200 | `0.00`, списаний 5 |
+| 12 | Школа: баланс 250, три по 100 | `50.00`, списаний 2 |
+| 13 | Банкомат: баланс 2000, восемь по 250 | `0.00`, списаний 8 |
+| 14 | Кинотеатр: баланс 850, четыре по 250 | `100.00`, списаний 3 |
+| 15 | Автосервис: баланс 3000, девять по 400 | `200.00`, списаний 7 |
+
+Приёмочный критерий варианта: после всех операций баланс совпадает со столбцом
+(остаток меньше суммы списания остаётся на счёте), число успешных списаний
+совпадает со столбцом, программа завершается без исключений.
+
+
+### Критерии оценки: 3-p7
+
+### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, программа запускается | 15 |
+| Баланс защищён замком в паре «проверка плюс изменение» | 25 |
+| Отказ при нехватке средств и при неположительной сумме | 20 |
+| Счётчик увеличен атомарно, без потери приращений | 20 |
+| Тесты покрывают инвариант и границы, `dotnet test` зелёный | 20 |
+
+
+### Варианты заданий: 3-p8
+
+### Варианты заданий
+
+Контракт во всех вариантах один: манифест из трёх строк вида
+`имя:задержка:строки`, загрузка через `Task.Delay`, суммирование через
+`Task.Run`, отмена по таймауту 250 мс и сравнение `await` с `.Result`. Меняются
+предметная область и набор файлов в манифесте. Столбец «Ожидаемый результат»
+показывает итог последовательной загрузки и время параллельной.
+
+| № | Данные и предметная область | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Склад стройматериалов: `goods.csv:300:10,20,30`, `stock.csv:100:5,5`, `visits.csv:200:1,2,3` | строк 8, сумма 76; 600 мс и 300 мс |
+| 2 | Аптека: `sales.csv:150:4,6`, `stock.csv:250:3`, `orders.csv:50:2,2,2` | строк 6, сумма 19; 450 мс и 250 мс |
+| 3 | Библиотека: `books.csv:200:7,3`, `readers.csv:100:1`, `loans.csv:400:5,5,5` | строк 6, сумма 26; 700 мс и 400 мс |
+| 4 | Автосервис: `work.csv:120:9,1`, `parts.csv:260:4`, `pay.csv:80:6,6` | строк 5, сумма 26; 460 мс и 260 мс |
+| 5 | Кофейня: `day.csv:90:3,7`, `week.csv:310:5`, `month.csv:180:2,8,10` | строк 6, сумма 35; 580 мс и 310 мс |
+| 6 | Поликлиника: `receipts.csv:240:2,4,6`, `visits.csv:60:1`, `plans.csv:300:9` | строк 5, сумма 22; 600 мс и 300 мс |
+| 7 | Университет: `exams.csv:180:5,5`, `scores.csv:220:4,4`, `plans.csv:140:6` | строк 5, сумма 24; 540 мс и 220 мс |
+| 8 | Логистика: `trips.csv:350:8`, `routes.csv:150:2,2`, `fuel.csv:200:3,4` | строк 5, сумма 19; 700 мс и 350 мс |
+| 9 | Банк: `payments.csv:120:7,7,7`, `limits.csv:280:1`, `fees.csv:160:2` | строк 5, сумма 24; 560 мс и 280 мс |
+| 10 | Типография: `orders.csv:210:4,4`, `paper.csv:90:6`, `ink.csv:130:5,5` | строк 5, сумма 24; 430 мс и 210 мс |
+| 11 | Ферма: `milk.csv:300:12`, `feed.csv:120:3,3`, `herd.csv:180:4,4` | строк 5, сумма 26; 600 мс и 300 мс |
+| 12 | Телеком: `calls.csv:160:9,1`, `sms.csv:240:2`, `traffic.csv:80:3,3,3` | строк 6, сумма 21; 480 мс и 240 мс |
+| 13 | Школа: `grades.csv:140:5,4,3`, `classes.csv:260:2`, `parents.csv:100:1,1` | строк 6, сумма 16; 500 мс и 260 мс |
+| 14 | Кинотеатр: `tickets.csv:220:6,6`, `halls.csv:340:1`, `snacks.csv:120:4,4` | строк 5, сумма 21; 680 мс и 340 мс |
+| 15 | ЖКХ: `meters.csv:110:8,2`, `bills.csv:290:5`, `payments.csv:170:7,3` | строк 5, сумма 25; 570 мс и 290 мс |
+
+Приёмочный критерий варианта: программа, запущенная на манифесте своего
+варианта, печатает то же число строк и ту же сумму, а параллельное время
+примерно равно самой долгой задержке набора; команда
+`dotnet test Practice08.slnx --nologo -v q` остаётся зелёной.
+
+
+### Критерии оценки: 3-p8
+
+### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, режим `manifest` печатает разбор манифеста | 10 |
+| `TryParse` отклоняет испорченные строки и узнаёт пометку «ошибка» | 15 |
+| Последовательная загрузка через `await` в цикле и `Stopwatch` | 15 |
+| `Task.WhenAll` даёт тот же итог при меньшем времени | 20 |
+| `Task.WhenAny` возвращает первым самый быстрый отчёт | 10 |
+| Отмена через `CancellationTokenSource` даёт `OperationCanceledException` | 15 |
+| Разница `await` и `.Result` показана на повреждённом отчёте | 5 |
+| Тесты добавлены, `dotnet test` зелёный, не меньше шести тестов | 10 |
+
+
+### Варианты заданий: 4-p9
+
+### Варианты заданий
+
+Вариант задаёт предметную область заказов и набор строк; контракт один: данные
+пишутся через `SaveChanges`, читаются запросом, итог считается как
+«цена умножить на количество».
+
+| № | Предметная область и заказы | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Склад: 10 × 45.50 и 3 × 89.00 | `722.00` |
+| 2 | Аптека: 2 × 310.00 и 1 × 120.00 | `740.00` |
+| 3 | Книги: 4 × 550.00 | `2200.00` |
+| 4 | Кофейня: 3 × 120.50 и 2 × 89.90 | `541.30` |
+| 5 | Канцтовары: 12 × 25.00 и 1 × 199.00 | `499.00` |
+| 6 | Техника: 1 × 12990.00 | `12990.00` |
+| 7 | Продукты: 5 × 79.90 и 2 × 149.00 | `697.50` |
+| 8 | Спорт: 3 × 1490.00 | `4470.00` |
+| 9 | Цветы: 7 × 250.00 | `1750.00` |
+| 10 | Игрушки: 2 × 899.00 и 1 × 349.00 | `2147.00` |
+| 11 | Мебель: 1 × 5990.00 и 2 × 1290.00 | `8570.00` |
+| 12 | Зоотовары: 6 × 89.50 | `537.00` |
+| 13 | Стройматериалы: 8 × 320.00 и 1 × 1050.00 | `3610.00` |
+| 14 | Обувь: 2 × 3490.00 | `6980.00` |
+| 15 | Автотовары: 4 × 1290.00 и 3 × 220.00 | `5820.00` |
+
+Приёмочный критерий варианта: программа печатает число заказов варианта и итог,
+совпадающий со столбцом, база создаётся заново после удаления файла.
+
+
+### Критерии оценки: 4-p9
+
+### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается и запускается | 15 |
+| Модель описана классом с ограничениями в `OnModelCreating` | 20 |
+| База создаётся по модели, заказы записываются и читаются | 25 |
+| Итог по покупателю считается запросом, а не в памяти | 20 |
+| Тесты на `InMemory` покрывают запись, итог и границы | 20 |
+
+
+### Варианты заданий: 4-p10
+
+### Варианты заданий
+
+Контракт во всех вариантах один: та же модель, те же четыре правила схемы и та же
+проверка в коде. Вариант задаёт четыре товара своей предметной области, один из
+которых нарушает правило: повтор артикула, пустое название, артикул длиннее
+12 символов или отрицательная цена. Ожидаемый результат — число товаров в
+каталоге и их цены по возрастанию.
+
+| № | Данные и предметная область | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Канцтовары: SKU-1001 Ручка 45.50, SKU-1002 Тетрадь 89.00, SKU-1003 Калькулятор 1250.00, повтор SKU-1001 Ручка гелевая 65.00 | в каталоге 3, цены 45.50, 89.00, 1250.00 |
+| 2 | Аптека: APT-01 Бинт 32.90, APT-02 Аспирин 156.40, APT-03 Тонометр 2890.00, повтор APT-03 Грелка 410.00 | в каталоге 3, цены 32.90, 156.40, 2890.00 |
+| 3 | Кофейня: KOF-01 Эспрессо 120.00, KOF-02 Капучино 180.50, KOF-03 Зерна 899.00, SKU-04 с пустым названием 250.00 | в каталоге 3, цены 120.00, 180.50, 899.00 |
+| 4 | Автосервис: AVT-01 Фильтр 780.00, AVT-02 Колодки 3400.00, AVT-03 Масло 2750.50, AVT-04 Антифриз с ценой -300.00 | в каталоге 3, цены 780.00, 2750.50, 3400.00 |
+| 5 | Книжный магазин: KN-01 Букварь 520.00, KN-02 Сборник 740.00, KN-03 Атлас 1180.00, артикул KN-0000000004 с ценой 300.00 | в каталоге 3, цены 520.00, 740.00, 1180.00 |
+| 6 | Спорттовары: SP-01 Скакалка 390.00, SP-02 Гантель 620.00, SP-03 Коврик 1450.00, повтор SP-02 Гантель 2 кг 980.00 | в каталоге 3, цены 390.00, 620.00, 1450.00 |
+| 7 | Электроника: EL-01 Кабель 250.00, EL-02 Мышь 1290.00, EL-03 Клавиатура 3490.00, EL-04 с пустым названием 1990.00 | в каталоге 3, цены 250.00, 1290.00, 3490.00 |
+| 8 | Зоомагазин: ZOO-01 Корм 450.00, ZOO-02 Поводок 690.00, ZOO-03 Переноска 2100.00, ZOO-04 Игрушка с ценой -150.00 | в каталоге 3, цены 450.00, 690.00, 2100.00 |
+| 9 | Цветочный: FL-01 Роза 190.00, FL-02 Тюльпан 120.00, FL-03 Букет 2400.00, повтор FL-02 Тюльпан белый 130.00 | в каталоге 3, цены 120.00, 190.00, 2400.00 |
+| 10 | Стройматериалы: STR-01 Грунтовка 560.00, STR-02 Шпаклевка 780.00, STR-03 Краска 3200.00, артикул STR-000000001 с ценой 400.00 | в каталоге 3, цены 560.00, 780.00, 3200.00 |
+| 11 | Билетная касса: TIK-01 Партер 3500.00, TIK-02 Балкон 1800.00, TIK-03 Ложа 7600.00, TIK-04 с пустым названием 2200.00 | в каталоге 3, цены 1800.00, 3500.00, 7600.00 |
+| 12 | Химчистка: HIM-01 Пальто 1200.00, HIM-02 Куртка 900.00, HIM-03 Ковер 2400.00, HIM-04 Плед с ценой -100.00 | в каталоге 3, цены 900.00, 1200.00, 2400.00 |
+| 13 | Прокат велосипедов: VEL-01 Горный 600.00, VEL-02 Городской 450.00, VEL-03 Детский 300.00, повтор VEL-01 Горный 2 650.00 | в каталоге 3, цены 300.00, 450.00, 600.00 |
+| 14 | Доставка продуктов: DOS-01 Молоко 89.90, DOS-02 Хлеб 45.00, DOS-03 Сыр 420.00, артикул DOS-000000001 с ценой 130.00 | в каталоге 3, цены 45.00, 89.90, 420.00 |
+| 15 | Ремонт техники: REM-01 Диагностика 500.00, REM-02 Замена экрана 4500.00, REM-03 Чистка 1500.00, повтор REM-03 Чистка 2 1200.00 | в каталоге 3, цены 500.00, 1500.00, 4500.00 |
+
+Приёмочный критерий варианта: программа, запущенная на данных своего варианта,
+печатает три строки `добавлено`, одну строку `отклонено`, каталог из трёх
+товаров с ценами из столбца «Ожидаемый результат», а `dotnet test` по решению
+остаётся зелёным.
+
+
+### Критерии оценки: 4-p10
+
+### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, программа печатает правила схемы и каталог | 15 |
+| Строка подключения и `DbContextOptions` собраны в `ShopOptions`, контекст получает их в конструкторе | 15 |
+| В `OnModelCreating` заданы обязательность, максимальная длина, два индекса и точность `decimal` | 20 |
+| Журнал SQL включается через `LogTo` и показывает создание схемы | 10 |
+| Каждая операция выполняется в своём контексте | 15 |
+| Ограничения проверены на данных: дубликат артикула и длинное название отклонены | 15 |
+| Тесты конфигурации добавлены, `dotnet test` зелёный | 10 |
+
+
+### Варианты заданий: 4-p11
+
+### Варианты заданий
+
+Контракт во всех вариантах один: адрес `/api/orders` отдаёт список и принимает
+`POST` с полями `number`, `customer`, `amount`; годный заказ получает код 201,
+испорченный — код 400 и объяснение. Меняются предметная область и данные
+заказа. В таблице записано, что должно прийти в ответ на ваш заказ; после
+успешного создания в списке две записи (образец из шага 3 и ваша), после отказа
+— одна.
+
+| № | Данные и предметная область | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Канцтовары: `ORD-2001`, «ООО «Ромашка»», сумма 1850.53 | код 201, в списке две записи, сумма второй `1850.53` |
+| 2 | Аптека: `ORD-2002`, «ИП Сидорова», сумма 640.25 | код 201, две записи, сумма `640.25` |
+| 3 | Кофейня: `ORD-2003`, «Кофейня «Зерно»», сумма 320.47 | код 201, две записи, сумма `320.47` |
+| 4 | Автосервис: `ORD-2004`, «Автодом», сумма 12500.68 | код 201, две записи, сумма `12500.68` |
+| 5 | Книжный магазин: `ORD-2005`, «Читай-город», сумма 799.99 | код 201, две записи, сумма `799.99` |
+| 6 | Спорттовары: `ORD-2006`, «Спортмастер», сумма 4300.15 | код 201, две записи, сумма `4300.15` |
+| 7 | Электроника: `ORD-2007`, «ТехноМир», сумма 59999.42 | код 201, две записи, сумма `59999.42` |
+| 8 | Зоомагазин: `ORD-2008`, «Кот и пёс», сумма 1250.75 | код 201, две записи, сумма `1250.75` |
+| 9 | Такси: `ORD-2009`, поле `customer` пустое, сумма 320.11 | код 400, `{"error":"заказчик не указан"}`, одна запись |
+| 10 | Доставка продуктов: `ORD-2010`, «Самокат», сумма 2349.93 | код 201, две записи, сумма `2349.93` |
+| 11 | Химчистка: `ORD-2011`, «Чистота», сумма 950.64 | код 201, две записи, сумма `950.64` |
+| 12 | Прокат велосипедов: в поле `number` три пробела, «ВелоПрокат», сумма 1100.37 | код 400, `{"error":"номер заказа не указан"}`, одна запись |
+| 13 | Билетная касса: `ORD-2013`, «Театр оперы», сумма 3600.27 | код 201, две записи, сумма `3600.27` |
+| 14 | Ремонт техники: `ORD-2014`, «МастерБыт», сумма 0 | код 400, `{"error":"сумма должна быть больше нуля"}`, одна запись |
+| 15 | Цветочный магазин: `ORD-2015`, «Флора», сумма 2100.38 | код 201, две записи, сумма `2100.38` |
+
+Приёмочный критерий варианта: `curl` с данными вашего варианта возвращает код
+и тело из столбца «Ожидаемый результат», а последующий запрос списка
+показывает ожидаемое число записей. Суммы в вариантах записаны с двумя
+значащими цифрами после запятой, поэтому они совпадают и в ответе на создание,
+и в списке.
+
+
+### Критерии оценки: 4-p11
+
+### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, сервис запускается | 15 |
+| `AddDbContext` регистрирует контекст, таблица создаётся по модели | 15 |
+| `MapGet` отдаёт список из базы с кодом 200 | 15 |
+| `MapPost` создаёт запись и отвечает кодом 201 с телом | 20 |
+| Проверка полей возвращает код 400 и понятное сообщение | 15 |
+| Ответ собран из DTO, служебных полей в нём нет | 10 |
+| Тесты добавлены, `dotnet test` зелёный | 10 |
+
+
+### Варианты заданий: 4-p12
+
+### Варианты заданий
+
+Вариант задаёт каталог и поисковый запрос; контракт один: поиск по части
+названия, сортировка по цене, страницы по `size` записей без пересечений.
+
+| № | Предметная область и данные | Ожидаемый результат для данных варианта |
+|---|---|---|
+| 1 | Канцтовары: 4 товара, поиск «Ручка», страница 1 по 1 | `Ручка синяя` — 45.50 |
+| 2 | Канцтовары: 4 товара, поиск «Ручка», страница 2 по 1 | `Ручка красная` — 52.00 |
+| 3 | Аптека: 5 товаров, страница 1 по 2 | два самых дешёвых товара по возрастанию цены |
+| 4 | Книги: 6 товаров, поиск «Тетрадь» | число найденных равно числу совпадений |
+| 5 | Продукты: 8 товаров, страница 4 по 2 | две последние записи по возрастанию цены |
+| 6 | Техника: 3 товара, страница 1 по 10 | все три товара, порядок по цене |
+| 7 | Спорт: 7 товаров, поиск «Мяч» | все товары с этим словом в названии |
+| 8 | Цветы: 9 товаров, страница 3 по 3 | записи с 7-й по 9-ю по цене |
+| 9 | Мебель: 4 товара, поиск «Стол» | число найденных совпадает с числом совпадений |
+| 10 | Обувь: 5 товаров, страница 1 по 5 | все пять товаров по возрастанию цены |
+| 11 | Игрушки: 10 товаров, страница 2 по 4 | записи с 5-й по 8-ю по цене |
+| 12 | Зоотовары: 6 товаров, поиск «Корм» | число найденных совпадает с числом совпадений |
+| 13 | Стройматериалы: 12 товаров, страница 3 по 5 | записи с 11-й по 12-ю по цене |
+| 14 | Автотовары: 4 товара, поиск «Масло» | число найденных совпадает с числом совпадений |
+| 15 | Кафе: 8 товаров, страница 2 по 3 | записи с 4-й по 6-ю по цене |
+
+Приёмочный критерий варианта: программа печатает число записей на странице, не
+больше заданного `size`; страницы варианта не пересекаются по `Id`; порядок
+соответствует сортировке по цене.
+
+
+### Критерии оценки: 4-p12
+
+### Критерии оценки
+
+| Критерий | Баллы |
+|---|---|
+| Решение собирается, программа запускается | 15 |
+| Поиск по части названия через `Contains` в запросе | 20 |
+| Сортировка по цене с `ThenBy` для равных значений | 20 |
+| Страницы через `Skip` и `Take`, пересечений нет | 25 |
+| Неверные `page` и `size` отклоняются | 20 |
+
+
 ## Промежуточная аттестация
 
 Комплект КОС промежуточной аттестации в этот выпуск не входит: он
@@ -6144,7 +13161,7 @@ ORM ускоряет работу, но не отменяет знания ба�
 <!-- PAGEBREAK -->
 ## Приложение 1. Состав выпуска
 
-Вошло в УМК: 13.
+Вошло в УМК: 23.
 
 - 1-l1 — лекция «Основы C# и .NET, типы данных»
 - 1-l1 — презентация `course/chapter-01/presentation-01.md`
@@ -6157,22 +13174,18 @@ ORM ускоряет работу, но не отменяет знания ба�
 - 2-l3 — презентация `course/chapter-02/presentation-03.md`
 - 2-p3 — практическое занятие «Создание классов и объектов»
 - 2-p4 — практическое занятие «Реализация наследования и виртуальных методов»
-- 3-l4 — лекция «Основы многопоточности и асинхронности»
-- 4-l5 — лекция «Entity Framework Core. ORM для C#»
-
-Не вошло: 8.
-
 - 2-p5 — практическое занятие «Создание интерфейсов и абстрактных классов»
+- 3-l4 — лекция «Основы многопоточности и асинхронности»
+- 3-l4 — презентация `course/chapter-03/presentation-04.md`
 - 3-p6 — практическое занятие «Создание и управление потоками»
 - 3-p7 — практическое занятие «Синхронизация потоков (lock, Monitor, Mutex)»
 - 3-p8 — практическое занятие «Использование Task и async/await»
+- 4-l5 — лекция «Entity Framework Core. ORM для C#»
+- 4-l5 — презентация `course/chapter-04/presentation-05.md`
 - 4-p9 — практическое занятие «Подходы Code First и Database First»
 - 4-p10 — практическое занятие «Конфигурирование базы данных»
 - 4-p11 — практическое занятие «Разработка REST API»
 - 4-p12 — практическое занятие «Сортировка, фильтрация, поиск, пагинация»
-
-Занятия из списка «не вошло» есть в плане и КТП, но материал по ним
-ещё не написан. В УМК они попадут после прохождения ворот этапа 4.
 
 ## Приложение 2. Планируемые результаты
 

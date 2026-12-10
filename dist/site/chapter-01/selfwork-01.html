@@ -32,15 +32,15 @@
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new console <span class="at">-o</span> src/Calc <span class="at">-f</span> net10.0</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Calculator.slnx add src/Calc/Calc.csproj</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Calc</span></code></pre></div>
-<p><strong>Ожидаемый вывод:</strong></p>
-<pre class="text"><code>12 / 4 = 3</code></pre>
-<p><strong>Проверка:</strong> в консоли появилась строка с результатом деления, что означает: проект собирается, запускается и печатает ответ.</p>
+<p><strong>Ожидаемый вывод:</strong> шаблон печатает приветствие.</p>
+<pre class="text"><code>Hello, World!</code></pre>
+<p><strong>Проверка:</strong> в консоли появилась строка <code>Hello, World!</code> — значит, проект собирается и запускается; сам калькулятор вы напишете в шагах 2–4, и тогда эта же команда напечатает ответ для выражения.</p>
 <p><strong>Скриншот:</strong></p>
 <figure>
 <img src="assets/screenshots/1-s1/step-01.png" alt="Фактический прогон: калькулятор считает 12 / 4" />
 <figcaption aria-hidden="true">Фактический прогон: калькулятор считает 12 / 4</figcaption>
 </figure>
-<p>На снимке виден фактический вывод программы эталона для выражения <code>12 / 4</code>.</p>
+<p>На снимке виден фактический вывод уже готовой программы для выражения <code>12 / 4</code>; в шаге 1 вы увидите приветствие шаблона.</p>
 <p><strong>Если пошло не так:</strong> <code>error CS5001: Program does not contain a static 'Main'</code> означает, что файл <code>Program.cs</code> пуст или в проекте нет ни одного файла с точкой входа.</p>
 <h3 id="шаг-2.-разобрать-выражение-на-три-части">Шаг 2. Разобрать выражение на три части</h3>
 <p><strong>Зачем:</strong> ввод приходит строкой, и до вычислений нужно убедиться, что частей ровно три и два из них — числа.</p>
@@ -122,10 +122,10 @@
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/Calc.Tests reference src/Calc</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Calculator.slnx add tests/Calc.Tests/Calc.Tests.csproj</span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Calculator.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
-<p><strong>Ожидаемый вывод:</strong></p>
-<pre class="text"><code>Passed!  - Failed:     0, Passed:    10, Skipped:     0, Total:    10,
-Duration: 122 ms - Calc.Tests.dll (net10.0)</code></pre>
-<p>В консоли итог печатается одной строкой, здесь она перенесена для читаемости.</p>
+<p><strong>Ожидаемый вывод:</strong> число тестов зависит от того, сколько проверок вы напишете; в примере ниже их одна.</p>
+<pre class="text"><code>Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1,
+Duration: 33 ms - Calc.Tests.dll (net10.0)</code></pre>
+<p>В консоли итог печатается одной строкой, здесь она перенесена для читаемости. В эталоне <code>solutions/selfwork-01</code> тестов десять, поэтому там <code>Passed: 10</code>.</p>
 <p><strong>Проверка:</strong> в строке <code>Passed!</code> стоит ноль упавших тестов, а код возврата команды равен 0.</p>
 <p><strong>Скриншот:</strong></p>
 <figure>
@@ -285,7 +285,7 @@ Duration: 122 ms - Calc.Tests.dll (net10.0)</code></pre>
 <ul>
 <li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/selection-statements">Операторы выбора</a></li>
 <li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/iteration-statements">Операторы итерации</a></li>
-<li>Эталон: <code>solutions/selfwork-01/</code> — 10 тестов, <code>dotnet test</code> зелёный.</li>
+<li>Эталон решения есть у преподавателя: <code>solutions/selfwork-01/</code>.</li>
 </ul>
 
 </main>
