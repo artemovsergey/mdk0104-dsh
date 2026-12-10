@@ -103,25 +103,86 @@ dotnet build Practice07.slnx --nologo -v q
 **Зачем:** проверка «хватает ли денег» и уменьшение баланса обязаны идти под
 одним замком, иначе два потока успеют пройти проверку и увести счёт в минус.
 
-**Выполните:** добавьте класс `Account` с `lock (_gate)` в обоих методах и
-программу, которая запускает шесть задач.
+**Выполните:** добавьте класс `Account` целиком и точку входа, которая
+запускает шесть задач.
 
 ```csharp
-public bool TryWithdraw(string name, decimal amount)
+// src/Sync/Account.cs
+public class Account
 {
-    lock (_gate)
-    {
-        if (amount <= 0 || _balance < amount)
-        {
-            _log.Add($"{name}: отказ");
-            return false;
-        }
+    private readonly object _gate = new();
+    private readonly List<string> _log = new();
+    private decimal _balance;
 
-        _balance -= amount;
-        _log.Add($"{name}: списано {amount:0.00}");
-        return true;
+    public Account(decimal balance) => _balance = balance;
+
+    public decimal Balance
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _balance;
+            }
+        }
+    }
+
+    public int LogCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _log.Count;
+            }
+        }
+    }
+
+    public int SuccessCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _log.Count(item => item.Contains("списано"));
+            }
+        }
+    }
+
+    public bool TryWithdraw(string name, decimal amount)
+    {
+        lock (_gate)
+        {
+            if (amount <= 0 || _balance < amount)
+            {
+                _log.Add($"{name}: отказ");
+                return false;
+            }
+
+            _balance -= amount;
+            _log.Add($"{name}: списано {amount:0.00}");
+            return true;
+        }
     }
 }
+```
+
+```csharp
+// src/Sync/Program.cs
+using CashDesk;
+
+var account = new Account(1000m);
+var tasks = new List<Task>();
+for (int i = 0; i < 6; i++)
+{
+    string name = $"касса {i + 1}";
+    tasks.Add(Task.Run(() => account.TryWithdraw(name, 200m)));
+}
+
+await Task.WhenAll(tasks);
+Console.WriteLine($"остаток: {account.Balance:0.00}");
+Console.WriteLine($"операций: {account.LogCount}");
+Console.WriteLine($"списаний: {account.SuccessCount}");
 ```
 
 ```bash
@@ -248,7 +309,7 @@ Duration: 107 ms - Sync.Tests.dll (net10.0)
 | 1 | Столовая: баланс 800, пять списаний по 160 | `0.00`, списаний 5 |
 | 2 | Билетная касса: баланс 1500, шесть по 300 | `0.00`, списаний 5 |
 | 3 | Прокат: баланс 600, четыре по 150 | `0.00`, списаний 4 |
-| 4 | Кофейня: баланс 450, пять по 100 | `0.00`, списаний 4 |
+| 4 | Кофейня: баланс 450, пять по 100 | `50.00`, списаний 4 |
 | 5 | Автомойка: баланс 1200, семь по 200 | `0.00`, списаний 6 |
 | 6 | Аптека: баланс 900, четыре по 300 | `0.00`, списаний 3 |
 | 7 | Такси: баланс 750, пять по 250 | `0.00`, списаний 3 |
@@ -256,14 +317,14 @@ Duration: 107 ms - Sync.Tests.dll (net10.0)
 | 9 | Библиотека: баланс 300, четыре по 100 | `0.00`, списаний 3 |
 | 10 | Химчистка: баланс 640, пять по 160 | `0.00`, списаний 4 |
 | 11 | Интернет-магазин: баланс 1000, пять по 200 | `0.00`, списаний 5 |
-| 12 | Школа: баланс 250, три по 100 | `0.00`, списаний 2 |
+| 12 | Школа: баланс 250, три по 100 | `50.00`, списаний 2 |
 | 13 | Банкомат: баланс 2000, восемь по 250 | `0.00`, списаний 8 |
-| 14 | Кинотеатр: баланс 850, четыре по 250 | `0.00`, списаний 3 |
-| 15 | Автосервис: баланс 3000, девять по 400 | `0.00`, списаний 7 |
+| 14 | Кинотеатр: баланс 850, четыре по 250 | `100.00`, списаний 3 |
+| 15 | Автосервис: баланс 3000, девять по 400 | `200.00`, списаний 7 |
 
-Приёмочный критерий варианта: после всех операций баланс равен `0.00`, число
-успешных списаний совпадает со столбцом, а программа завершается без
-исключений.
+Приёмочный критерий варианта: после всех операций баланс совпадает со столбцом
+(остаток меньше суммы списания остаётся на счёте), число успешных списаний
+совпадает со столбцом, программа завершается без исключений.
 
 ## Критерии оценки
 

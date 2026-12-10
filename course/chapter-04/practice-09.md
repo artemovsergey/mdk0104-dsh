@@ -128,8 +128,11 @@ protected override void OnModelCreating(ModelBuilder model)
 }
 ```
 
-**Ожидаемый вывод:** шаг проверяется схемой, созданной на следующем шаге:
-ограничения попадают в SQL, которым создаётся таблица.
+**Ожидаемый вывод:** шаг проверяется схемой, созданной на следующем шаге.
+Важно понимать предел: в SQLite строка объявляется как `TEXT NOT NULL` без
+длины, потому что `HasMaxLength` там не превращается в ограничение — длина
+проверяется EF Core на клиенте. Для точности `decimal` в SQLite действует та же
+оговорка: тип хранится как `TEXT`, а точность обеспечивает EF Core.
 
 **Проверка:** `HasMaxLength(80)` и `HasPrecision(10, 2)` присутствуют в коде,
 `IsRequired()` стоит у строкового свойства.
@@ -144,9 +147,49 @@ protected override void OnModelCreating(ModelBuilder model)
 **Зачем:** на этом шаге проверяется, что модель действительно превращается в
 таблицу, а не остаётся описанием в коде.
 
-**Выполните:** соберите контекст с файлом SQLite и добавьте три заказа.
+**Выполните:** добавьте класс `OrderBook` с записью и подсчётом, затем соберите
+контекст с файлом SQLite и добавьте три заказа.
 
 ```csharp
+// src/CodeFirst/OrderBook.cs
+public class OrderBook
+{
+    private readonly OrdersContext _context;
+
+    public OrderBook(OrdersContext context) => _context = context;
+
+    public void Add(string customer, string product, int quantity,
+        decimal price)
+    {
+        if (quantity <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(quantity),
+                "Количество должно быть положительным");
+        }
+
+        _context.Orders.Add(new Order
+        {
+            Customer = customer,
+            Product = product,
+            Quantity = quantity,
+            Price = price,
+        });
+        _context.SaveChanges();
+    }
+
+    public decimal TotalFor(string customer)
+    {
+        return _context.Orders
+            .Where(order => order.Customer == customer)
+            .Sum(order => order.Price * order.Quantity);
+    }
+
+    public int Count() => _context.Orders.Count();
+}
+```
+
+```csharp
+// src/CodeFirst/Program.cs
 var options = new DbContextOptionsBuilder<OrdersContext>()
     .UseSqlite("Data Source=orders.db")
     .Options;
@@ -158,6 +201,9 @@ var book = new OrderBook(context);
 book.Add("Иванов", "Ручка", 10, 45.50m);
 book.Add("Иванов", "Тетрадь", 3, 89.00m);
 book.Add("Петров", "Блокнот", 1, 150.00m);
+
+Console.WriteLine($"заказов: {book.Count()}");
+Console.WriteLine($"итог Иванова: {book.TotalFor("Иванов"):0.00}");
 ```
 
 ```bash

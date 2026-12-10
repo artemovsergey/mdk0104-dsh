@@ -128,24 +128,92 @@ private IQueryable<Product> Filter(string? search)
 видно и общее число, и результат поиска.
 
 **Если пошло не так:** если поиск по слову «ручка» со строчной буквы ничего не
-находит, это не ошибка кода: в SQLite сравнение `LIKE` для кириллицы
-чувствительно к регистру, поэтому данные в базе должны совпадать по регистру или
-запрос нужно строить иначе.
+находит, это не ошибка кода: EF Core переводит `Contains` для SQLite в функцию
+`instr`, а она чувствительна к регистру для кириллицы. Значит, регистр в данных и
+в запросе должен совпадать, либо запрос строят иначе.
 
 ### Шаг 4. Сортировать и выдавать страницы
 
 **Зачем:** без сортировки страницы «плавают», и одна и та же запись может
 появиться на двух страницах.
 
-**Выполните:** добавьте метод `Page` с сортировкой и `Skip`/`Take`.
+**Выполните:** добавьте класс `Catalog` целиком и точку входа с данными
+каталога.
 
 ```csharp
-return Filter(search)
-    .OrderBy(product => product.Price)
-    .ThenBy(product => product.Name)
-    .Skip((page - 1) * size)
-    .Take(size)
-    .ToList();
+// src/CatalogQuery/Catalog.cs
+public class Catalog
+{
+    private readonly CatalogContext _context;
+
+    public Catalog(CatalogContext context) => _context = context;
+
+    public int Count(string? search = null) => Filter(search).Count();
+
+    public List<Product> Page(string? search, int page, int size)
+    {
+        if (page < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(page));
+        }
+
+        if (size < 1 || size > 50)
+        {
+            throw new ArgumentOutOfRangeException(nameof(size));
+        }
+
+        return Filter(search)
+            .OrderBy(product => product.Price)
+            .ThenBy(product => product.Name)
+            .Skip((page - 1) * size)
+            .Take(size)
+            .ToList();
+    }
+
+    private IQueryable<Product> Filter(string? search)
+    {
+        IQueryable<Product> query = _context.Products;
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(product => product.Name.Contains(search));
+        }
+
+        return query;
+    }
+}
+```
+
+```csharp
+// src/CatalogQuery/Program.cs
+var options = new DbContextOptionsBuilder<CatalogContext>()
+    .UseSqlite("Data Source=catalog.db")
+    .Options;
+
+using var context = new CatalogContext(options);
+context.Database.EnsureCreated();
+if (!context.Products.Any())
+{
+    context.Products.AddRange(
+        new Product { Name = "Ручка синяя", Price = 45.50m },
+        new Product { Name = "Тетрадь", Price = 89.00m },
+        new Product { Name = "Ручка красная", Price = 52.00m },
+        new Product { Name = "Блокнот", Price = 150.00m });
+    context.SaveChanges();
+}
+
+var catalog = new Catalog(context);
+Console.WriteLine($"всего: {catalog.Count()}");
+Console.WriteLine($"найдено по «Ручка»: {catalog.Count("Ручка")}");
+
+foreach (Product product in catalog.Page("Ручка", 1, 1))
+{
+    Console.WriteLine($"стр. 1: {product.Name} — {product.Price:0.00}");
+}
+
+foreach (Product product in catalog.Page("Ручка", 2, 1))
+{
+    Console.WriteLine($"стр. 2: {product.Name} — {product.Price:0.00}");
+}
 ```
 
 ```bash
@@ -218,8 +286,12 @@ if (size < 1 || size > 50)
 var first = catalog.Page(null, 1, 2).Select(item => item.Id).ToList();
 var second = catalog.Page(null, 2, 2).Select(item => item.Id).ToList();
 
+Assert.Equal(2, first.Count);
 Assert.Empty(first.Intersect(second));
 ```
+
+Оба утверждения важны: первое падает, если `Take` игнорируется, второе — если
+`Skip` игнорируется.
 
 ```bash
 dotnet test Practice12.slnx --nologo -v q
