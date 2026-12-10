@@ -76,11 +76,19 @@ sections:
     outcomes:
     - ПК 1.2
     - ОК 2
-    sources: []
+    sources:
+    - dotnet-sdk-overview
+    - csharp-types
+    - csharp-integral-types
+    - csharp-floating-point
+    - csharp-decimal
+    - csharp-numeric-conversions
+    - csharp-nullable-value-types
+    - csharp-strings
     file: course/chapter-01/lecture-01.md
     presentation: course/chapter-01/presentation-01.md
     slides: ''
-    planned: true
+    planned: false
   - id: 1-p1
     kind: practice
     number: 2
