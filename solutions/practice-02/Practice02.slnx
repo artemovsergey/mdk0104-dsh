@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FlowJournal/FlowJournal.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FlowJournal.Tests/FlowJournal.Tests.csproj" />
+  </Folder>
+</Solution>

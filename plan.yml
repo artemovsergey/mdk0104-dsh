@@ -136,11 +136,15 @@ sections:
     outcomes:
     - ПК 1.2
     - ОК 5
-    sources: []
+    sources:
+    - csharp-selection-statements
+    - csharp-iteration-statements
+    - csharp-generic-collections
+    - csharp-numeric-conversions
     file: course/chapter-01/practice-02.md
     presentation: ''
     slides: ''
-    planned: true
+    planned: false
   - id: 1-s1
     kind: selfstudy
     number: 5
@@ -172,11 +176,15 @@ sections:
     outcomes:
     - ПК 1.2
     - ОК 2
-    sources: []
+    sources:
+    - csharp-object-oriented
+    - csharp-properties
+    - csharp-inheritance
+    - csharp-interfaces
     file: course/chapter-02/lecture-03.md
     presentation: course/chapter-02/presentation-03.md
     slides: ''
-    planned: true
+    planned: false
   - id: 2-p3
     kind: practice
     number: 7

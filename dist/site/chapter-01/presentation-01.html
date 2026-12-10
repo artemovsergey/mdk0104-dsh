@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Презентация к занятию 1-l1</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<section class="slide" id="slide-1">
+<h1 id="основы-c-и-.net-типы-данных">Основы C# и .NET, типы данных</h1>
+<p>МДК 01.04 Системное программирование · занятие 1-l1 · 2 часа</p>
+</section>
+<section class="slide" id="slide-2">
+<h2 id="план-лекции">План лекции</h2>
+<ol type="1">
+<li>От текста программы до запуска</li>
+<li>Переменная: значение и ссылка</li>
+<li>Целые типы и переполнение</li>
+<li>Вещественные числа: <code>double</code> и <code>decimal</code></li>
+<li>Строки и цена склейки</li>
+<li>Преобразования и разбор ввода</li>
+<li><code>null</code> как отдельное состояние</li>
+</ol>
+</section>
+<section class="slide" id="slide-3">
+<h2 id="текст-программы-превращается-в-il-а-не-в-машинный-код">Текст программы превращается в IL, а не в машинный код</h2>
+<ul>
+<li>Компилятор C# выдаёт промежуточный язык IL</li>
+<li>Среда выполнения загружает сборку и проверяет типы</li>
+<li>Ошибка типа видна до запуска, ошибка значения — во время него</li>
+<li><code>dotnet run</code> = сборка плюс запуск</li>
+<li>Версия SDK: 10.0.402</li>
+</ul>
+</section>
+<section class="slide" id="slide-4">
+<h2 id="значимый-тип-копирует-значение-ссылочный-ярлык">Значимый тип копирует значение, ссылочный — ярлык</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> a <span class="op">=</span> <span class="dv">5</span><span class="op">;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> b <span class="op">=</span> a<span class="op">;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> <span class="dv">9</span><span class="op">;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;a = {a}, b = {b}&quot;</span><span class="op">);</span>   <span class="co">// a = 5, b = 9</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span><span class="op">[]</span> first <span class="op">=</span> <span class="op">{</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">3</span> <span class="op">};</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span><span class="op">[]</span> second <span class="op">=</span> first<span class="op">;</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>second<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> <span class="dv">99</span><span class="op">;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>first<span class="op">[</span><span class="dv">0</span><span class="op">]);</span>              <span class="co">// 99</span></span></code></pre></div>
+</section>
+<section class="slide" id="slide-5">
+<h2 id="массив-остаётся-общим-пока-его-не-скопировали-явно">Массив остаётся общим, пока его не скопировали явно</h2>
+<ul>
+<li><code>second = first</code> копирует только ссылку</li>
+<li>Изменение через <code>second</code> видно через <code>first</code></li>
+<li>Независимая копия: <code>(int[])first.Clone()</code></li>
+<li>Та же ловушка с любым классом</li>
+</ul>
+</section>
+<section class="slide" id="slide-6">
+<h2 id="переполнение-int-не-сообщает-о-себе">Переполнение <code>int</code> не сообщает о себе</h2>
+<ul>
+<li><code>int.MaxValue</code> равно 2 147 483 647</li>
+<li><code>max + 1</code> даёт −2 147 483 648</li>
+<li><code>checked</code> включает проверку и бросает <code>OverflowException</code></li>
+<li>Расширять тип нужно до арифметики, а не после</li>
+</ul>
+</section>
+<section class="slide" id="slide-7">
+<h2 id="double-хранит-двоичную-дробь-decimal-десятичную"><code>double</code> хранит двоичную дробь, <code>decimal</code> — десятичную</h2>
+<div class="sourceCode" id="cb2"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="dt">double</span> sum <span class="op">=</span> <span class="fl">0.1</span> <span class="op">+</span> <span class="fl">0.2</span><span class="op">;</span>      <span class="co">// 0.30000000000000004</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="dt">decimal</span> money <span class="op">=</span> <span class="fl">0.1m</span> <span class="op">+</span> <span class="fl">0.2m</span><span class="op">;</span> <span class="co">// 0.3</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>sum <span class="op">==</span> <span class="fl">0.3</span><span class="op">);</span>     <span class="co">// False</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>money <span class="op">==</span> <span class="fl">0.3m</span><span class="op">);</span>  <span class="co">// True</span></span></code></pre></div>
+</section>
+<section class="slide" id="slide-8">
+<h2 id="тип-выбирают-по-задаче-а-не-по-привычке">Тип выбирают по задаче, а не по привычке</h2>
+<ul>
+<li><code>double</code> — измерения, координаты, графика</li>
+<li><code>decimal</code> — цены, налоги, скидки</li>
+<li><code>int</code> — счётчики, количество</li>
+<li><code>long</code> — суммы и расстояния</li>
+<li>Сравнение <code>double</code> на равенство — почти всегда ошибка</li>
+</ul>
+</section>
+<section class="slide" id="slide-9">
+<h2 id="строка-неизменяема-в-цикле-создаёт-новые-объекты">Строка неизменяема: <code>+=</code> в цикле создаёт новые объекты</h2>
+<ul>
+<li>Каждая операция со строкой возвращает новую строку</li>
+<li><code>StringBuilder</code> хранит изменяемый буфер</li>
+<li><code>ReferenceEquals</code> сравнивает ссылки, <code>==</code> — содержимое</li>
+<li>Литералы интернируются, строки из данных — нет</li>
+</ul>
+</section>
+<section class="slide" id="slide-10">
+<h2 id="разбор-ввода-tryparse-вместо-parse">Разбор ввода: <code>TryParse</code> вместо <code>Parse</code></h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> input <span class="op">=</span> <span class="st">&quot;7,5&quot;</span><span class="op">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> ok <span class="op">=</span> <span class="dt">int</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>input<span class="op">,</span> <span class="kw">out</span> <span class="dt">int</span> value<span class="op">);</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;{ok}, {value}&quot;</span><span class="op">);</span>   <span class="co">// False, 0</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> bad <span class="op">=</span> <span class="dt">int</span><span class="op">.</span><span class="fu">Parse</span><span class="op">(</span>input<span class="op">);</span>            <span class="co">// FormatException</span></span></code></pre></div>
+</section>
+<section class="slide" id="slide-11">
+<h2 id="три-группы-преобразований">Три группы преобразований</h2>
+<ul>
+<li>Неявное: <code>int</code> в <code>long</code>, данные не теряются</li>
+<li>Явное: <code>(int)3.99</code> даёт 3, часть данных теряется</li>
+<li>Разбор строки: <code>Parse</code> бросает, <code>TryParse</code> возвращает <code>bool</code></li>
+</ul>
+</section>
+<section class="slide" id="slide-12">
+<h2 id="null-отдельное-состояние-которое-обрабатывают-заранее"><code>null</code> — отдельное состояние, которое обрабатывают заранее</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span><span class="op">?</span> boxed <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>boxed <span class="op">??</span> <span class="op">-</span><span class="dv">1</span><span class="op">);</span>          <span class="co">// -1</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span><span class="op">?</span> name <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>name<span class="op">?.</span><span class="fu">Length</span> <span class="op">??</span> <span class="dv">0</span><span class="op">);</span>    <span class="co">// 0</span></span></code></pre></div>
+</section>
+<section class="slide" id="slide-13">
+<h2 id="резюме">Резюме</h2>
+<ul>
+<li>Сборка ловит типы, запуск — значения</li>
+<li>Значимые типы копируются, ссылочные делят объект</li>
+<li><code>checked</code> превращает тихое переполнение в исключение</li>
+<li>Деньги — <code>decimal</code>, измерения — <code>double</code></li>
+<li><code>StringBuilder</code> для сборки текста, <code>TryParse</code> для ввода</li>
+<li><code>?.</code> и <code>??</code> заменяют проверку на <code>null</code></li>
+</ul>
+</section>
+<section class="slide" id="slide-14">
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Что такое IL и зачем он нужен?</li>
+<li>Почему массив меняется через вторую переменную?</li>
+<li>Что делает <code>checked</code> и когда он нужен?</li>
+<li>Почему <code>0.1 + 0.2 != 0.3</code> в <code>double</code>?</li>
+<li>Чем <code>TryParse</code> безопаснее <code>Parse</code>?</li>
+<li>Что вернёт <code>name?.Length</code> при <code>name = null</code>?</li>
+</ol>
+</section>
+<section class="slide" id="slide-15">
+<h2 id="следующее-занятие-и-материалы">Следующее занятие и материалы</h2>
+<ul>
+<li>Практика 1: типы данных и преобразования</li>
+<li>Ссылки на документацию в конспекте лекции</li>
+<li>Вопросы по типам — до практики</li>
+</ul>
+</section>
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>

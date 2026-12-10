@@ -131,3 +131,35 @@ sources:
   checked: '2026-12-10'
   used_in:
   - course/chapter-01/lecture-02.md
+- key: csharp-object-oriented
+  title: Объектно-ориентированное программирование в C#
+  url: https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/object-oriented/
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-02/lecture-03.md
+- key: csharp-properties
+  title: Свойства в C#
+  url: https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/classes-and-structs/properties
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-02/lecture-03.md
+- key: csharp-inheritance
+  title: Наследование в C#
+  url: https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/object-oriented/inheritance
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-02/lecture-03.md
+- key: csharp-interfaces
+  title: Интерфейсы в C#
+  url: https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/types/interfaces
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-02/lecture-03.md
