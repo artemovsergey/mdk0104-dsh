@@ -74,22 +74,49 @@ dotnet sln Practice12.slnx add src/CatalogQuery/CatalogQuery.csproj
 
 **Зачем:** без контекста запросы не к чему применять, а без модели нет таблицы.
 
-**Выполните:** добавьте класс `Product` с `Id`, `Name`, `Price` и контекст
-`CatalogContext` с `DbSet<Product>`.
+**Выполните:** добавьте два файла — модель и контекст.
 
 ```csharp
-protected override void OnModelCreating(ModelBuilder model)
+// src/CatalogQuery/Product.cs
+namespace CatalogQuery;
+
+public class Product
 {
-    model.Entity<Product>()
-        .Property(product => product.Price)
-        .HasPrecision(10, 2);
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public decimal Price { get; set; }
+}
+```
+
+```csharp
+// src/CatalogQuery/CatalogContext.cs
+using Microsoft.EntityFrameworkCore;
+
+namespace CatalogQuery;
+
+public class CatalogContext : DbContext
+{
+    public CatalogContext(DbContextOptions<CatalogContext> options)
+        : base(options) { }
+
+    public DbSet<Product> Products => Set<Product>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        model.Entity<Product>()
+            .Property(product => product.Price)
+            .HasPrecision(10, 2);
+    }
 }
 ```
 
 **Ожидаемый вывод:** шаг проверяется на следующем шаге: база создаётся, данные
 читаются.
 
-**Проверка:** у контекста есть `DbSet<Product> Products`, у цены задана точность.
+**Проверка:** у контекста есть `DbSet<Product> Products`, у цены задана точность,
+оба файла лежат в каталоге `src/CatalogQuery`.
 
 **Скриншот:** `assets/screenshots/4-p12/step-01.png` — фактический прогон, где
 каталог уже читает товары из базы.
@@ -107,6 +134,8 @@ configured` значит, что в `DbContextOptions` не указан про�
 
 ```csharp
 // src/CatalogQuery/Catalog.cs
+using System.Linq;
+
 namespace CatalogQuery;
 
 public class Catalog
@@ -116,30 +145,29 @@ public class Catalog
     public Catalog(CatalogContext context) => _context = context;
 
     private IQueryable<Product> Filter(string? search)
-{
-    IQueryable<Product> query = _context.Products;
-    if (!string.IsNullOrWhiteSpace(search))
     {
-        query = query.Where(product => product.Name.Contains(search));
-    }
+        IQueryable<Product> query = _context.Products;
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(product => product.Name.Contains(search));
+        }
 
-    return query;
+        return query;
+    }
 }
 ```
 
-**Ожидаемый вывод:** при запуске программа печатает `всего: 4` и
-`найдено по «Ручка»: 2`.
+**Ожидаемый вывод:** файл собирается; вывод программы появится в шаге 4, когда
+будет готова точка входа — здесь проверяется только компиляция.
 
-**Проверка:** поиск возвращает две строки из четырёх, при пустом запросе —
-все четыре; регистр учитывается, об этом ниже.
+**Проверка:** `dotnet build src/CatalogQuery` завершается без ошибок
+(`Build succeeded`), в классе есть поле `_context` и метод `Filter`.
 
 **Скриншот:** `assets/screenshots/4-p12/step-01.png` — фактический прогон, где
-видно и общее число, и результат поиска.
+поиск уже работает.
 
-**Если пошло не так:** если поиск по слову «ручка» со строчной буквы ничего не
-находит, это не ошибка кода: EF Core переводит `Contains` для SQLite в функцию
-`instr`, а она чувствительна к регистру для кириллицы. Значит, регистр в данных и
-в запросе должен совпадать, либо запрос строят иначе.
+**Если пошло не так:** `CS0246: The type or namespace name 'IQueryable'` означает,
+что не подключена директива `using System.Linq;`.
 
 ### Шаг 4. Сортировать и выдавать страницы
 
