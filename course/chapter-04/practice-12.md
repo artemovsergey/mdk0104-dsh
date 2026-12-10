@@ -102,11 +102,20 @@ configured` значит, что в `DbContextOptions` не указан про�
 **Зачем:** пользователь ищет по слову, а не по точному названию, поэтому фильтр
 строится на `Contains`.
 
-**Выполните:** добавьте в класс `Catalog` метод `Filter`, который применяет
+**Выполните:** создайте класс `Catalog` с методом `Filter`, который применяет
 `Where` только при непустом запросе.
 
 ```csharp
-private IQueryable<Product> Filter(string? search)
+// src/CatalogQuery/Catalog.cs
+namespace CatalogQuery;
+
+public class Catalog
+{
+    private readonly CatalogContext _context;
+
+    public Catalog(CatalogContext context) => _context = context;
+
+    private IQueryable<Product> Filter(string? search)
 {
     IQueryable<Product> query = _context.Products;
     if (!string.IsNullOrWhiteSpace(search))
@@ -137,11 +146,14 @@ private IQueryable<Product> Filter(string? search)
 **Зачем:** без сортировки страницы «плавают», и одна и та же запись может
 появиться на двух страницах.
 
-**Выполните:** добавьте класс `Catalog` целиком и точку входа с данными
-каталога.
+**Выполните:** дополните класс `Catalog` методами `Count` и `Page` и добавьте
+точку входа с данными каталога. В `Catalog` из шага 3 остаётся поле `_context` и
+метод `Filter`; ниже они показаны целиком, чтобы файл собирался как есть.
 
 ```csharp
 // src/CatalogQuery/Catalog.cs
+namespace CatalogQuery;
+
 public class Catalog
 {
     private readonly CatalogContext _context;
@@ -185,6 +197,9 @@ public class Catalog
 
 ```csharp
 // src/CatalogQuery/Program.cs
+using CatalogQuery;
+using Microsoft.EntityFrameworkCore;
+
 var options = new DbContextOptionsBuilder<CatalogContext>()
     .UseSqlite("Data Source=catalog.db")
     .Options;
@@ -247,7 +262,8 @@ dotnet run --project src/CatalogQuery
 **Зачем:** `page = 0` даёт отрицательный `Skip`, а `Skip` с отрицательным
 значением — исключение платформы, которое трудно объяснить пользователю.
 
-**Выполните:** добавьте проверки в начало метода `Page`.
+**Выполните:** проверки уже стоят в методе `Page` из шага 4 — перечитайте их и
+убедитесь, что они идут до `Skip`:
 
 ```csharp
 if (page < 1)
@@ -282,12 +298,54 @@ if (size < 1 || size > 50)
 **Выполните:** создайте проект тестов с провайдером `InMemory` и добавьте
 проверки страниц.
 
-```csharp
-var first = catalog.Page(null, 1, 2).Select(item => item.Id).ToList();
-var second = catalog.Page(null, 2, 2).Select(item => item.Id).ToList();
+```bash
+dotnet new xunit -o tests/CatalogQuery.Tests -f net10.0
+rm tests/CatalogQuery.Tests/UnitTest1.cs
+dotnet add tests/CatalogQuery.Tests package \
+    Microsoft.EntityFrameworkCore.InMemory --version 10.0.0
+dotnet add tests/CatalogQuery.Tests reference src/CatalogQuery
+dotnet sln Practice12.slnx add \
+    tests/CatalogQuery.Tests/CatalogQuery.Tests.csproj
+```
 
-Assert.Equal(2, first.Count);
-Assert.Empty(first.Intersect(second));
+```csharp
+// tests/CatalogQuery.Tests/CatalogTests.cs
+using CatalogQuery;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace CatalogQuery.Tests;
+
+public class CatalogTests
+{
+    private static CatalogContext NewContext()
+    {
+        var options = new DbContextOptionsBuilder<CatalogContext>()
+            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+            .Options;
+        var context = new CatalogContext(options);
+        context.Products.AddRange(
+            new Product { Name = "Ручка синяя", Price = 45.50m },
+            new Product { Name = "Ручка красная", Price = 52.00m },
+            new Product { Name = "Тетрадь", Price = 89.00m },
+            new Product { Name = "Блокнот", Price = 150.00m });
+        context.SaveChanges();
+        return context;
+    }
+
+    [Fact]
+    public void Pages_do_not_intersect()
+    {
+        using CatalogContext context = NewContext();
+        var catalog = new Catalog(context);
+
+        var first = catalog.Page(null, 1, 2).Select(item => item.Id).ToList();
+        var second = catalog.Page(null, 2, 2).Select(item => item.Id).ToList();
+
+        Assert.Equal(2, first.Count);
+        Assert.Empty(first.Intersect(second));
+    }
+}
 ```
 
 Оба утверждения важны: первое падает, если `Take` игнорируется, второе — если
