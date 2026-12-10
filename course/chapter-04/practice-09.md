@@ -126,11 +126,8 @@ public class OrdersContext : DbContext
         : base(options) { }
 
     public DbSet<Order> Orders => Set<Order>();
-}
 
-```csharp
-// продолжение класса OrdersContext
-protected override void OnModelCreating(ModelBuilder model)
+    protected override void OnModelCreating(ModelBuilder model)
 {
     model.Entity<Order>()
         .Property(order => order.Customer)
