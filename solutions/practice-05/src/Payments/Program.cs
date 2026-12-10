@@ -28,9 +28,8 @@ while (true)
 }
 
 decimal sum = ledger.Sum(item => item.Amount());
-decimal withFee = ledger.OfType<Payment>().Sum(item => item.Total());
-decimal debts = ledger.OfType<Debt>().Sum(item => item.Amount());
+decimal fees = ledger.OfType<Payment>().Sum(payment => payment.Fee());
 Console.WriteLine($"записей: {ledger.Count}, отклонено: {rejected}");
 Console.WriteLine($"сумма записей: {sum:0.00}");
-Console.WriteLine($"платежи с комиссией: {withFee:0.00}");
-Console.WriteLine($"долги: {debts:0.00}");
+Console.WriteLine($"комиссии: {fees:0.00}");
+Console.WriteLine($"к оплате: {sum + fees:0.00}");

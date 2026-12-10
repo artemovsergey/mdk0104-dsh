@@ -233,11 +233,15 @@ sections:
     outcomes:
     - ПК 1.2
     - ОК 5
-    sources: []
+    sources:
+    - csharp-interfaces
+    - csharp-object-oriented
+    - csharp-inheritance
+    - csharp-properties
     file: course/chapter-02/practice-05.md
     presentation: ''
     slides: ''
-    planned: true
+    planned: false
 - number: 3
   title: Многопоточность и асинхронность
   goal: ''

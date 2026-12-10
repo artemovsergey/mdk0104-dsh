@@ -14,3 +14,5 @@ node_modules/
 presentations/*/dist/
 presentations/*/course.pdf
 docs/pipeline-run.json
+.shot-tmp/
+.tmp/
