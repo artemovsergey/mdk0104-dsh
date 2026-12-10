@@ -273,38 +273,69 @@
 <span id="cb11-42"><a href="#cb11-42" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">350</span>m<span class="op">,</span> from<span class="op">.</span><span class="fu">Balance</span><span class="op">);</span></span>
 <span id="cb11-43"><a href="#cb11-43" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">150</span>m<span class="op">,</span> to<span class="op">.</span><span class="fu">Balance</span><span class="op">);</span></span>
 <span id="cb11-44"><a href="#cb11-44" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
-<p>Остальные четыре проверки добавьте по образцу — вместе с тремя выше их восемь:</p>
-<div class="sourceCode" id="cb12"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="op">[</span>Fact<span class="op">]</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">void</span> <span class="fu">Withdrawal_above_balance_is_refused</span><span class="op">()</span></span>
+<p><strong>Чем заменить <code>lock</code>.</strong> <code>lock</code> — это сокращение для <code>Monitor</code>: компилятор разворачивает его в пару <code>Monitor.Enter(_gate)</code> и <code>Monitor.Exit(_gate)</code> в <code>try</code>/<code>finally</code>. Запись через <code>Monitor</code> нужна, когда замок берут не на весь блок, а на часть работы или с тайм-аутом:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> taken <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">var</span> account <span class="op">=</span> <span class="kw">new</span> <span class="fu">Account</span><span class="op">(</span><span class="dv">100</span>m<span class="op">);</span></span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>account<span class="op">.</span><span class="fu">TryWithdraw</span><span class="op">(</span><span class="st">&quot;касса&quot;</span><span class="op">,</span> <span class="dv">200</span>m<span class="op">));</span></span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">100</span>m<span class="op">,</span> account<span class="op">.</span><span class="fu">Balance</span><span class="op">);</span></span>
-<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
-<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="op">[</span>Fact<span class="op">]</span></span>
-<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">void</span> <span class="fu">Transfer_above_balance_throws</span><span class="op">()</span></span>
-<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">var</span> from <span class="op">=</span> <span class="kw">new</span> <span class="fu">Account</span><span class="op">(</span><span class="dv">100</span>m<span class="op">);</span></span>
-<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">var</span> to <span class="op">=</span> <span class="kw">new</span> <span class="fu">Account</span><span class="op">(</span><span class="dv">0</span>m<span class="op">);</span></span>
-<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>InvalidOperationException<span class="op">&gt;(</span></span>
-<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>        <span class="op">()</span> <span class="op">=&gt;</span> from<span class="op">.</span><span class="fu">TransferTo</span><span class="op">(</span>to<span class="op">,</span> <span class="st">&quot;перевод&quot;</span><span class="op">,</span> <span class="dv">500</span>m<span class="op">));</span></span>
-<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
-<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a><span class="op">[</span>Theory<span class="op">]</span></span>
-<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a><span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">0</span><span class="op">)]</span></span>
-<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a><span class="op">[</span><span class="fu">InlineData</span><span class="op">(-</span><span class="dv">50</span><span class="op">)]</span></span>
-<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">void</span> <span class="fu">Non_positive_amount_is_refused</span><span class="op">(</span><span class="dt">decimal</span> amount<span class="op">)</span></span>
-<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>    <span class="dt">var</span> account <span class="op">=</span> <span class="kw">new</span> <span class="fu">Account</span><span class="op">(</span><span class="dv">100</span>m<span class="op">);</span></span>
-<span id="cb12-26"><a href="#cb12-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-27"><a href="#cb12-27" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>account<span class="op">.</span><span class="fu">TryWithdraw</span><span class="op">(</span><span class="st">&quot;касса&quot;</span><span class="op">,</span> amount<span class="op">));</span></span>
-<span id="cb12-28"><a href="#cb12-28" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">100</span>m<span class="op">,</span> account<span class="op">.</span><span class="fu">Balance</span><span class="op">);</span></span>
-<span id="cb12-29"><a href="#cb12-29" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    Monitor<span class="op">.</span><span class="fu">TryEnter</span><span class="op">(</span>_gate<span class="op">,</span> TimeSpan<span class="op">.</span><span class="fu">FromMilliseconds</span><span class="op">(</span><span class="dv">200</span><span class="op">),</span> <span class="kw">ref</span> taken<span class="op">);</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(!</span>taken<span class="op">)</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>        _log<span class="op">.</span><span class="fu">Add</span><span class="op">(</span><span class="st">&quot;замок занят, операция отложена&quot;</span><span class="op">);</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> <span class="fu">TryWithdrawCore</span><span class="op">(</span>name<span class="op">,</span> amount<span class="op">);</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a><span class="kw">finally</span></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>taken<span class="op">)</span></span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>        Monitor<span class="op">.</span><span class="fu">Exit</span><span class="op">(</span>_gate<span class="op">);</span></span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><code>Mutex</code> нужен по другому поводу: он работает между процессами, а не только между потоками. Внутри одной программы он избыточен и медленнее <code>lock</code> в разы. Используйте его, когда два экземпляра программы делят один файл или устройство:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> <span class="dt">var</span> mutex <span class="op">=</span> <span class="kw">new</span> <span class="fu">Mutex</span><span class="op">(</span><span class="kw">false</span><span class="op">,</span> <span class="st">&quot;cash-desk-file&quot;</span><span class="op">);</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>mutex<span class="op">.</span><span class="fu">WaitOne</span><span class="op">();</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    File<span class="op">.</span><span class="fu">AppendAllText</span><span class="op">(</span><span class="st">&quot;ledger.txt&quot;</span><span class="op">,</span> <span class="st">&quot;операция&quot;</span> <span class="op">+</span> Environment<span class="op">.</span><span class="fu">NewLine</span><span class="op">);</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="kw">finally</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    mutex<span class="op">.</span><span class="fu">ReleaseMutex</span><span class="op">();</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Остальные четыре проверки добавьте по образцу — вместе с тремя выше их восемь:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">void</span> <span class="fu">Withdrawal_above_balance_is_refused</span><span class="op">()</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">var</span> account <span class="op">=</span> <span class="kw">new</span> <span class="fu">Account</span><span class="op">(</span><span class="dv">100</span>m<span class="op">);</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>account<span class="op">.</span><span class="fu">TryWithdraw</span><span class="op">(</span><span class="st">&quot;касса&quot;</span><span class="op">,</span> <span class="dv">200</span>m<span class="op">));</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">100</span>m<span class="op">,</span> account<span class="op">.</span><span class="fu">Balance</span><span class="op">);</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a><span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">void</span> <span class="fu">Transfer_above_balance_throws</span><span class="op">()</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">var</span> from <span class="op">=</span> <span class="kw">new</span> <span class="fu">Account</span><span class="op">(</span><span class="dv">100</span>m<span class="op">);</span></span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">var</span> to <span class="op">=</span> <span class="kw">new</span> <span class="fu">Account</span><span class="op">(</span><span class="dv">0</span>m<span class="op">);</span></span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>InvalidOperationException<span class="op">&gt;(</span></span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>        <span class="op">()</span> <span class="op">=&gt;</span> from<span class="op">.</span><span class="fu">TransferTo</span><span class="op">(</span>to<span class="op">,</span> <span class="st">&quot;перевод&quot;</span><span class="op">,</span> <span class="dv">500</span>m<span class="op">));</span></span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a><span class="op">[</span>Theory<span class="op">]</span></span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a><span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">0</span><span class="op">)]</span></span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a><span class="op">[</span><span class="fu">InlineData</span><span class="op">(-</span><span class="dv">50</span><span class="op">)]</span></span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">void</span> <span class="fu">Non_positive_amount_is_refused</span><span class="op">(</span><span class="dt">decimal</span> amount<span class="op">)</span></span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>    <span class="dt">var</span> account <span class="op">=</span> <span class="kw">new</span> <span class="fu">Account</span><span class="op">(</span><span class="dv">100</span>m<span class="op">);</span></span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>account<span class="op">.</span><span class="fu">TryWithdraw</span><span class="op">(</span><span class="st">&quot;касса&quot;</span><span class="op">,</span> amount<span class="op">));</span></span>
+<span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">100</span>m<span class="op">,</span> account<span class="op">.</span><span class="fu">Balance</span><span class="op">);</span></span>
+<span id="cb14-29"><a href="#cb14-29" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <p>Две проверки из <code>Theory</code> считаются двумя тестами, поэтому итог — восемь.</p>
-<div class="sourceCode" id="cb13"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Practice07.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Practice07.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
 <p><strong>Ожидаемый вывод:</strong></p>
 <pre class="text"><code>Passed!  - Failed:     0, Passed:     8, Skipped:     0, Total:     8,
 Duration: 107 ms - Sync.Tests.dll (net10.0)</code></pre>

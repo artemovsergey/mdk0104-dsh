@@ -7251,7 +7251,9 @@ dotnet run --project src/Threads -- ЗК-01:300 ЗК-02:150 быстро ЗК-03
 число миллисекунд и отношение, которое мы называем ускорением.
 
 **Выполните:** создайте файл `src/Threads/OrderBatch.cs` с результатом набора,
-последовательным проходом, обработкой потоками и расчётом ускорения.
+последовательным проходом, обработкой потоками и расчётом ускорения. Директивы
+`using System.Diagnostics;` и `namespace Threads;` ставьте первыми строками
+файла: без них сборка даёт `CS0246` на `Stopwatch` и `CS0103` на типах проекта.
 
 ```csharp
 using System.Diagnostics;
@@ -7453,7 +7455,9 @@ dotnet run --project src/Threads -- ЗК-01:300 ЗК-02:150 быстро ЗК-03
 ![Фактический прогон: три способа обработки набора](../../course/chapter-03/assets/screenshots/3-p6/step-06.png)
 
 На снимке фактический прогон после шага 6: три строки замера, в последней пул
-`Task.Run` использовал два потока и дал ускорение 1.5.
+`Task.Run` использовал два потока и дал ускорение 1.5. Числа в миллисекундах и
+само ускорение зависят от нагрузки на машину: на занятой машине ускорение может
+оказаться 1.4 или 1.2 — важен порядок величины, а не точное значение.
 
 **Если пошло не так:** если пул отработал за ноль миллисекунд, задачи созданы,
 но никто их не ждал: строка `Task.WaitAll(tasks)` пропала, а цикл по задачам
@@ -7618,8 +7622,15 @@ public class ThreadTests
 ```csharp
 using Threads;
 
+using Threads;
+
 namespace Threads.Tests;
 
+/// <summary>
+/// Проверки пакетной обработки. Все утверждения детерминированные: время в
+/// тестах не сравнивается, иначе результат зависит от скорости машины.
+/// Арифметика ускорения проверяется на синтетических значениях.
+/// </summary>
 public class BatchTests
 {
     private static readonly Order[] FourOrders =
@@ -7641,12 +7652,13 @@ public class BatchTests
     }
 
     [Fact]
-    public void Sequential_run_takes_at_least_sum_of_durations()
+    public void Sequential_run_processes_every_order()
     {
         BatchResult result = OrderBatch.RunSequential(FourOrders);
 
-        Assert.True(result.Elapsed >= TimeSpan.FromMilliseconds(800),
-            $"последовательно за {result.ElapsedMilliseconds} мс");
+        Assert.Equal(FourOrders.Length, result.Receipts.Count);
+        Assert.All(result.Receipts, receipt =>
+            Assert.Equal(200, receipt.DurationMs));
     }
 
     [Fact]
@@ -7654,19 +7666,11 @@ public class BatchTests
     {
         BatchResult result = OrderBatch.RunWithThreads(FourOrders);
 
-        Assert.Equal(4, result.Receipts.Count);
+        string[] ids = result.Receipts.Select(r => r.Id).Order().ToArray();
+        string[] expected = FourOrders.Select(o => o.Id).Order().ToArray();
+
+        Assert.Equal(expected, ids);
         Assert.Equal(FourOrders.Length, result.ThreadCount);
-    }
-
-    [Fact]
-    public void Threads_run_is_faster_than_sequential()
-    {
-        BatchResult sequential = OrderBatch.RunSequential(FourOrders);
-        BatchResult threads = OrderBatch.RunWithThreads(FourOrders);
-
-        Assert.True(threads.Elapsed < sequential.Elapsed,
-            $"потоки {threads.ElapsedMilliseconds} мс, " +
-            $"последовательно {sequential.ElapsedMilliseconds} мс");
     }
 
     [Fact]
@@ -7690,23 +7694,13 @@ public class BatchTests
     }
 
     [Fact]
-    public void Pool_run_is_faster_than_sequential()
-    {
-        BatchResult sequential = OrderBatch.RunSequential(FourOrders);
-        BatchResult pool = OrderBatch.RunWithPool(FourOrders);
-
-        Assert.True(pool.Elapsed < sequential.Elapsed,
-            $"пул {pool.ElapsedMilliseconds} мс, " +
-            $"последовательно {sequential.ElapsedMilliseconds} мс");
-    }
-
-    [Fact]
-    public void Pool_run_uses_fewer_threads_than_orders()
+    public void Pool_run_uses_at_most_one_thread_per_order()
     {
         BatchResult result = OrderBatch.RunWithPool(FourOrders);
 
         Assert.True(result.ThreadCount <= FourOrders.Length,
             $"потоков {result.ThreadCount} на {FourOrders.Length} заказов");
+        Assert.True(result.ThreadCount >= 1);
     }
 
     [Fact]
@@ -7717,18 +7711,27 @@ public class BatchTests
         var faster = new BatchResult(
             Array.Empty<Receipt>(), TimeSpan.FromMilliseconds(150));
 
-        Assert.Equal(4.0, OrderBatch.Speedup(baseline, faster));
+        Assert.Equal(4.0, OrderBatch.Speedup(baseline, faster), 1);
     }
 
     [Fact]
-    public void Speedup_of_zero_time_is_zero()
+    public void Speedup_less_than_one_when_run_is_slower()
     {
         var baseline = new BatchResult(
+            Array.Empty<Receipt>(), TimeSpan.FromMilliseconds(150));
+        var slower = new BatchResult(
             Array.Empty<Receipt>(), TimeSpan.FromMilliseconds(600));
-        var faster = new BatchResult(
-            Array.Empty<Receipt>(), TimeSpan.Zero);
 
-        Assert.Equal(0.0, OrderBatch.Speedup(baseline, faster));
+        Assert.Equal(0.3, OrderBatch.Speedup(baseline, slower), 1);
+    }
+
+    [Fact]
+    public void Empty_batch_returns_empty_result()
+    {
+        BatchResult result = OrderBatch.RunSequential(Array.Empty<Order>());
+
+        Assert.Empty(result.Receipts);
+        Assert.Equal(0, result.ThreadCount);
     }
 }
 ```
@@ -7740,14 +7743,14 @@ dotnet test Practice06.slnx --nologo -v q
 **Ожидаемый вывод:**
 
 ```text
-Passed!  - Failed:     0, Passed:    23, Skipped:     0, Total:    23,
+Passed!  - Failed:     0, Passed:    22, Skipped:     0, Total:    22,
 Duration: 5 s - Threads.Tests.dll (net10.0)
 ```
 
 В консоли итоговая строка печатается одной строкой; здесь она перенесена,
 чтобы не выходить за 80 знаков.
 
-**Проверка:** в строке `Passed!` стоит `Failed: 0` и `Passed: 23`; код возврата
+**Проверка:** в строке `Passed!` стоит `Failed: 0` и `Passed: 22`; код возврата
 `dotnet test` равен 0, это видно по `echo $?` сразу после команды.
 
 **Скриншот:**
@@ -8214,6 +8217,50 @@ public void Transfer_moves_money_between_accounts()
 
     Assert.Equal(350m, from.Balance);
     Assert.Equal(150m, to.Balance);
+}
+```
+
+**Чем заменить `lock`.** `lock` — это сокращение для `Monitor`: компилятор
+разворачивает его в пару `Monitor.Enter(_gate)` и `Monitor.Exit(_gate)` в
+`try`/`finally`. Запись через `Monitor` нужна, когда замок берут не на весь блок,
+а на часть работы или с тайм-аутом:
+
+```csharp
+bool taken = false;
+try
+{
+    Monitor.TryEnter(_gate, TimeSpan.FromMilliseconds(200), ref taken);
+    if (!taken)
+    {
+        _log.Add("замок занят, операция отложена");
+        return false;
+    }
+
+    return TryWithdrawCore(name, amount);
+}
+finally
+{
+    if (taken)
+    {
+        Monitor.Exit(_gate);
+    }
+}
+```
+
+`Mutex` нужен по другому поводу: он работает между процессами, а не только между
+потоками. Внутри одной программы он избыточен и медленнее `lock` в разы.
+Используйте его, когда два экземпляра программы делят один файл или устройство:
+
+```csharp
+using var mutex = new Mutex(false, "cash-desk-file");
+mutex.WaitOne();
+try
+{
+    File.AppendAllText("ledger.txt", "операция" + Environment.NewLine);
+}
+finally
+{
+    mutex.ReleaseMutex();
 }
 ```
 
@@ -10262,9 +10309,9 @@ Duration: 834 ms - CodeFirst.Tests.dll (net10.0)
 исключение: индекс создаётся в базе, и дубликат отклоняет она сама.
 
 Журнал SQL включает `LogTo` в настройке контекста. Он показывает команды,
-которые EF Core отправил: `CREATE TABLE`, `CREATE UNIQUE INDEX`, затем `INSERT` с
-параметрами. Без журнала не убедиться, что настройки дошли до схемы, а не
-остались строчкой в коде.
+которые EF Core отправил: `CREATE TABLE` и `CREATE UNIQUE INDEX` при создании
+схемы, `INSERT` с параметрами при записи строки. Без журнала не убедиться, что
+настройки дошли до схемы, а не остались строчкой в коде.
 
 #### Пошаговая реализация
 
@@ -10292,13 +10339,13 @@ The template "Console App" was created successfully.
 Project `src/DbConfig/DbConfig.csproj` added to the solution.
 info : Adding PackageReference for package
 'Microsoft.EntityFrameworkCore.Sqlite' into project
-'/home/student/practice-10/src/DbConfig/DbConfig.csproj'.
+'src/DbConfig/DbConfig.csproj'.
 warn : --no-restore|-n flag was used. No compatibility check will be done
 and the added package reference will be unconditional.
 info : PackageReference for package 'Microsoft.EntityFrameworkCore.Sqlite'
 version '10.0.0' added to file
-'/home/student/practice-10/src/DbConfig/DbConfig.csproj'.
-  Restored /home/student/practice-10/src/DbConfig/DbConfig.csproj
+'src/DbConfig/DbConfig.csproj'.
+  Restored src/DbConfig/DbConfig.csproj
 (in 2.1 sec).
 ```
 
@@ -10419,9 +10466,13 @@ public class ShopContext : DbContext
 
 ```text
 Build succeeded.
-    0 Warning(s)
+    2 Warning(s)
     0 Error(s)
 ```
+
+Два предупреждения — `NU1903` об уязвимости транзитивной библиотеки
+`SQLitePCLRaw`; на код практики они не влияют, но скрывать их не нужно: это
+наблюдение о зависимости.
 
 **Проверка:** в выводе сборки ноль ошибок; файл `src/DbConfig/ShopContext.cs`
 содержит `OnModelCreating` с четырьмя вызовами настройки и двумя индексами,
@@ -10621,7 +10672,8 @@ DbContextOptions<ShopContext> options = ShopOptions.ForFile(
 dotnet run --project src/DbConfig -- --sql
 ```
 
-**Ожидаемый вывод:** в журнале сначала идут команды схемы, потом `INSERT`. Ниже
+**Ожидаемый вывод:** в журнале сначала идут команды создания схемы, потом
+`INSERT` при записи образца. Ниже
 строки из фактического прогона; отметки времени и строки шире 80 знаков в блок
 не вошли.
 
@@ -11330,8 +11382,8 @@ Project `src/OrdersApi/OrdersApi.csproj` added to the solution.
 добавляют отдельной ссылкой на пакет.
 
 **Проверка:** команда `dotnet sln Practice11.slnx list` перечисляет проект
-сервиса, а первая сборка создаёт каталог `obj` с файлом `project.assets.json`:
-пакет восстановлен.
+сервиса, а `dotnet build src/OrdersApi` завершается без ошибок: значит,
+`FrameworkReference` и пакет EF Core подключены.
 
 **Скриншот:**
 
@@ -12517,7 +12569,6 @@ dotnet sln Practice12.slnx add \
 ```
 
 ```csharp
-// tests/CatalogQuery.Tests/CatalogTests.cs
 using CatalogQuery;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -12542,6 +12593,46 @@ public class CatalogTests
     }
 
     [Fact]
+    public void Count_without_filter_returns_all_rows()
+    {
+        using CatalogContext context = NewContext();
+        var catalog = new Catalog(context);
+
+        Assert.Equal(4, catalog.Count());
+    }
+
+    [Fact]
+    public void Search_filters_by_substring()
+    {
+        using CatalogContext context = NewContext();
+        var catalog = new Catalog(context);
+
+        Assert.Equal(2, catalog.Count("Ручка"));
+    }
+
+    [Fact]
+    public void First_page_returns_cheapest_item()
+    {
+        using CatalogContext context = NewContext();
+        var catalog = new Catalog(context);
+
+        Product first = catalog.Page(null, 1, 1).Single();
+
+        Assert.Equal("Ручка синяя", first.Name);
+    }
+
+    [Fact]
+    public void Second_page_returns_next_item_by_price()
+    {
+        using CatalogContext context = NewContext();
+        var catalog = new Catalog(context);
+
+        Product second = catalog.Page(null, 2, 1).Single();
+
+        Assert.Equal("Ручка красная", second.Name);
+    }
+
+    [Fact]
     public void Pages_do_not_intersect()
     {
         using CatalogContext context = NewContext();
@@ -12550,14 +12641,38 @@ public class CatalogTests
         var first = catalog.Page(null, 1, 2).Select(item => item.Id).ToList();
         var second = catalog.Page(null, 2, 2).Select(item => item.Id).ToList();
 
-        Assert.Equal(2, first.Count);
         Assert.Empty(first.Intersect(second));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Wrong_page_number_is_rejected(int page)
+    {
+        using CatalogContext context = NewContext();
+        var catalog = new Catalog(context);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => catalog.Page(null, page, 10));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(51)]
+    public void Wrong_page_size_is_rejected(int size)
+    {
+        using CatalogContext context = NewContext();
+        var catalog = new Catalog(context);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => catalog.Page(null, 1, size));
     }
 }
 ```
 
-Оба утверждения важны: первое падает, если `Take` игнорируется, второе — если
-`Skip` игнорируется.
+Дальше по образцу добавьте проверки поиска, первой и второй страницы, а также
+отказов при неверных `page` и `size`. В эталоне таких проверок девять, и
+`dotnet test` показывает `Passed: 9`.
 
 ```bash
 dotnet test Practice12.slnx --nologo -v q

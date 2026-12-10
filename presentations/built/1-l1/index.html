@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>МДК 01.04 Системное программирование</title><style>
+:root {
+  --ink: #0F2740; --accent: #14B8A6; --warn: #F59E0B;
+  --code-bg: #0B1220; --paper: #F8FAFC; --muted: #64748B;
+}
+@page { size: 1280px 720px; margin: 0; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: Inter, "DejaVu Sans", Arial, sans-serif;
+}
+.slide {
+  width: 1280px; height: 720px; padding: 64px 72px; position: relative;
+  page-break-after: always; break-after: page; overflow: hidden;
+  display: flex; flex-direction: column; gap: 22px;
+}
+.slide:last-child { page-break-after: auto; }
+.slide::before {
+  content: ""; position: absolute; left: 0; top: 0; width: 12px; height: 100%;
+  background: var(--accent);
+}
+h1 { font-size: 56px; line-height: 1.1; margin: 0 0 8px; }
+h2 { font-size: 44px; line-height: 1.15; margin: 0 0 8px; }
+.subtitle { font-size: 26px; color: var(--muted); }
+.lead { font-size: 28px; margin: 0; }
+ul, ol { margin: 0; padding-left: 34px; }
+li { font-size: 28px; line-height: 1.45; margin-bottom: 14px; }
+code { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  font-size: 24px; background: #E2E8F0; padding: 2px 6px; border-radius: 4px; }
+pre { background: var(--code-bg); color: #E6EDF3; padding: 24px 28px;
+  border-radius: 12px; margin: 0; overflow: hidden; }
+pre code { background: none; color: inherit; font-size: 22px; line-height: 1.4;
+  padding: 0; }
+.footer { position: absolute; left: 72px; bottom: 28px; right: 72px;
+  display: flex; justify-content: space-between; font-size: 18px;
+  color: var(--muted); }
+</style></head>
+<body>
+<section class="slide"><h1>Основы C# и .NET, типы данных</h1>
+<p class="lead">МДК 01.04 Системное программирование · занятие 1-l1 · 2 часа</p><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1>План лекции</h1>
+<ol>
+<li>От текста программы до запуска</li>
+<ol>
+<li>Переменная: значение и ссылка</li>
+<ol>
+<li>Целые типы и переполнение</li>
+<ol>
+<li>Вещественные числа: <code>double</code> и <code>decimal</code></li>
+<ol>
+<li>Строки и цена склейки</li>
+<ol>
+<li>Преобразования и разбор ввода</li>
+<ol>
+<li><code>null</code> как отдельное состояние</li>
+</ol><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1>Текст программы превращается в IL, а не в машинный код</h1>
+<ul>
+<li>Компилятор C# выдаёт промежуточный язык IL</li>
+<ul>
+<li>Среда выполнения загружает сборку и проверяет типы</li>
+<ul>
+<li>Ошибка типа видна до запуска, ошибка значения — во время него</li>
+<ul>
+<li><code>dotnet run</code> = сборка плюс запуск</li>
+<ul>
+<li>Версия SDK: 10.0.402</li>
+</ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1>Значимый тип копирует значение, ссылочный — ярлык</h1>
+<pre><code>int a = 5;
+int b = a;
+b = 9;
+Console.WriteLine($&quot;a = {a}, b = {b}&quot;);   // a = 5, b = 9
+
+int[] first = { 1, 2, 3 };
+int[] second = first;
+second[0] = 99;
+Console.WriteLine(first[0]);              // 99</code></pre><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1>Массив остаётся общим, пока его не скопировали явно</h1>
+<ul>
+<li><code>second = first</code> копирует только ссылку</li>
+<ul>
+<li>Изменение через <code>second</code> видно через <code>first</code></li>
+<ul>
+<li>Независимая копия: <code>(int[])first.Clone()</code></li>
+<ul>
+<li>Та же ловушка с любым классом</li>
+</ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1>Переполнение <code>int</code> не сообщает о себе</h1>
+<ul>
+<li><code>int.MaxValue</code> равно 2 147 483 647</li>
+<ul>
+<li><code>max + 1</code> даёт −2 147 483 648</li>
+<ul>
+<li><code>checked</code> включает проверку и бросает <code>OverflowException</code></li>
+<ul>
+<li>Расширять тип нужно до арифметики, а не после</li>
+</ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1><code>double</code> хранит двоичную дробь, <code>decimal</code> — десятичную</h1>
+<pre><code>double sum = 0.1 + 0.2;      // 0.30000000000000004
+decimal money = 0.1m + 0.2m; // 0.3
+Console.WriteLine(sum == 0.3);     // False
+Console.WriteLine(money == 0.3m);  // True</code></pre><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1>Тип выбирают по задаче, а не по привычке</h1>
+<ul>
+<li><code>double</code> — измерения, координаты, графика</li>
+<ul>
+<li><code>decimal</code> — цены, налоги, скидки</li>
+<ul>
+<li><code>int</code> — счётчики, количество</li>
+<ul>
+<li><code>long</code> — суммы и расстояния</li>
+<ul>
+<li>Сравнение <code>double</code> на равенство — почти всегда ошибка</li>
+</ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1>Строка неизменяема: <code>+=</code> в цикле создаёт новые объекты</h1>
+<ul>
+<li>Каждая операция со строкой возвращает новую строку</li>
+<ul>
+<li><code>StringBuilder</code> хранит изменяемый буфер</li>
+<ul>
+<li><code>ReferenceEquals</code> сравнивает ссылки, <code>==</code> — содержимое</li>
+<ul>
+<li>Литералы интернируются, строки из данных — нет</li>
+</ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1>Разбор ввода: <code>TryParse</code> вместо <code>Parse</code></h1>
+<pre><code>string input = &quot;7,5&quot;;
+bool ok = int.TryParse(input, out int value);
+Console.WriteLine($&quot;{ok}, {value}&quot;);   // False, 0
+
+int bad = int.Parse(input);            // FormatException</code></pre><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1>Три группы преобразований</h1>
+<ul>
+<li>Неявное: <code>int</code> в <code>long</code>, данные не теряются</li>
+<ul>
+<li>Явное: <code>(int)3.99</code> даёт 3, часть данных теряется</li>
+<ul>
+<li>Разбор строки: <code>Parse</code> бросает, <code>TryParse</code> возвращает <code>bool</code></li>
+</ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1><code>null</code> — отдельное состояние, которое обрабатывают заранее</h1>
+<pre><code>int? boxed = null;
+Console.WriteLine(boxed ?? -1);          // -1
+
+string? name = null;
+Console.WriteLine(name?.Length ?? 0);    // 0</code></pre><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1>Резюме</h1>
+<ul>
+<li>Сборка ловит типы, запуск — значения</li>
+<ul>
+<li>Значимые типы копируются, ссылочные делят объект</li>
+<ul>
+<li><code>checked</code> превращает тихое переполнение в исключение</li>
+<ul>
+<li>Деньги — <code>decimal</code>, измерения — <code>double</code></li>
+<ul>
+<li><code>StringBuilder</code> для сборки текста, <code>TryParse</code> для ввода</li>
+<ul>
+<li><code>?.</code> и <code>??</code> заменяют проверку на <code>null</code></li>
+</ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1>Контрольные вопросы</h1>
+<ol>
+<li>Что такое IL и зачем он нужен?</li>
+<ol>
+<li>Почему массив меняется через вторую переменную?</li>
+<ol>
+<li>Что делает <code>checked</code> и когда он нужен?</li>
+<ol>
+<li>Почему <code>0.1 + 0.2 != 0.3</code> в <code>double</code>?</li>
+<ol>
+<li>Чем <code>TryParse</code> безопаснее <code>Parse</code>?</li>
+<ol>
+<li>Что вернёт <code>name?.Length</code> при <code>name = null</code>?</li>
+</ol><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+<section class="slide"><h1>Следующее занятие и материалы</h1>
+<ul>
+<li>Практика 1: типы данных и преобразования</li>
+<ul>
+<li>Ссылки на документацию в конспекте лекции</li>
+<ul>
+<li>Вопросы по типам — до практики</li>
+</ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l1</span></div></section>
+</body></html>

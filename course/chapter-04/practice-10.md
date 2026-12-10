@@ -62,9 +62,9 @@ planned: false
 исключение: индекс создаётся в базе, и дубликат отклоняет она сама.
 
 Журнал SQL включает `LogTo` в настройке контекста. Он показывает команды,
-которые EF Core отправил: `CREATE TABLE`, `CREATE UNIQUE INDEX`, затем `INSERT` с
-параметрами. Без журнала не убедиться, что настройки дошли до схемы, а не
-остались строчкой в коде.
+которые EF Core отправил: `CREATE TABLE` и `CREATE UNIQUE INDEX` при создании
+схемы, `INSERT` с параметрами при записи строки. Без журнала не убедиться, что
+настройки дошли до схемы, а не остались строчкой в коде.
 
 ## Пошаговая реализация
 
@@ -92,13 +92,13 @@ The template "Console App" was created successfully.
 Project `src/DbConfig/DbConfig.csproj` added to the solution.
 info : Adding PackageReference for package
 'Microsoft.EntityFrameworkCore.Sqlite' into project
-'/home/student/practice-10/src/DbConfig/DbConfig.csproj'.
+'src/DbConfig/DbConfig.csproj'.
 warn : --no-restore|-n flag was used. No compatibility check will be done
 and the added package reference will be unconditional.
 info : PackageReference for package 'Microsoft.EntityFrameworkCore.Sqlite'
 version '10.0.0' added to file
-'/home/student/practice-10/src/DbConfig/DbConfig.csproj'.
-  Restored /home/student/practice-10/src/DbConfig/DbConfig.csproj
+'src/DbConfig/DbConfig.csproj'.
+  Restored src/DbConfig/DbConfig.csproj
 (in 2.1 sec).
 ```
 
@@ -219,9 +219,13 @@ public class ShopContext : DbContext
 
 ```text
 Build succeeded.
-    0 Warning(s)
+    2 Warning(s)
     0 Error(s)
 ```
+
+Два предупреждения — `NU1903` об уязвимости транзитивной библиотеки
+`SQLitePCLRaw`; на код практики они не влияют, но скрывать их не нужно: это
+наблюдение о зависимости.
 
 **Проверка:** в выводе сборки ноль ошибок; файл `src/DbConfig/ShopContext.cs`
 содержит `OnModelCreating` с четырьмя вызовами настройки и двумя индексами,
@@ -421,7 +425,8 @@ DbContextOptions<ShopContext> options = ShopOptions.ForFile(
 dotnet run --project src/DbConfig -- --sql
 ```
 
-**Ожидаемый вывод:** в журнале сначала идут команды схемы, потом `INSERT`. Ниже
+**Ожидаемый вывод:** в журнале сначала идут команды создания схемы, потом
+`INSERT` при записи образца. Ниже
 строки из фактического прогона; отметки времени и строки шире 80 знаков в блок
 не вошли.
 

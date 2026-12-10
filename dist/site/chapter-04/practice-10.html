@@ -26,7 +26,7 @@
 <p>Лекция 5 дала три вещи: класс-модель, класс <code>DbContext</code> с <code>DbSet&lt;T&gt;</code> и правило «контекст живёт один запрос». Строку подключения лекция передавала прямо в <code>UseSqlite</code>, и для одного примера этого хватало. В рабочем проекте так не выходит: одна и та же модель должна открывать файл, базу в памяти для тестов и серверную базу, а правила схемы должны быть записаны там, где их видят и программа, и тест.</p>
 <p>Второй пробел — ограничения. Класс <code>Product</code> говорит только о типах; из него не видно, что артикул уникален, а название не длиннее ста символов. Эти правила задают в <code>OnModelCreating</code> — методе контекста, который EF Core вызывает один раз при построении модели. Четыре вызова закрывают почти весь список требований: <code>IsRequired()</code> объявляет колонку обязательной, <code>HasMaxLength(n)</code> записывает предел длины в метаданные, <code>HasIndex(p =&gt; p.Sku).IsUnique()</code> создаёт уникальный индекс, <code>HasPrecision(10, 2)</code> фиксирует точность денежного поля.</p>
 <p>Про SQLite нужно знать две вещи, иначе проверка обманет. Строковая колонка объявляется как <code>TEXT</code>, поэтому длину база не проверяет: предел живёт в метаданных модели и в константе, которую использует проверка в коде. Тип <code>decimal</code> SQLite хранит как текст (в лекции это был <code>COLLATE EF_DECIMAL</code>), так что точность тоже остаётся правилом модели, а не ограничением файла. Уникальность — исключение: индекс создаётся в базе, и дубликат отклоняет она сама.</p>
-<p>Журнал SQL включает <code>LogTo</code> в настройке контекста. Он показывает команды, которые EF Core отправил: <code>CREATE TABLE</code>, <code>CREATE UNIQUE INDEX</code>, затем <code>INSERT</code> с параметрами. Без журнала не убедиться, что настройки дошли до схемы, а не остались строчкой в коде.</p>
+<p>Журнал SQL включает <code>LogTo</code> в настройке контекста. Он показывает команды, которые EF Core отправил: <code>CREATE TABLE</code> и <code>CREATE UNIQUE INDEX</code> при создании схемы, <code>INSERT</code> с параметрами при записи строки. Без журнала не убедиться, что настройки дошли до схемы, а не остались строчкой в коде.</p>
 <h2 id="пошаговая-реализация">Пошаговая реализация</h2>
 <h3 id="шаг-1.-создать-решение-проект-и-подключить-пакет-ef-core">Шаг 1. Создать решение, проект и подключить пакет EF Core</h3>
 <p><strong>Зачем:</strong> программа и тесты живут в одном решении, а провайдер базы — это пакет: без него типы <code>DbContext</code> и метод <code>UseSqlite</code> не компилируются.</p>
@@ -43,13 +43,13 @@ The template &quot;Console App&quot; was created successfully.
 Project `src/DbConfig/DbConfig.csproj` added to the solution.
 info : Adding PackageReference for package
 &#39;Microsoft.EntityFrameworkCore.Sqlite&#39; into project
-&#39;/home/student/practice-10/src/DbConfig/DbConfig.csproj&#39;.
+&#39;src/DbConfig/DbConfig.csproj&#39;.
 warn : --no-restore|-n flag was used. No compatibility check will be done
 and the added package reference will be unconditional.
 info : PackageReference for package &#39;Microsoft.EntityFrameworkCore.Sqlite&#39;
 version &#39;10.0.0&#39; added to file
-&#39;/home/student/practice-10/src/DbConfig/DbConfig.csproj&#39;.
-  Restored /home/student/practice-10/src/DbConfig/DbConfig.csproj
+&#39;src/DbConfig/DbConfig.csproj&#39;.
+  Restored src/DbConfig/DbConfig.csproj
 (in 2.1 sec).</code></pre>
 <p>Длинные строки в блоке перенесены, чтобы не выходить за 80 знаков; путь к проекту на вашей машине будет другим. Ключ <code>--no-restore</code> оставляет добавление пакета без проверки совместимости, поэтому следом идёт отдельный <code>restore</code>.</p>
 <p><strong>Проверка:</strong> команда <code>dotnet build src/DbConfig --nologo</code> печатает <code>Build succeeded.</code> и <code>0 Error(s)</code>, а в файле <code>src/DbConfig/DbConfig.csproj</code> появился элемент <code>PackageReference</code> для пакета <code>Microsoft.EntityFrameworkCore.Sqlite</code> версии <code>10.0.0</code>.</p>
@@ -126,8 +126,9 @@ version &#39;10.0.0&#39; added to file
 <p>Тонкость про <code>IsRequired()</code>. Проект собран с включённым режимом <code>Nullable</code>, а свойство <code>Name</code> объявлено как <code>string</code>, а не <code>string?</code>; такое свойство EF Core считает обязательным и без явного вызова. Явный вызов нужен по двум причинам: правило видно в <code>OnModelCreating</code>, где его ищут, и оно сохранится, если режим <code>Nullable</code> в проекте выключат.</p>
 <p><strong>Ожидаемый вывод:</strong> после добавления двух файлов проект собирается, и <code>dotnet build src/DbConfig --nologo</code> печатает:</p>
 <pre class="text"><code>Build succeeded.
-    0 Warning(s)
+    2 Warning(s)
     0 Error(s)</code></pre>
+<p>Два предупреждения — <code>NU1903</code> об уязвимости транзитивной библиотеки <code>SQLitePCLRaw</code>; на код практики они не влияют, но скрывать их не нужно: это наблюдение о зависимости.</p>
 <p><strong>Проверка:</strong> в выводе сборки ноль ошибок; файл <code>src/DbConfig/ShopContext.cs</code> содержит <code>OnModelCreating</code> с четырьмя вызовами настройки и двумя индексами, модель <code>Product</code> — шесть свойств, включая <code>decimal Price</code>.</p>
 <p><strong>Скриншот:</strong> <code>assets/screenshots/4-p10/step-03.png</code> — правила модели видно только после создания базы, поэтому снимок относится к шагу 3: до него проверить конфигурацию нечем.</p>
 <p><strong>Если пошло не так:</strong> <code>CS0246</code> про тип <code>DbContext</code> — не выполнен <code>dotnet restore</code> после подключения пакета; <code>CS0115</code> про <code>OnModelCreating</code> — в сигнатуре потерян модификатор <code>override</code>; <code>CS0246</code> про <code>EntityTypeBuilder</code> — нет строки <code>using Microsoft.EntityFrameworkCore.Metadata.Builders;</code>.</p>
@@ -266,7 +267,7 @@ Sku, TEXT, обязательное, длина 12
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>DbContextOptions<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> options <span class="op">=</span> ShopOptions<span class="op">.</span><span class="fu">ForFile</span><span class="op">(</span></span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    databasePath<span class="op">,</span> showSql <span class="op">?</span> Console<span class="op">.</span><span class="fu">WriteLine</span> <span class="op">:</span> <span class="kw">null</span><span class="op">);</span></span></code></pre></div>
 <div class="sourceCode" id="cb13"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/DbConfig <span class="at">--</span> <span class="at">--sql</span></span></code></pre></div>
-<p><strong>Ожидаемый вывод:</strong> в журнале сначала идут команды схемы, потом <code>INSERT</code>. Ниже строки из фактического прогона; отметки времени и строки шире 80 знаков в блок не вошли.</p>
+<p><strong>Ожидаемый вывод:</strong> в журнале сначала идут команды создания схемы, потом <code>INSERT</code> при записи образца. Ниже строки из фактического прогона; отметки времени и строки шире 80 знаков в блок не вошли.</p>
 <pre class="text"><code>      CREATE UNIQUE INDEX &quot;IX_Products_Sku&quot; ON &quot;Products&quot; (&quot;Sku&quot;);</code></pre>
 <pre class="text"><code>      INSERT INTO &quot;Products&quot; (&quot;Category&quot;, &quot;Name&quot;, &quot;Price&quot;, &quot;Quantity&quot;, &quot;Sku&quot;)
       VALUES (@p0, @p1, @p2, @p3, @p4)

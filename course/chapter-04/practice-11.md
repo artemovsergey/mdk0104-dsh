@@ -99,8 +99,8 @@ Project `src/OrdersApi/OrdersApi.csproj` added to the solution.
 добавляют отдельной ссылкой на пакет.
 
 **Проверка:** команда `dotnet sln Practice11.slnx list` перечисляет проект
-сервиса, а первая сборка создаёт каталог `obj` с файлом `project.assets.json`:
-пакет восстановлен.
+сервиса, а `dotnet build src/OrdersApi` завершается без ошибок: значит,
+`FrameworkReference` и пакет EF Core подключены.
 
 **Скриншот:**
 

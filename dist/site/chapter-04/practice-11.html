@@ -48,7 +48,7 @@ Project `src/OrdersApi/OrdersApi.csproj` added to the solution.</code></pre>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="ot">                      Version=</span><span class="st">&quot;10.0.0&quot;</span> /&gt;</span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>  &lt;/<span class="kw">ItemGroup</span>&gt;</span></code></pre></div>
 <p><code>FrameworkReference</code> подключает веб-часть платформы: без неё в проекте нет <code>WebApplication</code> и <code>MapGet</code>. Пакет EF Core в платформу не входит, поэтому его добавляют отдельной ссылкой на пакет.</p>
-<p><strong>Проверка:</strong> команда <code>dotnet sln Practice11.slnx list</code> перечисляет проект сервиса, а первая сборка создаёт каталог <code>obj</code> с файлом <code>project.assets.json</code>: пакет восстановлен.</p>
+<p><strong>Проверка:</strong> команда <code>dotnet sln Practice11.slnx list</code> перечисляет проект сервиса, а <code>dotnet build src/OrdersApi</code> завершается без ошибок: значит, <code>FrameworkReference</code> и пакет EF Core подключены.</p>
 <p><strong>Скриншот:</strong></p>
 <figure>
 <img src="assets/screenshots/4-p11/step-01.png" alt="Фактический прогон: список проектов решения после первого шага" />

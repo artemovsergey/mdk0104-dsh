@@ -385,6 +385,50 @@ public void Transfer_moves_money_between_accounts()
 }
 ```
 
+**Чем заменить `lock`.** `lock` — это сокращение для `Monitor`: компилятор
+разворачивает его в пару `Monitor.Enter(_gate)` и `Monitor.Exit(_gate)` в
+`try`/`finally`. Запись через `Monitor` нужна, когда замок берут не на весь блок,
+а на часть работы или с тайм-аутом:
+
+```csharp
+bool taken = false;
+try
+{
+    Monitor.TryEnter(_gate, TimeSpan.FromMilliseconds(200), ref taken);
+    if (!taken)
+    {
+        _log.Add("замок занят, операция отложена");
+        return false;
+    }
+
+    return TryWithdrawCore(name, amount);
+}
+finally
+{
+    if (taken)
+    {
+        Monitor.Exit(_gate);
+    }
+}
+```
+
+`Mutex` нужен по другому поводу: он работает между процессами, а не только между
+потоками. Внутри одной программы он избыточен и медленнее `lock` в разы.
+Используйте его, когда два экземпляра программы делят один файл или устройство:
+
+```csharp
+using var mutex = new Mutex(false, "cash-desk-file");
+mutex.WaitOne();
+try
+{
+    File.AppendAllText("ledger.txt", "операция" + Environment.NewLine);
+}
+finally
+{
+    mutex.ReleaseMutex();
+}
+```
+
 Остальные четыре проверки добавьте по образцу — вместе с тремя выше их восемь:
 
 ```csharp
