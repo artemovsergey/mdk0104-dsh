@@ -356,7 +356,7 @@
 <span id="cb15-40"><a href="#cb15-40" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">False</span><span class="op">(</span>account<span class="op">.</span><span class="fu">TryWithdraw</span><span class="op">(</span><span class="st">&quot;касса&quot;</span><span class="op">,</span> amount<span class="op">));</span></span>
 <span id="cb15-41"><a href="#cb15-41" aria-hidden="true" tabindex="-1"></a>    Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">100</span>m<span class="op">,</span> account<span class="op">.</span><span class="fu">Balance</span><span class="op">);</span></span>
 <span id="cb15-42"><a href="#cb15-42" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
-<p>Две проверки из <code>Theory</code> считаются двумя тестами, поэтому итог — восемь.</p>
+<p>Каждая строка <code>InlineData</code> считается отдельным тестом: в двух последних <code>Theory</code> их по две, поэтому итог — десять.</p>
 <div class="sourceCode" id="cb16"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Practice07.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
 <p><strong>Ожидаемый вывод:</strong></p>
 <pre class="text"><code>Passed!  - Failed:     0, Passed:    10, Skipped:     0, Total:    10,

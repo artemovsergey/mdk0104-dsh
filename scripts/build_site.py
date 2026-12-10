@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import sys
 from pathlib import Path
 
@@ -320,22 +321,41 @@ def umk_page(meta: dict, root: str) -> str | None:
     return html
 
 
-def print_pdf(html_rel: str, pdf_rel: str) -> Path | None:
+def print_pdf(html_rel: str, pdf_rel: str, timeout: int = 900) -> Path | None:
     chrome = shutil.which("google-chrome") or shutil.which("chromium")
     if not chrome:
         print("WARN: Chrome не найден — PDF не напечатан", file=sys.stderr)
         return None
+    if not (SITE / html_rel).exists():
+        print(f"WARN: нет страницы dist/site/{html_rel} — PDF не напечатан", file=sys.stderr)
+        return None
     url = (SITE / html_rel).resolve().as_uri()
     out = ROOT / pdf_rel
     out.parent.mkdir(parents=True, exist_ok=True)
-    res = subprocess.run(
-        [chrome, "--headless", "--disable-gpu", "--no-sandbox",
-         "--no-pdf-header-footer", f"--print-to-pdf={out}", url],
-        capture_output=True, text=True,
-    )
-    if res.returncode != 0 or not out.exists():
+    # Печатаем во временный файл: прерванная печать не должна подменять
+    # готовый PDF обрезанным.
+    tmp = out.with_name(out.name + ".tmp")
+    tmp.unlink(missing_ok=True)
+    # Отдельный профиль на печать: общий профиль Chrome отдаёт то же окно
+    # другому вызову, и тогда вместо страницы печатается пустой лист.
+    with tempfile.TemporaryDirectory(prefix="chrome-pdf-") as profile:
+        try:
+            res = subprocess.run(
+                [chrome, "--headless", "--disable-gpu", "--no-sandbox",
+                 f"--user-data-dir={profile}", "--no-pdf-header-footer",
+                 "--virtual-time-budget=5000",
+                 f"--print-to-pdf={tmp}", url],
+                capture_output=True, text=True, timeout=timeout,
+            )
+        except subprocess.TimeoutExpired:
+            tmp.unlink(missing_ok=True)
+            print(f"WARN: Chrome не напечатал PDF за {timeout} с: {html_rel}", file=sys.stderr)
+            return None
+    if res.returncode != 0 or not tmp.exists() or tmp.stat().st_size < 10 * 1024:
+        tmp.unlink(missing_ok=True)
         print(f"WARN: Chrome не напечатал PDF: {res.stderr.strip()[:200]}", file=sys.stderr)
         return None
+    tmp.replace(out)
     return out
 
 
@@ -393,7 +413,8 @@ def main() -> int:
     if args.no_pdf:
         return 0
     if umk_body:
-        pdf = print_pdf("umk.html", "dist/umk/umk.pdf")
+        print("Печатаю УМК — это несколько минут", flush=True)
+        pdf = print_pdf("umk.html", "dist/umk/umk.pdf", timeout=3600)
         if pdf:
             print(f"PDF:  {pdf.relative_to(ROOT)}")
     for section in plan.get("sections") or []:
@@ -403,7 +424,8 @@ def main() -> int:
             if lesson_state(lid, file, bool(lesson.get("planned", True))) == "planned":
                 continue
             stem = Path(file).stem
-            pdf = print_pdf(f"chapter-01/{stem}.html", f"dist/pdf/{stem}.pdf")
+            chapter = Path(file).parent.name
+            pdf = print_pdf(f"{chapter}/{stem}.html", f"dist/pdf/{stem}.pdf")
             if pdf:
                 print(f"PDF:  {pdf.relative_to(ROOT)}")
     return 0
