@@ -1095,7 +1095,7 @@
 <pre class="text"><code>dotnet --version
 10.0.402</code></pre>
 <p>Команда <code>dotnet run</code> делает два дела: собирает проект и сразу запускает его. Для нашего курса важны три команды: <code>dotnet new console</code> создаёт проект, <code>dotnet build</code> собирает его без запуска и <code>dotnet run</code> собирает и запускает. Версию платформы, с которой вы работаете, показывает <code>dotnet --version</code>; в этом семестре это <code>10.0.402</code>.</p>
-<p>Типовая ошибка первого занятия — запускать не тот проект. В каталоге с курсовыми работами лежит несколько папок, и <code>dotnet run</code> в корне сообщает <code>MSBUILD : error MSB1003: Specify a project or solution file</code>. Лечится это не настройками, а переходом в каталог нужного проекта: команда ищет файл <code>*.csproj</code> именно в текущей папке.</p>
+<p>Типовая ошибка первого занятия — запускать не тот проект. В каталоге с курсовыми работами лежит несколько папок, и <code>dotnet run</code> в корне сообщает <code>MSBUILD : Couldn't find a project to run</code> (у сборки это <code>MSB1003: Specify a project or solution file</code>). Лечится это не настройками, а переходом в каталог нужного проекта: команда ищет файл <code>*.csproj</code> именно в текущей папке.</p>
 <p><strong>Проверьте себя.</strong> Чем <code>dotnet build</code> отличается от <code>dotnet run</code> и почему ошибка <code>CS0029</code> появляется раньше, чем программа выводит первую строку?</p>
 <h4 id="переменная-как-место-хранения-и-как-ярлык">2. Переменная как место хранения и как ярлык</h4>
 <p>На работе вы столкнётесь с кодом, где одно действие над переменной незаметно меняет другую. Классическая ситуация: вы копируете массив или объект, меняете копию, а «испорченный» результат оказывается в исходном объекте. Понять, почему так вышло, без модели памяти невозможно.</p>
@@ -1141,7 +1141,7 @@ s1 = код, s2 = код!</code></pre>
 <span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <pre class="text"><code>int.MaxValue = 2147483647
 max + 1 = -2147483648
-Arithmetic operation resulted in an overflow.</code></pre>
+OverflowException: Arithmetic operation resulted in an overflow.</code></pre>
 <p>Прибавление единицы к максимуму <code>int</code> дало минимальное отрицательное число: биты перешли в знаковый разряд. Ключевое слово <code>checked</code> включает проверку на переполнение для конкретного выражения, и вместо тихого неверного числа появляется исключение <code>OverflowException</code>. В обработчике видно, что сообщение приходит на английском: тексты исключений платформы не переводятся, и на собеседовании это стоит знать.</p>
 <p>Типичная ошибка — «исправлять» переполнение расширением типа уже после того, как оно случилось: <code>long sum = a + b;</code>, где <code>a</code> и <code>b</code> объявлены как <code>int</code>. Сложение выполняется в <code>int</code>, переполняется и только потом расширяется до <code>long</code>. Правильно приводить слагаемые заранее: <code>long sum = (long)a + b;</code>.</p>
 <p><strong>Проверьте себя.</strong> Почему <code>long sum = a + b</code> не спасает от переполнения, а <code>checked(a + b)</code> — спасает?</p>
@@ -1183,7 +1183,7 @@ builder: 0;1;2;</code></pre>
 <p><strong>Проверьте себя.</strong> Сколько объектов строк создаст цикл <code>for (int i = 0; i &lt; 5; i++) { result += i; }</code> при <code>string result = "";</code>?</p>
 <h4 id="преобразования-типов-и-безопасный-разбор-ввода">6. Преобразования типов и безопасный разбор ввода</h4>
 <p>Программа, которая падает при вводе «7,5» вместо «7.5», — самая частая причина потерянных баллов на лабораторных. Ввод приходит строкой, и его нужно превратить в число, не уронив приложение.</p>
-<p>Преобразования делятся на три группы. Неявное (implicit) компилятор делает сам, если новое значение вмещает все возможные значения исходного: <code>int</code> в <code>long</code>. Явное (explicit) требует приведения в скобках, потому что часть данных теряется: <code>(int)3.99</code> даёт 3, а <code>(int)3_000_000_000</code> теряет старшие биты. Разбор строки — отдельный случай: <code>int.Parse</code> бросает исключение при неверном тексте, а <code>int.TryParse</code> возвращает <code>false</code> и подставляет значение по умолчанию.</p>
+<p>Преобразования делятся на три группы. Неявное (implicit) компилятор делает сам, если новое значение вмещает все возможные значения исходного: <code>int</code> в <code>long</code>. Явное (explicit) требует приведения в скобках, потому что часть данных теряется: <code>(int)3.99</code> даёт 3, а приведение большого <code>long</code> к <code>int</code> теряет старшие биты: <code>unchecked((int)3_000_000_000)</code> даёт −1 294 967 296. Без <code>unchecked</code> компилятор откажется: константа не помещается в <code>int</code> (<code>CS0221</code>). Разбор строки — отдельный случай: <code>int.Parse</code> бросает исключение при неверном тексте, а <code>int.TryParse</code> возвращает <code>false</code> и подставляет значение по умолчанию.</p>
 <div class="sourceCode" id="cb12"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> input <span class="op">=</span> <span class="st">&quot;7,5&quot;</span><span class="op">;</span></span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> value<span class="op">;</span></span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> ok <span class="op">=</span> <span class="dt">int</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>input<span class="op">,</span> <span class="kw">out</span> value<span class="op">);</span></span>
@@ -1747,7 +1747,7 @@ Duration: 33 ms - TypesPractice.Tests.dll (net10.0)</code></pre>
 <h4 id="что-делают-ветвление-и-цикл-программа-выбирает-и-повторяет">1. Что делают ветвление и цикл: программа выбирает и повторяет</h4>
 <p>На практическом занятии студент сдаёт программу, которая считает средний балл по журналу и падает, когда журнал пуст. Программа написана правильно, но в ней есть деление на количество записей, а записей нет. Ситуация «данных не оказалось» — это ветка, которую автор не предусмотрел.</p>
 <p>Любая программа состоит из трёх видов управления: последовательность, ветвление и повтор. Ветвление отвечает на вопрос «какой из вариантов выполнить», повтор отвечает на вопрос «что сделать много раз». Структура данных отвечает на третий вопрос: «где хранить много значений, чтобы их было удобно перебирать».</p>
-<p>Порядок важен: сначала выбираем структуру данных, потом реши, как её обходить. Если выбрать массив там, где нужен растущий список, добавление элемента станет ручной копией. Если выбрать список там, где нужен быстрый доступ по номеру, производительность упадёт незаметно для теста.</p>
+<p>Порядок важен: сначала выбираем структуру данных, потом решаем, как её обходить. Если выбрать массив там, где нужен растущий список, добавление элемента станет ручной копией. Если выбрать список там, где нужен быстрый доступ по номеру, производительность упадёт незаметно для теста.</p>
 <p><strong>Проверьте себя.</strong> В задаче «посчитать средний балл по журналу» какие две конструкции управления нужны обязательно, а какая — по желанию?</p>
 <h4 id="операторы-сравнения-и-логические-связки-сокращённое-вычисление">2. Операторы сравнения и логические связки, сокращённое вычисление</h4>
 <p>Первый же баг в условиях связан с тем, что студент пишет <code>if (score = 70)</code> вместо <code>if (score == 70)</code>. Компилятор не «исправляет» опечатку, а сообщает ошибку типа: присваивание возвращает число, а <code>if</code> требует <code>bool</code>.</p>
@@ -1860,7 +1860,7 @@ Duration: 33 ms - TypesPractice.Tests.dll (net10.0)</code></pre>
 <pre class="text"><code>IndexOutOfRangeException: Index was outside the bounds of the array.
 List: 3 элементов, сумма 218</code></pre>
 <p>Обратиться к <code>scores[3]</code> в массиве из трёх элементов нельзя: допустимые индексы — 0, 1 и 2. Список же принимает третий элемент и сообщает <code>Count = 3</code>. Метод <code>Sum()</code> из пространства <code>System.Linq</code> складывает элементы, это сокращение для цикла из раздела 6.</p>
-<p>Типичная ошибка — считать, что <code>Length</code> массива меняется после добавления: массив изменить нельзя, выражение <code>scores.Length == 3</code> останется истинным навсегда. Если нужен рост, берите <code>List&lt;int&gt;</code>.</p>
+<p>Типичная ошибка — ждать, что после добавления элемента вырастет <code>Length</code> массива: у массива такой операции нет, <code>Add</code> есть только у списка. Если нужен рост, берите <code>List&lt;int&gt;</code>.</p>
 <p><strong>Проверьте себя.</strong> Чему равен последний допустимый индекс в массиве из пяти элементов и что произойдёт при обращении к шестому?</p>
 <h4 id="обход-и-агрегация-сумма-максимум-поиск-без-библиотечных-сокращений">6. Обход и агрегация: сумма, максимум, поиск без библиотечных сокращений</h4>
 <p>Задача «найти максимум» проверяет, понимаете ли вы, как устроен обход. Пока цикл написан руками, ошибка видна; после замены на <code>Max()</code> она прячется, и студент не может объяснить, что делает библиотека.</p>
@@ -2959,7 +2959,7 @@ Duration: 33 ms - Calc.Tests.dll (net10.0)</code></pre>
 <span id="cb91-28"><a href="#cb91-28" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
 <span id="cb91-29"><a href="#cb91-29" aria-hidden="true" tabindex="-1"></a>            <span class="kw">if</span> <span class="op">(</span>value <span class="op">&lt;</span> <span class="dv">0</span><span class="op">)</span></span>
 <span id="cb91-30"><a href="#cb91-30" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
-<span id="cb91-31"><a href="#cb91-31" aria-hidden="true" tabindex="-1"></a>                <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span><span class="fu">nameof</span><span class="op">(</span>value<span class="op">),</span></span>
+<span id="cb91-31"><a href="#cb91-31" aria-hidden="true" tabindex="-1"></a>                <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span><span class="fu">nameof</span><span class="op">(</span>Price<span class="op">),</span></span>
 <span id="cb91-32"><a href="#cb91-32" aria-hidden="true" tabindex="-1"></a>                    <span class="st">&quot;Цена не может быть отрицательной&quot;</span><span class="op">);</span></span>
 <span id="cb91-33"><a href="#cb91-33" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
 <span id="cb91-34"><a href="#cb91-34" aria-hidden="true" tabindex="-1"></a></span>
@@ -2968,8 +2968,8 @@ Duration: 33 ms - Calc.Tests.dll (net10.0)</code></pre>
 <span id="cb91-37"><a href="#cb91-37" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
 <span id="cb91-38"><a href="#cb91-38" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <pre class="text"><code>ArgumentOutOfRangeException: Цена не может быть отрицательной
-(Parameter &#39;value&#39;)</code></pre>
-<p>Проверка сработала и при создании объекта, и при присваивании: оба пути идут через одно свойство. В тексте сообщения указано имя параметра, поэтому стек вызова сразу показывает, чьё значение неверно.</p>
+(Parameter &#39;Price&#39;)</code></pre>
+<p>Проверка сработала и при создании объекта, и при присваивании: оба пути идут через одно свойство. В тексте сообщения указано имя свойства <code>Price</code>: в <code>set</code> неявный параметр называется <code>value</code>, поэтому <code>nameof(value)</code> дал бы бесполезное «Parameter ‘value’» — имя надо писать явно.</p>
 <p>Отдельный приём — <code>readonly</code> для полей-коллекций: <code>private readonly List&lt;Product&gt; _items = new();</code>. Ссылку изменить нельзя, а содержимое меняется через <code>Add</code>, и это защищает от случайной перезаписи списка целиком.</p>
 <p>Типичная ошибка — проверять значение только в конструкторе. Тогда <code>pen.Price = -1m</code> пройдёт, и объект окажется в состоянии, которое «не бывает».</p>
 <p><strong>Проверьте себя.</strong> Почему проверку в <code>set</code> нельзя заменить проверкой в конструкторе?</p>
@@ -6789,9 +6789,10 @@ Duration: 5 s - Threads.Tests.dll (net10.0)</code></pre>
 <div class="sourceCode" id="cb232"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb232-1"><a href="#cb232-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new sln <span class="at">-n</span> Practice07</span>
 <span id="cb232-2"><a href="#cb232-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new console <span class="at">-o</span> src/Sync <span class="at">-f</span> net10.0</span>
 <span id="cb232-3"><a href="#cb232-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new xunit <span class="at">-o</span> tests/Sync.Tests <span class="at">-f</span> net10.0</span>
-<span id="cb232-4"><a href="#cb232-4" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/Sync.Tests reference src/Sync</span>
-<span id="cb232-5"><a href="#cb232-5" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice07.slnx add src/Sync/Sync.csproj <span class="dt">\</span></span>
-<span id="cb232-6"><a href="#cb232-6" aria-hidden="true" tabindex="-1"></a>    tests/Sync.Tests/Sync.Tests.csproj</span></code></pre></div>
+<span id="cb232-4"><a href="#cb232-4" aria-hidden="true" tabindex="-1"></a><span class="fu">rm</span> tests/Sync.Tests/UnitTest1.cs</span>
+<span id="cb232-5"><a href="#cb232-5" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/Sync.Tests reference src/Sync</span>
+<span id="cb232-6"><a href="#cb232-6" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice07.slnx add src/Sync/Sync.csproj <span class="dt">\</span></span>
+<span id="cb232-7"><a href="#cb232-7" aria-hidden="true" tabindex="-1"></a>    tests/Sync.Tests/Sync.Tests.csproj</span></code></pre></div>
 <p><strong>Ожидаемый вывод:</strong> команда <code>dotnet sln Practice07.slnx list</code> печатает два проекта: <code>src/Sync/Sync.csproj</code> и <code>tests/Sync.Tests/Sync.Tests.csproj</code>.</p>
 <p><strong>Проверка:</strong> список содержит ровно два проекта, а каталоги <code>src/Sync</code> и <code>tests/Sync.Tests</code> существуют.</p>
 <p><strong>Скриншот:</strong></p>
@@ -7062,7 +7063,7 @@ Duration: 5 s - Threads.Tests.dll (net10.0)</code></pre>
 <span id="cb244-8"><a href="#cb244-8" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
 <span id="cb244-9"><a href="#cb244-9" aria-hidden="true" tabindex="-1"></a>    mutex<span class="op">.</span><span class="fu">ReleaseMutex</span><span class="op">();</span></span>
 <span id="cb244-10"><a href="#cb244-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
-<p>Остальные четыре проверки добавьте по образцу — вместе с тремя выше их восемь:</p>
+<p>Ниже — ещё пять проверок (последняя из них <code>Theory</code> с двумя случаями). Вместе с тестом шага 4 их получается восемь:</p>
 <div class="sourceCode" id="cb245"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb245-1"><a href="#cb245-1" aria-hidden="true" tabindex="-1"></a><span class="op">[</span>Fact<span class="op">]</span></span>
 <span id="cb245-2"><a href="#cb245-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">void</span> <span class="fu">Withdrawal_above_balance_is_refused</span><span class="op">()</span></span>
 <span id="cb245-3"><a href="#cb245-3" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
@@ -8065,20 +8066,22 @@ Duration: 1 s - AsyncLoad.Tests.dll (net10.0)</code></pre>
 <h4 id="ensurecreated-и-миграции-две-стратегии-создания-схемы">3. <code>EnsureCreated</code> и миграции: две стратегии создания схемы</h4>
 <p>На первом запуске базы ещё нет. Есть два способа её создать: <code>EnsureCreated</code> строит схему по текущей модели, миграции создают версии схемы и позволяют обновлять существующую базу без потери данных.</p>
 <p><code>EnsureCreated</code> удобен для учебного примера: одна строка, и база готова. Для рабочего проекта он не годится: при изменении модели схема не обновится, а единственный способ применить изменение — удалить базу.</p>
-<div class="sourceCode" id="cb286"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb286-1"><a href="#cb286-1" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> options <span class="op">=</span> <span class="kw">new</span> DbContextOptionsBuilder<span class="op">&lt;</span>ShopContext<span class="op">&gt;()</span></span>
-<span id="cb286-2"><a href="#cb286-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">UseSqlite</span><span class="op">(</span><span class="st">&quot;Data Source=shop.db&quot;</span><span class="op">)</span></span>
-<span id="cb286-3"><a href="#cb286-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">Options</span><span class="op">;</span></span>
-<span id="cb286-4"><a href="#cb286-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb286-5"><a href="#cb286-5" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> <span class="dt">var</span> db <span class="op">=</span> <span class="kw">new</span> <span class="fu">ShopContext</span><span class="op">(</span>options<span class="op">);</span></span>
-<span id="cb286-6"><a href="#cb286-6" aria-hidden="true" tabindex="-1"></a>db<span class="op">.</span><span class="fu">Database</span><span class="op">.</span><span class="fu">EnsureCreated</span><span class="op">();</span></span>
-<span id="cb286-7"><a href="#cb286-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb286-8"><a href="#cb286-8" aria-hidden="true" tabindex="-1"></a>db<span class="op">.</span><span class="fu">Products</span><span class="op">.</span><span class="fu">Add</span><span class="op">(</span><span class="kw">new</span> Product <span class="op">{</span> Name <span class="op">=</span> <span class="st">&quot;Ручка&quot;</span><span class="op">,</span> Price <span class="op">=</span> <span class="fl">45.50m</span> <span class="op">});</span></span>
-<span id="cb286-9"><a href="#cb286-9" aria-hidden="true" tabindex="-1"></a>db<span class="op">.</span><span class="fu">SaveChanges</span><span class="op">();</span></span>
-<span id="cb286-10"><a href="#cb286-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb286-11"><a href="#cb286-11" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span>Product product <span class="kw">in</span> db<span class="op">.</span><span class="fu">Products</span><span class="op">.</span><span class="fu">OrderBy</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Price</span><span class="op">))</span></span>
-<span id="cb286-12"><a href="#cb286-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb286-13"><a href="#cb286-13" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;{product.Id}: {product.Name} — {product.Price:0.00}&quot;</span><span class="op">);</span></span>
-<span id="cb286-14"><a href="#cb286-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb286"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb286-1"><a href="#cb286-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb286-2"><a href="#cb286-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb286-3"><a href="#cb286-3" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> options <span class="op">=</span> <span class="kw">new</span> DbContextOptionsBuilder<span class="op">&lt;</span>ShopContext<span class="op">&gt;()</span></span>
+<span id="cb286-4"><a href="#cb286-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">UseSqlite</span><span class="op">(</span><span class="st">&quot;Data Source=shop.db&quot;</span><span class="op">)</span></span>
+<span id="cb286-5"><a href="#cb286-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">Options</span><span class="op">;</span></span>
+<span id="cb286-6"><a href="#cb286-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb286-7"><a href="#cb286-7" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> <span class="dt">var</span> db <span class="op">=</span> <span class="kw">new</span> <span class="fu">ShopContext</span><span class="op">(</span>options<span class="op">);</span></span>
+<span id="cb286-8"><a href="#cb286-8" aria-hidden="true" tabindex="-1"></a>db<span class="op">.</span><span class="fu">Database</span><span class="op">.</span><span class="fu">EnsureCreated</span><span class="op">();</span></span>
+<span id="cb286-9"><a href="#cb286-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb286-10"><a href="#cb286-10" aria-hidden="true" tabindex="-1"></a>db<span class="op">.</span><span class="fu">Products</span><span class="op">.</span><span class="fu">Add</span><span class="op">(</span><span class="kw">new</span> Product <span class="op">{</span> Name <span class="op">=</span> <span class="st">&quot;Ручка&quot;</span><span class="op">,</span> Price <span class="op">=</span> <span class="fl">45.50m</span> <span class="op">});</span></span>
+<span id="cb286-11"><a href="#cb286-11" aria-hidden="true" tabindex="-1"></a>db<span class="op">.</span><span class="fu">SaveChanges</span><span class="op">();</span></span>
+<span id="cb286-12"><a href="#cb286-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb286-13"><a href="#cb286-13" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span>Product product <span class="kw">in</span> db<span class="op">.</span><span class="fu">Products</span><span class="op">.</span><span class="fu">OrderBy</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Price</span><span class="op">))</span></span>
+<span id="cb286-14"><a href="#cb286-14" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb286-15"><a href="#cb286-15" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;{product.Id}: {product.Name} — {product.Price:0.00}&quot;</span><span class="op">);</span></span>
+<span id="cb286-16"><a href="#cb286-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <pre class="text"><code>1: Ручка — 45.50</code></pre>
 <p>Строка <code>SaveChanges</code> отправляет изменения в базу одной транзакцией: до неё <code>Add</code> только помечает объект как добавленный. Запрос <code>db.Products</code> после сохранения читает уже из базы, поэтому <code>Id</code> заполнен.</p>
 <p>Миграции создают командой <code>dotnet ef migrations add &lt;Имя&gt;</code> и применяют командой <code>dotnet ef database update</code>. Команда <code>dotnet ef</code> — отдельный инструмент: его ставят командой <code>dotnet tool install --global dotnet-ef</code>, а в проект добавляют пакет <code>Microsoft.EntityFrameworkCore.Design</code>. В проект добавляется папка <code>Migrations</code> с файлами, описывающими изменение схемы; они входят в репозиторий и применяются на любой машине.</p>
@@ -8125,7 +8128,7 @@ Duration: 1 s - AsyncLoad.Tests.dll (net10.0)</code></pre>
 <span id="cb290-9"><a href="#cb290-9" aria-hidden="true" tabindex="-1"></a>app<span class="op">.</span><span class="fu">Run</span><span class="op">();</span></span></code></pre></div>
 <p>Запрос <code>GET /api/products</code> вернул фактический ответ с двумя товарами:</p>
 <pre class="text"><code>[{&quot;id&quot;:1,&quot;name&quot;:&quot;Ручка&quot;,&quot;price&quot;:45.5},{&quot;id&quot;:2,&quot;name&quot;:&quot;Тетрадь&quot;,&quot;price&quot;:89.0}]</code></pre>
-<p>ORM вернул объекты, платформа превратила их в JSON по именам свойств. Обратите внимание: <code>45.50</code> в JSON стало <code>45.5</code> — сериализатор записывает число в кратчайшем виде, и хвостовой ноль в значение не попадает.</p>
+<p>ORM вернул объекты, платформа превратила их в JSON по именам свойств. Обратите внимание: <code>45.50</code> в JSON стало <code>45.5</code>. Это следствие хранения: в SQLite столбец объявлен как <code>TEXT</code>, значение читается обратно строкой «45.50» и превращается в <code>decimal</code> без масштаба, поэтому сериализатор уже не знает про второй знак. Масштаб <code>decimal</code> сам по себе сохраняется: <code>45.50m</code> в памяти остаётся <code>45.50m</code>.</p>
 <p>Типичная ошибка — отдавать наружу класс модели со всеми полями, включая служебные. Для API заводят отдельный класс ответа (<code>DTO</code>), чтобы модель базы и формат ответа менялись независимо.</p>
 <p><strong>Проверьте себя.</strong> Почему контекст базы регистрируют в <code>builder.Services</code>, а не создают внутри обработчика?</p>
 <h4 id="где-orm-вредит-типичные-дефекты">7. Где ORM вредит: типичные дефекты</h4>
@@ -10434,121 +10437,122 @@ Duration: 1 s - OrdersApi.Tests.dll (net10.0)</code></pre>
 <span id="cb386-7"><a href="#cb386-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
 <span id="cb386-8"><a href="#cb386-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span><span class="fu">nameof</span><span class="op">(</span>size<span class="op">));</span></span>
 <span id="cb386-9"><a href="#cb386-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
-<p><strong>Ожидаемый вывод:</strong> тесты <code>Wrong_page_number_is_rejected</code> и <code>Wrong_page_size_is_rejected</code> проходят, то есть исключение действительно бросается.</p>
+<p><strong>Ожидаемый вывод:</strong> тесты <code>Wrong_page_number_is_rejected</code> и <code>Wrong_page_size_is_rejected</code> проходят, то есть исключение действительно бросается. Их код появится в шаге 6; до него проверьте отказ вручную.</p>
+<div class="sourceCode" id="cb387"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb387-1"><a href="#cb387-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/CatalogQuery <span class="dv">2</span><span class="op">&gt;&amp;</span><span class="dv">1</span> <span class="kw">|</span> <span class="fu">grep</span> <span class="at">-c</span> <span class="st">&quot;стр.&quot;</span></span></code></pre></div>
+<p>Команда должна напечатать <code>2</code> — две страницы по одному товару.</p>
 <p><strong>Проверка:</strong> вызов <code>Page(null, 0, 10)</code> и <code>Page(null, 1, 51)</code> дают <code>ArgumentOutOfRangeException</code>, а не пустой список.</p>
 <p><strong>Скриншот:</strong> <code>assets/screenshots/4-p12/step-02.png</code> — фактический прогон тестов, где эти проверки видны в числе пройденных.</p>
 <p><strong>Если пошло не так:</strong> если исключение не бросается, проверки стоят после <code>Skip(page - 1)</code>, и отрицательное значение уже попало в запрос.</p>
 <h5 id="шаг-6.-покрыть-страницы-и-поиск-тестами">Шаг 6. Покрыть страницы и поиск тестами</h5>
 <p><strong>Зачем:</strong> тест проверяет то, что трудно увидеть глазами: страницы не пересекаются, а поиск возвращает ожидаемое число строк.</p>
 <p><strong>Выполните:</strong> создайте проект тестов с провайдером <code>InMemory</code> и добавьте проверки страниц.</p>
-<div class="sourceCode" id="cb387"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb387-1"><a href="#cb387-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new xunit <span class="at">-o</span> tests/CatalogQuery.Tests <span class="at">-f</span> net10.0</span>
-<span id="cb387-2"><a href="#cb387-2" aria-hidden="true" tabindex="-1"></a><span class="fu">rm</span> tests/CatalogQuery.Tests/UnitTest1.cs</span>
-<span id="cb387-3"><a href="#cb387-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/CatalogQuery.Tests package <span class="dt">\</span></span>
-<span id="cb387-4"><a href="#cb387-4" aria-hidden="true" tabindex="-1"></a>    Microsoft.EntityFrameworkCore.InMemory <span class="at">--version</span> 10.0.0</span>
-<span id="cb387-5"><a href="#cb387-5" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/CatalogQuery.Tests reference src/CatalogQuery</span>
-<span id="cb387-6"><a href="#cb387-6" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice12.slnx add <span class="dt">\</span></span>
-<span id="cb387-7"><a href="#cb387-7" aria-hidden="true" tabindex="-1"></a>    tests/CatalogQuery.Tests/CatalogQuery.Tests.csproj</span></code></pre></div>
-<div class="sourceCode" id="cb388"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb388-1"><a href="#cb388-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> CatalogQuery<span class="op">;</span></span>
-<span id="cb388-2"><a href="#cb388-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
-<span id="cb388-3"><a href="#cb388-3" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Xunit<span class="op">;</span></span>
-<span id="cb388-4"><a href="#cb388-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-5"><a href="#cb388-5" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> CatalogQuery<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
-<span id="cb388-6"><a href="#cb388-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-7"><a href="#cb388-7" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> CatalogTests</span>
-<span id="cb388-8"><a href="#cb388-8" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb388-9"><a href="#cb388-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">static</span> CatalogContext <span class="fu">NewContext</span><span class="op">()</span></span>
-<span id="cb388-10"><a href="#cb388-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
-<span id="cb388-11"><a href="#cb388-11" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> options <span class="op">=</span> <span class="kw">new</span> DbContextOptionsBuilder<span class="op">&lt;</span>CatalogContext<span class="op">&gt;()</span></span>
-<span id="cb388-12"><a href="#cb388-12" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">UseInMemoryDatabase</span><span class="op">(</span>databaseName<span class="op">:</span> Guid<span class="op">.</span><span class="fu">NewGuid</span><span class="op">().</span><span class="fu">ToString</span><span class="op">())</span></span>
-<span id="cb388-13"><a href="#cb388-13" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">Options</span><span class="op">;</span></span>
-<span id="cb388-14"><a href="#cb388-14" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> context <span class="op">=</span> <span class="kw">new</span> <span class="fu">CatalogContext</span><span class="op">(</span>options<span class="op">);</span></span>
-<span id="cb388-15"><a href="#cb388-15" aria-hidden="true" tabindex="-1"></a>        context<span class="op">.</span><span class="fu">Products</span><span class="op">.</span><span class="fu">AddRange</span><span class="op">(</span></span>
-<span id="cb388-16"><a href="#cb388-16" aria-hidden="true" tabindex="-1"></a>            <span class="kw">new</span> Product <span class="op">{</span> Name <span class="op">=</span> <span class="st">&quot;Ручка синяя&quot;</span><span class="op">,</span> Price <span class="op">=</span> <span class="fl">45.50m</span> <span class="op">},</span></span>
-<span id="cb388-17"><a href="#cb388-17" aria-hidden="true" tabindex="-1"></a>            <span class="kw">new</span> Product <span class="op">{</span> Name <span class="op">=</span> <span class="st">&quot;Ручка красная&quot;</span><span class="op">,</span> Price <span class="op">=</span> <span class="fl">52.00m</span> <span class="op">},</span></span>
-<span id="cb388-18"><a href="#cb388-18" aria-hidden="true" tabindex="-1"></a>            <span class="kw">new</span> Product <span class="op">{</span> Name <span class="op">=</span> <span class="st">&quot;Тетрадь&quot;</span><span class="op">,</span> Price <span class="op">=</span> <span class="fl">89.00m</span> <span class="op">},</span></span>
-<span id="cb388-19"><a href="#cb388-19" aria-hidden="true" tabindex="-1"></a>            <span class="kw">new</span> Product <span class="op">{</span> Name <span class="op">=</span> <span class="st">&quot;Блокнот&quot;</span><span class="op">,</span> Price <span class="op">=</span> <span class="fl">150.00m</span> <span class="op">});</span></span>
-<span id="cb388-20"><a href="#cb388-20" aria-hidden="true" tabindex="-1"></a>        context<span class="op">.</span><span class="fu">SaveChanges</span><span class="op">();</span></span>
-<span id="cb388-21"><a href="#cb388-21" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> context<span class="op">;</span></span>
-<span id="cb388-22"><a href="#cb388-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
-<span id="cb388-23"><a href="#cb388-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-24"><a href="#cb388-24" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
-<span id="cb388-25"><a href="#cb388-25" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Count_without_filter_returns_all_rows</span><span class="op">()</span></span>
-<span id="cb388-26"><a href="#cb388-26" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
-<span id="cb388-27"><a href="#cb388-27" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
-<span id="cb388-28"><a href="#cb388-28" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
-<span id="cb388-29"><a href="#cb388-29" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-30"><a href="#cb388-30" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">4</span><span class="op">,</span> catalog<span class="op">.</span><span class="fu">Count</span><span class="op">());</span></span>
-<span id="cb388-31"><a href="#cb388-31" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
-<span id="cb388-32"><a href="#cb388-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-33"><a href="#cb388-33" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
-<span id="cb388-34"><a href="#cb388-34" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Search_filters_by_substring</span><span class="op">()</span></span>
-<span id="cb388-35"><a href="#cb388-35" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
-<span id="cb388-36"><a href="#cb388-36" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
-<span id="cb388-37"><a href="#cb388-37" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
-<span id="cb388-38"><a href="#cb388-38" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-39"><a href="#cb388-39" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">2</span><span class="op">,</span> catalog<span class="op">.</span><span class="fu">Count</span><span class="op">(</span><span class="st">&quot;Ручка&quot;</span><span class="op">));</span></span>
-<span id="cb388-40"><a href="#cb388-40" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
-<span id="cb388-41"><a href="#cb388-41" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-42"><a href="#cb388-42" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
-<span id="cb388-43"><a href="#cb388-43" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">First_page_returns_cheapest_item</span><span class="op">()</span></span>
-<span id="cb388-44"><a href="#cb388-44" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
-<span id="cb388-45"><a href="#cb388-45" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
-<span id="cb388-46"><a href="#cb388-46" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
-<span id="cb388-47"><a href="#cb388-47" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-48"><a href="#cb388-48" aria-hidden="true" tabindex="-1"></a>        Product first <span class="op">=</span> catalog<span class="op">.</span><span class="fu">Page</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">1</span><span class="op">).</span><span class="fu">Single</span><span class="op">();</span></span>
-<span id="cb388-49"><a href="#cb388-49" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-50"><a href="#cb388-50" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;Ручка синяя&quot;</span><span class="op">,</span> first<span class="op">.</span><span class="fu">Name</span><span class="op">);</span></span>
-<span id="cb388-51"><a href="#cb388-51" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
-<span id="cb388-52"><a href="#cb388-52" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-53"><a href="#cb388-53" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
-<span id="cb388-54"><a href="#cb388-54" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Second_page_returns_next_item_by_price</span><span class="op">()</span></span>
-<span id="cb388-55"><a href="#cb388-55" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
-<span id="cb388-56"><a href="#cb388-56" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
-<span id="cb388-57"><a href="#cb388-57" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
-<span id="cb388-58"><a href="#cb388-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-59"><a href="#cb388-59" aria-hidden="true" tabindex="-1"></a>        Product second <span class="op">=</span> catalog<span class="op">.</span><span class="fu">Page</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">1</span><span class="op">).</span><span class="fu">Single</span><span class="op">();</span></span>
-<span id="cb388-60"><a href="#cb388-60" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-61"><a href="#cb388-61" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;Ручка красная&quot;</span><span class="op">,</span> second<span class="op">.</span><span class="fu">Name</span><span class="op">);</span></span>
-<span id="cb388-62"><a href="#cb388-62" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
-<span id="cb388-63"><a href="#cb388-63" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-64"><a href="#cb388-64" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
-<span id="cb388-65"><a href="#cb388-65" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Pages_do_not_intersect</span><span class="op">()</span></span>
-<span id="cb388-66"><a href="#cb388-66" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
-<span id="cb388-67"><a href="#cb388-67" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
-<span id="cb388-68"><a href="#cb388-68" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
-<span id="cb388-69"><a href="#cb388-69" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-70"><a href="#cb388-70" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> first <span class="op">=</span> catalog<span class="op">.</span><span class="fu">Page</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">2</span><span class="op">).</span><span class="fu">Select</span><span class="op">(</span>item <span class="op">=&gt;</span> item<span class="op">.</span><span class="fu">Id</span><span class="op">).</span><span class="fu">ToList</span><span class="op">();</span></span>
-<span id="cb388-71"><a href="#cb388-71" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> second <span class="op">=</span> catalog<span class="op">.</span><span class="fu">Page</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">2</span><span class="op">).</span><span class="fu">Select</span><span class="op">(</span>item <span class="op">=&gt;</span> item<span class="op">.</span><span class="fu">Id</span><span class="op">).</span><span class="fu">ToList</span><span class="op">();</span></span>
-<span id="cb388-72"><a href="#cb388-72" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-73"><a href="#cb388-73" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Empty</span><span class="op">(</span>first<span class="op">.</span><span class="fu">Intersect</span><span class="op">(</span>second<span class="op">));</span></span>
-<span id="cb388-74"><a href="#cb388-74" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
-<span id="cb388-75"><a href="#cb388-75" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-76"><a href="#cb388-76" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
-<span id="cb388-77"><a href="#cb388-77" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">0</span><span class="op">)]</span></span>
-<span id="cb388-78"><a href="#cb388-78" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(-</span><span class="dv">1</span><span class="op">)]</span></span>
-<span id="cb388-79"><a href="#cb388-79" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Wrong_page_number_is_rejected</span><span class="op">(</span><span class="dt">int</span> page<span class="op">)</span></span>
-<span id="cb388-80"><a href="#cb388-80" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
-<span id="cb388-81"><a href="#cb388-81" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
-<span id="cb388-82"><a href="#cb388-82" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
-<span id="cb388-83"><a href="#cb388-83" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-84"><a href="#cb388-84" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>ArgumentOutOfRangeException<span class="op">&gt;(</span></span>
-<span id="cb388-85"><a href="#cb388-85" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> catalog<span class="op">.</span><span class="fu">Page</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> page<span class="op">,</span> <span class="dv">10</span><span class="op">));</span></span>
-<span id="cb388-86"><a href="#cb388-86" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
-<span id="cb388-87"><a href="#cb388-87" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-88"><a href="#cb388-88" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
-<span id="cb388-89"><a href="#cb388-89" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">0</span><span class="op">)]</span></span>
-<span id="cb388-90"><a href="#cb388-90" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">51</span><span class="op">)]</span></span>
-<span id="cb388-91"><a href="#cb388-91" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Wrong_page_size_is_rejected</span><span class="op">(</span><span class="dt">int</span> size<span class="op">)</span></span>
-<span id="cb388-92"><a href="#cb388-92" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
-<span id="cb388-93"><a href="#cb388-93" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
-<span id="cb388-94"><a href="#cb388-94" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
-<span id="cb388-95"><a href="#cb388-95" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb388-96"><a href="#cb388-96" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>ArgumentOutOfRangeException<span class="op">&gt;(</span></span>
-<span id="cb388-97"><a href="#cb388-97" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> catalog<span class="op">.</span><span class="fu">Page</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> size<span class="op">));</span></span>
-<span id="cb388-98"><a href="#cb388-98" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
-<span id="cb388-99"><a href="#cb388-99" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
-<p>Дальше по образцу добавьте проверки поиска, первой и второй страницы, а также отказов при неверных <code>page</code> и <code>size</code>. В эталоне таких проверок девять, и <code>dotnet test</code> показывает <code>Passed: 9</code>.</p>
-<div class="sourceCode" id="cb389"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb389-1"><a href="#cb389-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Practice12.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
+<div class="sourceCode" id="cb388"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb388-1"><a href="#cb388-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new xunit <span class="at">-o</span> tests/CatalogQuery.Tests <span class="at">-f</span> net10.0</span>
+<span id="cb388-2"><a href="#cb388-2" aria-hidden="true" tabindex="-1"></a><span class="fu">rm</span> tests/CatalogQuery.Tests/UnitTest1.cs</span>
+<span id="cb388-3"><a href="#cb388-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/CatalogQuery.Tests package <span class="dt">\</span></span>
+<span id="cb388-4"><a href="#cb388-4" aria-hidden="true" tabindex="-1"></a>    Microsoft.EntityFrameworkCore.InMemory <span class="at">--version</span> 10.0.0</span>
+<span id="cb388-5"><a href="#cb388-5" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/CatalogQuery.Tests reference src/CatalogQuery</span>
+<span id="cb388-6"><a href="#cb388-6" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice12.slnx add <span class="dt">\</span></span>
+<span id="cb388-7"><a href="#cb388-7" aria-hidden="true" tabindex="-1"></a>    tests/CatalogQuery.Tests/CatalogQuery.Tests.csproj</span></code></pre></div>
+<div class="sourceCode" id="cb389"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb389-1"><a href="#cb389-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> CatalogQuery<span class="op">;</span></span>
+<span id="cb389-2"><a href="#cb389-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Microsoft<span class="op">.</span><span class="fu">EntityFrameworkCore</span><span class="op">;</span></span>
+<span id="cb389-3"><a href="#cb389-3" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Xunit<span class="op">;</span></span>
+<span id="cb389-4"><a href="#cb389-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-5"><a href="#cb389-5" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> CatalogQuery<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb389-6"><a href="#cb389-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-7"><a href="#cb389-7" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> CatalogTests</span>
+<span id="cb389-8"><a href="#cb389-8" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb389-9"><a href="#cb389-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">static</span> CatalogContext <span class="fu">NewContext</span><span class="op">()</span></span>
+<span id="cb389-10"><a href="#cb389-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb389-11"><a href="#cb389-11" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> options <span class="op">=</span> <span class="kw">new</span> DbContextOptionsBuilder<span class="op">&lt;</span>CatalogContext<span class="op">&gt;()</span></span>
+<span id="cb389-12"><a href="#cb389-12" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">UseInMemoryDatabase</span><span class="op">(</span>databaseName<span class="op">:</span> Guid<span class="op">.</span><span class="fu">NewGuid</span><span class="op">().</span><span class="fu">ToString</span><span class="op">())</span></span>
+<span id="cb389-13"><a href="#cb389-13" aria-hidden="true" tabindex="-1"></a>            <span class="op">.</span><span class="fu">Options</span><span class="op">;</span></span>
+<span id="cb389-14"><a href="#cb389-14" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> context <span class="op">=</span> <span class="kw">new</span> <span class="fu">CatalogContext</span><span class="op">(</span>options<span class="op">);</span></span>
+<span id="cb389-15"><a href="#cb389-15" aria-hidden="true" tabindex="-1"></a>        context<span class="op">.</span><span class="fu">Products</span><span class="op">.</span><span class="fu">AddRange</span><span class="op">(</span></span>
+<span id="cb389-16"><a href="#cb389-16" aria-hidden="true" tabindex="-1"></a>            <span class="kw">new</span> Product <span class="op">{</span> Name <span class="op">=</span> <span class="st">&quot;Блокнот&quot;</span><span class="op">,</span> Price <span class="op">=</span> <span class="fl">150.00m</span> <span class="op">},</span></span>
+<span id="cb389-17"><a href="#cb389-17" aria-hidden="true" tabindex="-1"></a>            <span class="kw">new</span> Product <span class="op">{</span> Name <span class="op">=</span> <span class="st">&quot;Ручка красная&quot;</span><span class="op">,</span> Price <span class="op">=</span> <span class="fl">52.00m</span> <span class="op">},</span></span>
+<span id="cb389-18"><a href="#cb389-18" aria-hidden="true" tabindex="-1"></a>            <span class="kw">new</span> Product <span class="op">{</span> Name <span class="op">=</span> <span class="st">&quot;Тетрадь&quot;</span><span class="op">,</span> Price <span class="op">=</span> <span class="fl">89.00m</span> <span class="op">},</span></span>
+<span id="cb389-19"><a href="#cb389-19" aria-hidden="true" tabindex="-1"></a>            <span class="kw">new</span> Product <span class="op">{</span> Name <span class="op">=</span> <span class="st">&quot;Ручка синяя&quot;</span><span class="op">,</span> Price <span class="op">=</span> <span class="fl">45.50m</span> <span class="op">});</span></span>
+<span id="cb389-20"><a href="#cb389-20" aria-hidden="true" tabindex="-1"></a>        context<span class="op">.</span><span class="fu">SaveChanges</span><span class="op">();</span></span>
+<span id="cb389-21"><a href="#cb389-21" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> context<span class="op">;</span></span>
+<span id="cb389-22"><a href="#cb389-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb389-23"><a href="#cb389-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-24"><a href="#cb389-24" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb389-25"><a href="#cb389-25" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Count_without_filter_returns_all_rows</span><span class="op">()</span></span>
+<span id="cb389-26"><a href="#cb389-26" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb389-27"><a href="#cb389-27" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb389-28"><a href="#cb389-28" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
+<span id="cb389-29"><a href="#cb389-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-30"><a href="#cb389-30" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">4</span><span class="op">,</span> catalog<span class="op">.</span><span class="fu">Count</span><span class="op">());</span></span>
+<span id="cb389-31"><a href="#cb389-31" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb389-32"><a href="#cb389-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-33"><a href="#cb389-33" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb389-34"><a href="#cb389-34" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Search_filters_by_substring</span><span class="op">()</span></span>
+<span id="cb389-35"><a href="#cb389-35" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb389-36"><a href="#cb389-36" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb389-37"><a href="#cb389-37" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
+<span id="cb389-38"><a href="#cb389-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-39"><a href="#cb389-39" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">2</span><span class="op">,</span> catalog<span class="op">.</span><span class="fu">Count</span><span class="op">(</span><span class="st">&quot;Ручка&quot;</span><span class="op">));</span></span>
+<span id="cb389-40"><a href="#cb389-40" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb389-41"><a href="#cb389-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-42"><a href="#cb389-42" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb389-43"><a href="#cb389-43" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">First_page_returns_cheapest_item</span><span class="op">()</span></span>
+<span id="cb389-44"><a href="#cb389-44" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb389-45"><a href="#cb389-45" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb389-46"><a href="#cb389-46" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
+<span id="cb389-47"><a href="#cb389-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-48"><a href="#cb389-48" aria-hidden="true" tabindex="-1"></a>        Product first <span class="op">=</span> catalog<span class="op">.</span><span class="fu">Page</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">1</span><span class="op">).</span><span class="fu">Single</span><span class="op">();</span></span>
+<span id="cb389-49"><a href="#cb389-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-50"><a href="#cb389-50" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;Ручка синяя&quot;</span><span class="op">,</span> first<span class="op">.</span><span class="fu">Name</span><span class="op">);</span></span>
+<span id="cb389-51"><a href="#cb389-51" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb389-52"><a href="#cb389-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-53"><a href="#cb389-53" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb389-54"><a href="#cb389-54" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Second_page_returns_next_item_by_price</span><span class="op">()</span></span>
+<span id="cb389-55"><a href="#cb389-55" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb389-56"><a href="#cb389-56" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb389-57"><a href="#cb389-57" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
+<span id="cb389-58"><a href="#cb389-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-59"><a href="#cb389-59" aria-hidden="true" tabindex="-1"></a>        Product second <span class="op">=</span> catalog<span class="op">.</span><span class="fu">Page</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">1</span><span class="op">).</span><span class="fu">Single</span><span class="op">();</span></span>
+<span id="cb389-60"><a href="#cb389-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-61"><a href="#cb389-61" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;Ручка красная&quot;</span><span class="op">,</span> second<span class="op">.</span><span class="fu">Name</span><span class="op">);</span></span>
+<span id="cb389-62"><a href="#cb389-62" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb389-63"><a href="#cb389-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-64"><a href="#cb389-64" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb389-65"><a href="#cb389-65" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Pages_do_not_intersect</span><span class="op">()</span></span>
+<span id="cb389-66"><a href="#cb389-66" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb389-67"><a href="#cb389-67" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb389-68"><a href="#cb389-68" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
+<span id="cb389-69"><a href="#cb389-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-70"><a href="#cb389-70" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> first <span class="op">=</span> catalog<span class="op">.</span><span class="fu">Page</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">2</span><span class="op">).</span><span class="fu">Select</span><span class="op">(</span>item <span class="op">=&gt;</span> item<span class="op">.</span><span class="fu">Id</span><span class="op">).</span><span class="fu">ToList</span><span class="op">();</span></span>
+<span id="cb389-71"><a href="#cb389-71" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> second <span class="op">=</span> catalog<span class="op">.</span><span class="fu">Page</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">2</span><span class="op">).</span><span class="fu">Select</span><span class="op">(</span>item <span class="op">=&gt;</span> item<span class="op">.</span><span class="fu">Id</span><span class="op">).</span><span class="fu">ToList</span><span class="op">();</span></span>
+<span id="cb389-72"><a href="#cb389-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-73"><a href="#cb389-73" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Empty</span><span class="op">(</span>first<span class="op">.</span><span class="fu">Intersect</span><span class="op">(</span>second<span class="op">));</span></span>
+<span id="cb389-74"><a href="#cb389-74" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb389-75"><a href="#cb389-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-76"><a href="#cb389-76" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
+<span id="cb389-77"><a href="#cb389-77" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">0</span><span class="op">)]</span></span>
+<span id="cb389-78"><a href="#cb389-78" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(-</span><span class="dv">1</span><span class="op">)]</span></span>
+<span id="cb389-79"><a href="#cb389-79" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Wrong_page_number_is_rejected</span><span class="op">(</span><span class="dt">int</span> page<span class="op">)</span></span>
+<span id="cb389-80"><a href="#cb389-80" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb389-81"><a href="#cb389-81" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb389-82"><a href="#cb389-82" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
+<span id="cb389-83"><a href="#cb389-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-84"><a href="#cb389-84" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>ArgumentOutOfRangeException<span class="op">&gt;(</span></span>
+<span id="cb389-85"><a href="#cb389-85" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> catalog<span class="op">.</span><span class="fu">Page</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> page<span class="op">,</span> <span class="dv">10</span><span class="op">));</span></span>
+<span id="cb389-86"><a href="#cb389-86" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb389-87"><a href="#cb389-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-88"><a href="#cb389-88" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
+<span id="cb389-89"><a href="#cb389-89" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">0</span><span class="op">)]</span></span>
+<span id="cb389-90"><a href="#cb389-90" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">51</span><span class="op">)]</span></span>
+<span id="cb389-91"><a href="#cb389-91" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Wrong_page_size_is_rejected</span><span class="op">(</span><span class="dt">int</span> size<span class="op">)</span></span>
+<span id="cb389-92"><a href="#cb389-92" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb389-93"><a href="#cb389-93" aria-hidden="true" tabindex="-1"></a>        <span class="kw">using</span> CatalogContext context <span class="op">=</span> <span class="fu">NewContext</span><span class="op">();</span></span>
+<span id="cb389-94"><a href="#cb389-94" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> catalog <span class="op">=</span> <span class="kw">new</span> <span class="fu">Catalog</span><span class="op">(</span>context<span class="op">);</span></span>
+<span id="cb389-95"><a href="#cb389-95" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb389-96"><a href="#cb389-96" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>ArgumentOutOfRangeException<span class="op">&gt;(</span></span>
+<span id="cb389-97"><a href="#cb389-97" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> catalog<span class="op">.</span><span class="fu">Page</span><span class="op">(</span><span class="kw">null</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> size<span class="op">));</span></span>
+<span id="cb389-98"><a href="#cb389-98" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb389-99"><a href="#cb389-99" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb390"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb390-1"><a href="#cb390-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Practice12.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
 <p><strong>Ожидаемый вывод:</strong></p>
 <pre class="text"><code>Passed!  - Failed:     0, Passed:     9, Skipped:     0, Total:     9,
 Duration: 696 ms - CatalogQuery.Tests.dll (net10.0)</code></pre>

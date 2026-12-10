@@ -148,7 +148,7 @@ public class Product
         {
             if (value < 0)
             {
-                throw new ArgumentOutOfRangeException(nameof(value),
+                throw new ArgumentOutOfRangeException(nameof(Price),
                     "Цена не может быть отрицательной");
             }
 
@@ -160,12 +160,13 @@ public class Product
 
 ```text
 ArgumentOutOfRangeException: Цена не может быть отрицательной
-(Parameter 'value')
+(Parameter 'Price')
 ```
 
 Проверка сработала и при создании объекта, и при присваивании: оба пути идут
-через одно свойство. В тексте сообщения указано имя параметра, поэтому стек
-вызова сразу показывает, чьё значение неверно.
+через одно свойство. В тексте сообщения указано имя свойства `Price`: в `set` неявный параметр
+называется `value`, поэтому `nameof(value)` дал бы бесполезное «Parameter
+'value'» — имя надо писать явно.
 
 Отдельный приём — `readonly` для полей-коллекций: `private readonly List<Product>
 _items = new();`. Ссылку изменить нельзя, а содержимое меняется через `Add`, и

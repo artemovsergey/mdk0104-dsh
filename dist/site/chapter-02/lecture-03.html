@@ -97,7 +97,7 @@
 <span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
 <span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>            <span class="kw">if</span> <span class="op">(</span>value <span class="op">&lt;</span> <span class="dv">0</span><span class="op">)</span></span>
 <span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
-<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>                <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span><span class="fu">nameof</span><span class="op">(</span>value<span class="op">),</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>                <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span><span class="fu">nameof</span><span class="op">(</span>Price<span class="op">),</span></span>
 <span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>                    <span class="st">&quot;Цена не может быть отрицательной&quot;</span><span class="op">);</span></span>
 <span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
 <span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a></span>
@@ -106,8 +106,8 @@
 <span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
 <span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <pre class="text"><code>ArgumentOutOfRangeException: Цена не может быть отрицательной
-(Parameter &#39;value&#39;)</code></pre>
-<p>Проверка сработала и при создании объекта, и при присваивании: оба пути идут через одно свойство. В тексте сообщения указано имя параметра, поэтому стек вызова сразу показывает, чьё значение неверно.</p>
+(Parameter &#39;Price&#39;)</code></pre>
+<p>Проверка сработала и при создании объекта, и при присваивании: оба пути идут через одно свойство. В тексте сообщения указано имя свойства <code>Price</code>: в <code>set</code> неявный параметр называется <code>value</code>, поэтому <code>nameof(value)</code> дал бы бесполезное «Parameter ‘value’» — имя надо писать явно.</p>
 <p>Отдельный приём — <code>readonly</code> для полей-коллекций: <code>private readonly List&lt;Product&gt; _items = new();</code>. Ссылку изменить нельзя, а содержимое меняется через <code>Add</code>, и это защищает от случайной перезаписи списка целиком.</p>
 <p>Типичная ошибка — проверять значение только в конструкторе. Тогда <code>pen.Price = -1m</code> пройдёт, и объект окажется в состоянии, которое «не бывает».</p>
 <p><strong>Проверьте себя.</strong> Почему проверку в <code>set</code> нельзя заменить проверкой в конструкторе?</p>

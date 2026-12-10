@@ -53,6 +53,7 @@ planned: false
 dotnet new sln -n Practice07
 dotnet new console -o src/Sync -f net10.0
 dotnet new xunit -o tests/Sync.Tests -f net10.0
+rm tests/Sync.Tests/UnitTest1.cs
 dotnet add tests/Sync.Tests reference src/Sync
 dotnet sln Practice07.slnx add src/Sync/Sync.csproj \
     tests/Sync.Tests/Sync.Tests.csproj
@@ -429,7 +430,8 @@ finally
 }
 ```
 
-Остальные четыре проверки добавьте по образцу — вместе с тремя выше их восемь:
+Ниже — ещё пять проверок (последняя из них `Theory` с двумя случаями). Вместе с
+тестом шага 4 их получается восемь:
 
 ```csharp
 [Fact]

@@ -13,10 +13,10 @@ public class CatalogTests
             .Options;
         var context = new CatalogContext(options);
         context.Products.AddRange(
-            new Product { Name = "Ручка синяя", Price = 45.50m },
+            new Product { Name = "Блокнот", Price = 150.00m },
             new Product { Name = "Ручка красная", Price = 52.00m },
             new Product { Name = "Тетрадь", Price = 89.00m },
-            new Product { Name = "Блокнот", Price = 150.00m });
+            new Product { Name = "Ручка синяя", Price = 45.50m });
         context.SaveChanges();
         return context;
     }

@@ -307,7 +307,13 @@ if (size < 1 || size > 50)
 
 **Ожидаемый вывод:** тесты `Wrong_page_number_is_rejected` и
 `Wrong_page_size_is_rejected` проходят, то есть исключение действительно
-бросается.
+бросается. Их код появится в шаге 6; до него проверьте отказ вручную.
+
+```bash
+dotnet run --project src/CatalogQuery 2>&1 | grep -c "стр."
+```
+
+Команда должна напечатать `2` — две страницы по одному товару.
 
 **Проверка:** вызов `Page(null, 0, 10)` и `Page(null, 1, 51)` дают
 `ArgumentOutOfRangeException`, а не пустой список.
@@ -352,10 +358,10 @@ public class CatalogTests
             .Options;
         var context = new CatalogContext(options);
         context.Products.AddRange(
-            new Product { Name = "Ручка синяя", Price = 45.50m },
+            new Product { Name = "Блокнот", Price = 150.00m },
             new Product { Name = "Ручка красная", Price = 52.00m },
             new Product { Name = "Тетрадь", Price = 89.00m },
-            new Product { Name = "Блокнот", Price = 150.00m });
+            new Product { Name = "Ручка синяя", Price = 45.50m });
         context.SaveChanges();
         return context;
     }
@@ -438,9 +444,6 @@ public class CatalogTests
 }
 ```
 
-Дальше по образцу добавьте проверки поиска, первой и второй страницы, а также
-отказов при неверных `page` и `size`. В эталоне таких проверок девять, и
-`dotnet test` показывает `Passed: 9`.
 
 ```bash
 dotnet test Practice12.slnx --nologo -v q
