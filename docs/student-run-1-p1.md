@@ -1,3 +1,11 @@
+---
+object: docs/student-run-1-p1.md
+lesson: 1-p1
+verdict: прошёл
+student: student-agent
+run_at: 2026-12-10
+---
+
 # Прогон практики 1-p1 слепым студентом
 
 **Дата:** 2026-12-10

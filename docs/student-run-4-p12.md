@@ -1,3 +1,11 @@
+---
+object: docs/student-run-4-p12.md
+lesson: 4-p12
+verdict: не прошёл
+student: student-agent
+run_at: 2026-12-10
+---
+
 # Прогон практики 4-p12 слепым студентом
 
 **Дата:** 2026-12-10

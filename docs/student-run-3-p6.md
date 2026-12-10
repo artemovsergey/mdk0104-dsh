@@ -1,3 +1,11 @@
+---
+object: docs/student-run-3-p6.md
+lesson: 3-p6
+verdict: прошёл
+student: student-agent
+run_at: 2026-12-10
+---
+
 # Прогон практики 3-p6 слепым студентом
 
 **Дата:** 2026-12-10
