@@ -1,4 +1,36 @@
 schema: 1
 
-# Источники для материалов. Заполняется по мере написания лекций и практик.
+# Библиография курса: используется в КТП, УМК и материалах занятий.
+# Источники взяты из календарно-тематического плана МДК 01.04 (документ
+# преподавателя в syllabus/source/) и рабочей программы ПМ.01.
+lists:
+  main:
+    - "ОЛ 1. Макарова Н. В. Основы программирования: учебник и практикум / Н. В. Макарова, Ю. Н. Нилова, С. Б. Зеленина, Е. В. Лебедева. — Москва: КноРус, 2023. — 452 с. — ISBN 978-5-406-11053-9."
+    - "ОЛ 2. Головнин О. К. Введение в системное программирование и основы жизненного цикла системных программ: учебное пособие / О. К. Головнин, А. А. Столбова. — Самара: Самарский университет, 2021. — 172 с. — ISBN 978-5-7883-1695-6."
+    - "ОЛ 3. Миронов А. Н. Системное программное обеспечение: учебное пособие / А. Н. Миронов, Ю. А. Воронцов, Е. К. Михайлова. — Москва: РТУ МИРЭА, 2022. — 216 с."
+  additional:
+    - "ДЛ 1. Жулабова Ф. Т. Системное программирование. Лабораторные работы: учебное пособие для СПО / Ф. Т. Жулабова. — 3-е изд., стер. — Санкт-Петербург: Лань, 2026. — 208 с. — ISBN 978-5-507-52265-1."
+    - "ДЛ 2. Девицын И. Н. Системное программное обеспечение: учебное пособие / И. Н. Девицын, Т. В. Гавриленко. — Сургут: СурГУ, 2024. — 44 с."
+  internet:
+    - "ИР 1. Типы данных C# — https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/types/"
+    - "ИР 2. Приведение типов и преобразования — https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/types/casting-and-type-conversions"
+    - "ИР 3. Операторы выбора — https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/selection-statements"
+    - "ИР 4. Операторы языка C# — https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/"
+    - "ИР 5. Класс Console — https://learn.microsoft.com/ru-ru/dotnet/api/system.console"
+    - "ИР 6. Объектно-ориентированное программирование в C# — https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/object-oriented/"
+    - "ИР 7. Классы — https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/classes-and-structs/classes"
+    - "ИР 8. Наследование — https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/classes-and-structs/inheritance"
+    - "ИР 9. Интерфейсы — https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/interfaces/"
+    - "ИР 10. Асинхронное программирование — https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/"
+    - "ИР 11. Класс Thread — https://learn.microsoft.com/ru-ru/dotnet/api/system.threading.thread"
+    - "ИР 12. Обзор примитивов синхронизации — https://learn.microsoft.com/ru-ru/dotnet/standard/threading/overview-of-synchronization-primitives"
+    - "ИР 13. Сценарии асинхронного программирования — https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/async-scenarios"
+    - "ИР 14. Начало работы с EF Core — https://learn.microsoft.com/ru-ru/ef/core/get-started/overview/first-app"
+    - "ИР 15. Миграции в EF Core — https://learn.microsoft.com/ru-ru/ef/core/managing-schemas/migrations/"
+    - "ИР 16. Настройка DbContext — https://learn.microsoft.com/ru-ru/ef/core/dbcontext-configuration/"
+    - "ИР 17. Веб-API ASP.NET Core — https://learn.microsoft.com/ru-ru/aspnet/core/web-api/"
+    - "ИР 18. Запросы в EF Core — https://learn.microsoft.com/ru-ru/ef/core/querying/"
+
+# Источники для материалов занятий. Заполняется по мере написания лекций и
+# практик: официальная документация, URL проверен, дата обращения записана.
 sources: []
