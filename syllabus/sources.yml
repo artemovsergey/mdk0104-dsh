@@ -163,3 +163,75 @@ sources:
   checked: '2026-12-10'
   used_in:
   - course/chapter-02/lecture-03.md
+- key: csharp-async
+  title: Асинхронное программирование в C#
+  url: https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-03/lecture-04.md
+- key: dotnet-thread
+  title: Класс Thread
+  url: https://learn.microsoft.com/ru-ru/dotnet/api/system.threading.thread
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-03/lecture-04.md
+- key: dotnet-synchronization-primitives
+  title: Обзор примитивов синхронизации
+  url: https://learn.microsoft.com/ru-ru/dotnet/standard/threading/overview-of-synchronization-primitives
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-03/lecture-04.md
+- key: csharp-async-scenarios
+  title: Сценарии асинхронного программирования
+  url: https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/async-scenarios
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-03/lecture-04.md
+- key: efcore-overview
+  title: Обзор Entity Framework Core
+  url: https://learn.microsoft.com/ru-ru/ef/core/
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-04/lecture-05.md
+- key: efcore-migrations
+  title: Миграции в EF Core
+  url: https://learn.microsoft.com/ru-ru/ef/core/managing-schemas/migrations/
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-04/lecture-05.md
+- key: efcore-dbcontext
+  title: Настройка DbContext
+  url: https://learn.microsoft.com/ru-ru/ef/core/dbcontext-configuration/
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-04/lecture-05.md
+- key: efcore-querying
+  title: Запросы в EF Core
+  url: https://learn.microsoft.com/ru-ru/ef/core/querying/
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-04/lecture-05.md
+- key: aspnet-web-api
+  title: Веб-API ASP.NET Core
+  url: https://learn.microsoft.com/ru-ru/aspnet/core/web-api/
+  status: official
+  provenance: internet
+  checked: '2026-12-10'
+  used_in:
+  - course/chapter-04/lecture-05.md

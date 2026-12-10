@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Inventory;
 
 public class Product
@@ -59,6 +61,48 @@ public class Product
             }
 
             _quantity = value;
+        }
+    }
+
+    public static Product? TryCreate(string? line, out string error)
+    {
+        error = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            error = "пустая строка";
+            return null;
+        }
+
+        string[] parts = line.Split(';');
+        if (parts.Length != 3)
+        {
+            error = "нужно ровно три поля через точку с запятой";
+            return null;
+        }
+
+        if (!decimal.TryParse(parts[1].Trim().Replace(',', '.'),
+            NumberStyles.Number, CultureInfo.InvariantCulture,
+            out decimal price))
+        {
+            error = $"цена не разобрана: «{parts[1].Trim()}»";
+            return null;
+        }
+
+        if (!int.TryParse(parts[2].Trim(), out int quantity))
+        {
+            error = $"количество не разобрано: «{parts[2].Trim()}»";
+            return null;
+        }
+
+        try
+        {
+            return new Product(parts[0], price, quantity);
+        }
+        catch (ArgumentException problem)
+        {
+            error = problem.Message.Split('\n')[0].Trim();
+            return null;
         }
     }
 

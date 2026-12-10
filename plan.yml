@@ -195,11 +195,15 @@ sections:
     outcomes:
     - ПК 1.2
     - ПК 1.3
-    sources: []
+    sources:
+    - csharp-object-oriented
+    - csharp-properties
+    - csharp-decimal
+    - csharp-generic-collections
     file: course/chapter-02/practice-03.md
     presentation: ''
     slides: ''
-    planned: true
+    planned: false
   - id: 2-p4
     kind: practice
     number: 8
@@ -244,11 +248,15 @@ sections:
     outcomes:
     - ПК 1.2
     - ПК 1.3
-    sources: []
+    sources:
+    - csharp-async
+    - dotnet-thread
+    - dotnet-synchronization-primitives
+    - csharp-async-scenarios
     file: course/chapter-03/lecture-04.md
     presentation: course/chapter-03/presentation-04.md
     slides: ''
-    planned: true
+    planned: false
   - id: 3-p6
     kind: practice
     number: 11
@@ -308,11 +316,16 @@ sections:
     outcomes:
     - ПК 1.2
     - ОК 2
-    sources: []
+    sources:
+    - efcore-overview
+    - efcore-migrations
+    - efcore-dbcontext
+    - aspnet-web-api
+    - efcore-querying
     file: course/chapter-04/lecture-05.md
     presentation: course/chapter-04/presentation-05.md
     slides: ''
-    planned: true
+    planned: false
   - id: 4-p9
     kind: practice
     number: 15
