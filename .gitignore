@@ -16,3 +16,6 @@ presentations/*/course.pdf
 docs/pipeline-run.json
 .shot-tmp/
 .tmp/
+solutions/**/*.db
+solutions/**/*.db-shm
+solutions/**/*.db-wal
