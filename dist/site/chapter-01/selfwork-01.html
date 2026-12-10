@@ -44,28 +44,34 @@
 <p><strong>Если пошло не так:</strong> <code>error CS5001: Program does not contain a static 'Main'</code> означает, что файл <code>Program.cs</code> пуст или в проекте нет ни одного файла с точкой входа.</p>
 <h3 id="шаг-2.-разобрать-выражение-на-три-части">Шаг 2. Разобрать выражение на три части</h3>
 <p><strong>Зачем:</strong> ввод приходит строкой, и до вычислений нужно убедиться, что частей ровно три и два из них — числа.</p>
-<p><strong>Выполните:</strong> добавьте метод разбора в отдельный класс <code>Calculator</code>.</p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="dt">bool</span> <span class="fu">TryParseExpression</span><span class="op">(</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span> text<span class="op">,</span> <span class="kw">out</span> <span class="dt">double</span> left<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> operation<span class="op">,</span> <span class="kw">out</span> <span class="dt">double</span> right<span class="op">)</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    left <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    right <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    operation <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span><span class="op">[]</span> parts <span class="op">=</span> text<span class="op">.</span><span class="fu">Split</span><span class="op">(</span><span class="ch">&#39; &#39;</span><span class="op">,</span> StringSplitOptions<span class="op">.</span><span class="fu">RemoveEmptyEntries</span><span class="op">);</span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>parts<span class="op">.</span><span class="fu">Length</span> <span class="op">!=</span> <span class="dv">3</span><span class="op">)</span></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(!</span><span class="dt">double</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>parts<span class="op">[</span><span class="dv">0</span><span class="op">],</span> <span class="kw">out</span> left<span class="op">)</span></span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>        <span class="op">||</span> <span class="op">!</span><span class="dt">double</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>parts<span class="op">[</span><span class="dv">2</span><span class="op">],</span> <span class="kw">out</span> right<span class="op">))</span></span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>    operation <span class="op">=</span> parts<span class="op">[</span><span class="dv">1</span><span class="op">];</span></span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    <span class="kw">return</span> <span class="kw">true</span><span class="op">;</span></span>
-<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> создайте файл <code>src/Calc/Calculator.cs</code> с классом <code>Calculator</code> и методом разбора. Директиву <code>namespace Calc;</code> ставьте первой строкой: её требует <code>using Calc;</code> в шаге 4.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// src/Calc/Calculator.cs</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Calc<span class="op">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">static</span> <span class="kw">class</span> Calculator</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> <span class="dt">bool</span> <span class="fu">TryParseExpression</span><span class="op">(</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span> text<span class="op">,</span> <span class="kw">out</span> <span class="dt">double</span> left<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> operation<span class="op">,</span> <span class="kw">out</span> <span class="dt">double</span> right<span class="op">)</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    left <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    right <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    operation <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span><span class="op">[]</span> parts <span class="op">=</span> text<span class="op">.</span><span class="fu">Split</span><span class="op">(</span><span class="ch">&#39; &#39;</span><span class="op">,</span> StringSplitOptions<span class="op">.</span><span class="fu">RemoveEmptyEntries</span><span class="op">);</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>parts<span class="op">.</span><span class="fu">Length</span> <span class="op">!=</span> <span class="dv">3</span><span class="op">)</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(!</span><span class="dt">double</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>parts<span class="op">[</span><span class="dv">0</span><span class="op">],</span> <span class="kw">out</span> left<span class="op">)</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>        <span class="op">||</span> <span class="op">!</span><span class="dt">double</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>parts<span class="op">[</span><span class="dv">2</span><span class="op">],</span> <span class="kw">out</span> right<span class="op">))</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>        operation <span class="op">=</span> parts<span class="op">[</span><span class="dv">1</span><span class="op">];</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <p><strong>Ожидаемый вывод:</strong> метод не печатает ничего; его результат проверяется тестом из шага 5.</p>
 <p><strong>Проверка:</strong> вызов <code>TryParseExpression("12 / 4", out _, out _, out _)</code> возвращает <code>true</code>, а <code>TryParseExpression("12/4", out _, out _, out _)</code> — <code>false</code>, потому что пробелов нет и частей меньше трёх.</p>
 <p><strong>Скриншот:</strong> <code>assets/screenshots/1-s1/step-01.png</code> — снимок прогона, где выражение уже разобрано и посчитано.</p>
@@ -119,14 +125,41 @@
 <p><strong>Зачем:</strong> тест фиксирует четыре операции и две ошибки, поэтому случайная правка <code>switch</code>-выражения не пройдёт молча.</p>
 <p><strong>Выполните:</strong></p>
 <div class="sourceCode" id="cb7"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new xunit <span class="at">-o</span> tests/Calc.Tests <span class="at">-f</span> net10.0</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/Calc.Tests reference src/Calc</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Calculator.slnx add tests/Calc.Tests/Calc.Tests.csproj</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Calculator.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
-<p><strong>Ожидаемый вывод:</strong> число тестов зависит от того, сколько проверок вы напишете; в примере ниже их одна.</p>
-<pre class="text"><code>Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1,
-Duration: 33 ms - Calc.Tests.dll (net10.0)</code></pre>
-<p>В консоли итог печатается одной строкой, здесь она перенесена для читаемости. В эталоне <code>solutions/selfwork-01</code> тестов десять, поэтому там <code>Passed: 10</code>.</p>
-<p><strong>Проверка:</strong> в строке <code>Passed!</code> стоит ноль упавших тестов, а код возврата команды равен 0.</p>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fu">rm</span> tests/Calc.Tests/UnitTest1.cs</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/Calc.Tests reference src/Calc</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Calculator.slnx add tests/Calc.Tests/Calc.Tests.csproj</span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co">// tests/Calc.Tests/CalculatorTests.cs</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Calc<span class="op">;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Xunit<span class="op">;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Calc<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> CalculatorTests</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">12</span><span class="op">,</span> <span class="dv">4</span><span class="op">,</span> <span class="st">&quot;+&quot;</span><span class="op">,</span> <span class="dv">16</span><span class="op">)]</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">12</span><span class="op">,</span> <span class="dv">4</span><span class="op">,</span> <span class="st">&quot;-&quot;</span><span class="op">,</span> <span class="dv">8</span><span class="op">)]</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">12</span><span class="op">,</span> <span class="dv">4</span><span class="op">,</span> <span class="st">&quot;*&quot;</span><span class="op">,</span> <span class="dv">48</span><span class="op">)]</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">12</span><span class="op">,</span> <span class="dv">4</span><span class="op">,</span> <span class="st">&quot;/&quot;</span><span class="op">,</span> <span class="dv">3</span><span class="op">)]</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Four_operations_are_supported</span><span class="op">(</span><span class="dt">double</span> left<span class="op">,</span> <span class="dt">double</span> right<span class="op">,</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span> operation<span class="op">,</span> <span class="dt">double</span> expected<span class="op">)</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span>expected<span class="op">,</span> Calculator<span class="op">.</span><span class="fu">Apply</span><span class="op">(</span>left<span class="op">,</span> right<span class="op">,</span> operation<span class="op">),</span> <span class="dv">6</span><span class="op">);</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Division_by_zero_is_reported</span><span class="op">()</span></span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>DivideByZeroException<span class="op">&gt;(</span></span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> Calculator<span class="op">.</span><span class="fu">Apply</span><span class="op">(</span><span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="st">&quot;/&quot;</span><span class="op">));</span></span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Calculator.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong> в примере ниже пять тестовых случаев: четыре операции из <code>Theory</code> и деление на ноль.</p>
+<pre class="text"><code>Passed!  - Failed:     0, Passed:     5, Skipped:     0, Total:     5,
+Duration: 41 ms - Calc.Tests.dll (net10.0)</code></pre>
+<p>В консоли итог печатается одной строкой, здесь она перенесена для читаемости. Число тестов зависит от того, сколько проверок вы напишете: в эталоне, который есть у преподавателя, их десять.</p>
+<p><strong>Проверка:</strong> в строке <code>Passed!</code> стоит ноль упавших тестов и не меньше пяти; код возврата команды равен 0. Тест должен краснеть, если поменять знак операции в <code>switch</code> — иначе он ничего не проверяет.</p>
 <p><strong>Скриншот:</strong></p>
 <figure>
 <img src="assets/screenshots/1-s1/step-04.png" alt="Фактический прогон: все тесты калькулятора зелёные" />

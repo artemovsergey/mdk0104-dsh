@@ -2674,10 +2674,17 @@ Hello, World!
 **Зачем:** ввод приходит строкой, и до вычислений нужно убедиться, что частей
 ровно три и два из них — числа.
 
-**Выполните:** добавьте метод разбора в отдельный класс `Calculator`.
+**Выполните:** создайте файл `src/Calc/Calculator.cs` с классом `Calculator` и
+методом разбора. Директиву `namespace Calc;` ставьте первой строкой: её требует
+`using Calc;` в шаге 4.
 
 ```csharp
-public static bool TryParseExpression(
+// src/Calc/Calculator.cs
+namespace Calc;
+
+public static class Calculator
+{
+    public static bool TryParseExpression(
     string text, out double left, out string operation, out double right)
 {
     left = 0;
@@ -2695,8 +2702,9 @@ public static bool TryParseExpression(
         return false;
     }
 
-    operation = parts[1];
-    return true;
+        operation = parts[1];
+        return true;
+    }
 }
 ```
 
@@ -2801,24 +2809,59 @@ Console.WriteLine($"{left} {operation} {right} = " +
 
 ```bash
 dotnet new xunit -o tests/Calc.Tests -f net10.0
+rm tests/Calc.Tests/UnitTest1.cs
 dotnet add tests/Calc.Tests reference src/Calc
 dotnet sln Calculator.slnx add tests/Calc.Tests/Calc.Tests.csproj
+```
+
+```csharp
+// tests/Calc.Tests/CalculatorTests.cs
+using Calc;
+using Xunit;
+
+namespace Calc.Tests;
+
+public class CalculatorTests
+{
+    [Theory]
+    [InlineData(12, 4, "+", 16)]
+    [InlineData(12, 4, "-", 8)]
+    [InlineData(12, 4, "*", 48)]
+    [InlineData(12, 4, "/", 3)]
+    public void Four_operations_are_supported(double left, double right,
+        string operation, double expected)
+    {
+        Assert.Equal(expected, Calculator.Apply(left, right, operation), 6);
+    }
+
+    [Fact]
+    public void Division_by_zero_is_reported()
+    {
+        Assert.Throws<DivideByZeroException>(
+            () => Calculator.Apply(1, 0, "/"));
+    }
+}
+```
+
+```bash
 dotnet test Calculator.slnx --nologo -v q
 ```
 
-**Ожидаемый вывод:** число тестов зависит от того, сколько проверок вы
-напишете; в примере ниже их одна.
+**Ожидаемый вывод:** в примере ниже пять тестовых случаев: четыре операции из
+`Theory` и деление на ноль.
 
 ```text
-Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1,
-Duration: 33 ms - Calc.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:     5, Skipped:     0, Total:     5,
+Duration: 41 ms - Calc.Tests.dll (net10.0)
 ```
 
-В консоли итог печатается одной строкой, здесь она перенесена для читаемости. В
-эталоне `solutions/selfwork-01` тестов десять, поэтому там `Passed: 10`.
+В консоли итог печатается одной строкой, здесь она перенесена для читаемости.
+Число тестов зависит от того, сколько проверок вы напишете: в эталоне, который
+есть у преподавателя, их десять.
 
-**Проверка:** в строке `Passed!` стоит ноль упавших тестов, а код возврата
-команды равен 0.
+**Проверка:** в строке `Passed!` стоит ноль упавших тестов и не меньше пяти;
+код возврата команды равен 0. Тест должен краснеть, если поменять знак операции
+в `switch` — иначе он ничего не проверяет.
 
 **Скриншот:**
 
