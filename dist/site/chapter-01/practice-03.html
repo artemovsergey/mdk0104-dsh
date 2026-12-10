@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Создание классов и объектов</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<h1 id="практическая-работа-3.-создание-классов-и-объектов">Практическая работа 3. Создание классов и объектов</h1>
+<p><strong>Тема:</strong> класс и объект на примере складского учёта: свойства с проверкой значения, конструктор, методы, инкапсуляция и разбор ошибочных данных. <strong>Аудитория:</strong> группа ИБ-243, 3 курс, 5 семестр. <strong>Время:</strong> 2 часа. <strong>Пререквизиты:</strong> лекция 3 «Объектно-ориентированное программирование» — класс, объект, поле, свойство, конструктор, инкапсуляция, исключение; практика 2 — коллекция <code>List&lt;T&gt;</code> и разбор строк через <code>TryParse</code>.</p>
+<h2 id="цель-работы">Цель работы</h2>
+<p>Написать консольную программу учёта товаров на складе. Товар описывает класс <code>Product</code>: он сам проверяет название, цену и количество, меняет остаток только методами прихода и списания и отказывается принимать противоречивые значения. Испорченная строка ввода попадает в отчёт как отказ с причиной, а не как исключение, которое завершает программу.</p>
+<h2 id="что-должно-получиться">Что должно получиться</h2>
+<p>К концу занятия в вашем репозитории лежит решение <code>Practice03.slnx</code> с проектами <code>src/Inventory</code> и <code>tests/Inventory.Tests</code>; команда <code>dotnet test</code> заканчивается строкой <code>Passed!</code>, а на пять строк ввода из шага 8 программа печатает одну принятую позицию, четыре причины отказа и стоимость склада <code>1078.80</code>.</p>
+<h2 id="теоретическая-часть">Теоретическая часть</h2>
+<p>Для работы нужны три факта из лекции 3. Класс описывает данные и правила работы с ними, а объект — это конкретный товар, созданный по этому описанию; в лекции об этом раздел 2. Поле хранит значение, свойство (property) даёт к нему управляемый доступ: в блоке <code>set</code> значение проверяют и при необходимости не принимают.</p>
+<p>Конструктор выполняет присваивания при вызове <code>new</code> и оставляет объект в согласованном состоянии: после него все три значения уже проверены. Чужой код не должен обходить эти проверки, поэтому свойство <code>Quantity</code> получает закрытый сеттер, а остаток меняют только методы <code>Receive</code> и <code>WriteOff</code>. Такой запрет и называется инкапсуляцией, ему посвящён раздел 3 лекции.</p>
+<p>Ошибочные данные приходят двумя путями. Тот, кто пишет код, получает исключение: <code>ArgumentException</code> при неверном значении и его наследник <code>ArgumentOutOfRangeException</code>, когда значение вышло из диапазона. Тот, кто набирает строку в консоли, получает отказ с текстом причины, потому что исключение на каждую опечатку — плохой способ общения с человеком. Правило раздела 7 лекции: конструктор бросает исключение, когда объект нельзя создать в корректном состоянии.</p>
+<h2 id="пошаговая-реализация">Пошаговая реализация</h2>
+<h3 id="шаг-1.-создать-решение-и-консольный-проект">Шаг 1. Создать решение и консольный проект</h3>
+<p><strong>Зачем:</strong> решение связывает консольную программу и проект тестов, чтобы одна команда проверяла оба; имя проекта <code>Inventory</code> станет пространством имён для классов товара и склада.</p>
+<p><strong>Выполните:</strong></p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new sln <span class="at">-n</span> Practice03</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new console <span class="at">-o</span> src/Inventory <span class="at">-f</span> net10.0</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice03.slnx add src/Inventory/Inventory.csproj</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;Solution File&quot; was created successfully.
+The template &quot;Console App&quot; was created successfully.
+Project `src/Inventory/Inventory.csproj` added to the solution.</code></pre>
+<p><strong>Проверка:</strong> команда <code>dotnet sln Practice03.slnx list</code> перечисляет ровно один проект — <code>src/Inventory/Inventory.csproj</code>; рядом лежит файл <code>Practice03.slnx</code>, а не <code>Practice03.sln</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p3/step-01.png" alt="Фактический прогон: список проектов решения после шага 1" />
+<figcaption aria-hidden="true">Фактический прогон: список проектов решения после шага 1</figcaption>
+</figure>
+<p>На снимке вывод <code>dotnet sln list</code> сразу после создания решения: в нём один проект, тестовый появится только в шаге 7.</p>
+<p><strong>Если пошло не так:</strong> <code>MSBUILD : error MSB1003</code> означает, что команда запущена в каталоге без файла решения; <code>NETSDK1045</code> — что установленный SDK старше платформы <code>net10.0</code>.</p>
+<h3 id="шаг-2.-сохранить-название-и-цену-в-полях-класса">Шаг 2. Сохранить название и цену в полях класса</h3>
+<p><strong>Зачем:</strong> название и цену вводит человек, и правило проверки должно жить рядом с данными, а не повторяться в каждом месте программы, где эти значения появляются.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/Inventory/Product.cs</code> с классом товара.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Inventory<span class="op">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Product</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="dt">string</span> _name <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="dt">decimal</span> _price<span class="op">;</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Name</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>        get <span class="op">=&gt;</span> _name<span class="op">;</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        set</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>            <span class="dt">string</span> trimmed <span class="op">=</span> <span class="op">(</span>value <span class="op">??</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">).</span><span class="fu">Trim</span><span class="op">();</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>            <span class="kw">if</span> <span class="op">(</span>trimmed<span class="op">.</span><span class="fu">Length</span> <span class="op">==</span> <span class="dv">0</span><span class="op">)</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>                <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentException</span><span class="op">(</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>                    <span class="st">&quot;название товара не может быть пустым&quot;</span><span class="op">,</span> <span class="fu">nameof</span><span class="op">(</span>value<span class="op">));</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>            _name <span class="op">=</span> trimmed<span class="op">;</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Price</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>        get <span class="op">=&gt;</span> _price<span class="op">;</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>        set</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>            <span class="kw">if</span> <span class="op">(</span>value <span class="op">&lt;=</span> <span class="dv">0</span>m<span class="op">)</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>                <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>                    <span class="fu">nameof</span><span class="op">(</span>value<span class="op">),</span> value<span class="op">,</span> <span class="st">&quot;цена должна быть больше нуля&quot;</span><span class="op">);</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>            _price <span class="op">=</span> Math<span class="op">.</span><span class="fu">Round</span><span class="op">(</span>value<span class="op">,</span> <span class="dv">2</span><span class="op">,</span> MidpointRounding<span class="op">.</span><span class="fu">AwayFromZero</span><span class="op">);</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> замените <code>src/Inventory/Program.cs</code>: товар собирается инициализатором объекта, а неверное название создаётся внутри <code>try</code>.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Inventory<span class="op">;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> flour <span class="op">=</span> <span class="kw">new</span> Product <span class="op">{</span> Name <span class="op">=</span> <span class="st">&quot;  Мука  &quot;</span><span class="op">,</span> Price <span class="op">=</span> <span class="fl">89.899m</span> <span class="op">};</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;товар: «{flour.Name}», цена {flour.Price:0.00}&quot;</span><span class="op">);</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">var</span> broken <span class="op">=</span> <span class="kw">new</span> Product <span class="op">{</span> Name <span class="op">=</span> <span class="st">&quot;  &quot;</span><span class="op">,</span> Price <span class="op">=</span> <span class="dv">10</span>m <span class="op">};</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;товар создан: {broken.Name}&quot;</span><span class="op">);</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>ArgumentException problem<span class="op">)</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;отказ: {problem.Message}&quot;</span><span class="op">);</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Inventory</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>товар: «Мука», цена 89.90
+отказ: название товара не может быть пустым (Parameter &#39;value&#39;)</code></pre>
+<p><strong>Проверка:</strong> название напечатано без пробелов по краям, а цена округлена до <code>89.90</code>, хотя в коде стояло <code>89.899</code>. Вторая строка — отказ сеттера <code>Name</code> на пустом имени. Уберите <code>try</code> и <code>catch</code>, запустите снова и убедитесь, что программа завершается с <code>Unhandled exception</code> и тем же текстом: проверка стоит в сеттере, а не в программе.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p3/step-02.png" alt="Фактический прогон: проверка в сеттере отклоняет пустое название" />
+<figcaption aria-hidden="true">Фактический прогон: проверка в сеттере отклоняет пустое название</figcaption>
+</figure>
+<p>На снимке фактический запуск: цена округлилась до двух знаков, пустое название отклонено сообщением <code>ArgumentException</code>.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0246</code> про тип <code>Product</code> значит, что в <code>Program.cs</code> нет строки <code>using Inventory;</code>. Если в выводе остались пробелы вокруг названия, проверьте <code>Trim()</code> внутри сеттера; если цена напечатана как <code>89.9</code>, потерян <code>Math.Round</code>.</p>
+<h3 id="шаг-3.-проверить-все-три-значения-в-конструкторе">Шаг 3. Проверить все три значения в конструкторе</h3>
+<p><strong>Зачем:</strong> у класса без конструктора объект создаётся инициализатором, и проверки вызываются только для тех свойств, которые кто-то вспомнил заполнить. Конструктор требует три значения сразу, а закрытый сеттер <code>Quantity</code> не даёт менять остаток в обход методов.</p>
+<p><strong>Выполните:</strong> добавьте в класс константу, поле, конструктор и свойство <code>Quantity</code>, затем переопределите <code>ToString</code>. Ниже файл <code>src/Inventory/Product.cs</code> целиком после правки.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Inventory<span class="op">;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Product</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">const</span> <span class="dt">int</span> MaxQuantity <span class="op">=</span> <span class="dv">10</span>_000<span class="op">;</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="dt">string</span> _name <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="dt">decimal</span> _price<span class="op">;</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="dt">int</span> _quantity<span class="op">;</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">Product</span><span class="op">(</span><span class="dt">string</span> name<span class="op">,</span> <span class="dt">decimal</span> price<span class="op">,</span> <span class="dt">int</span> quantity<span class="op">)</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>        Name <span class="op">=</span> name<span class="op">;</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>        Price <span class="op">=</span> price<span class="op">;</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>        Quantity <span class="op">=</span> quantity<span class="op">;</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Name</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>        get <span class="op">=&gt;</span> _name<span class="op">;</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>        set</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>            <span class="dt">string</span> trimmed <span class="op">=</span> <span class="op">(</span>value <span class="op">??</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">).</span><span class="fu">Trim</span><span class="op">();</span></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>            <span class="kw">if</span> <span class="op">(</span>trimmed<span class="op">.</span><span class="fu">Length</span> <span class="op">==</span> <span class="dv">0</span><span class="op">)</span></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>                <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentException</span><span class="op">(</span></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>                    <span class="st">&quot;название товара не может быть пустым&quot;</span><span class="op">,</span> <span class="fu">nameof</span><span class="op">(</span>value<span class="op">));</span></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>            _name <span class="op">=</span> trimmed<span class="op">;</span></span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Price</span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a>        get <span class="op">=&gt;</span> _price<span class="op">;</span></span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>        set</span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>            <span class="kw">if</span> <span class="op">(</span>value <span class="op">&lt;=</span> <span class="dv">0</span>m<span class="op">)</span></span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a>                <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span></span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a>                    <span class="fu">nameof</span><span class="op">(</span>value<span class="op">),</span> value<span class="op">,</span> <span class="st">&quot;цена должна быть больше нуля&quot;</span><span class="op">);</span></span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>            _price <span class="op">=</span> Math<span class="op">.</span><span class="fu">Round</span><span class="op">(</span>value<span class="op">,</span> <span class="dv">2</span><span class="op">,</span> MidpointRounding<span class="op">.</span><span class="fu">AwayFromZero</span><span class="op">);</span></span>
+<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> Quantity</span>
+<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a>        get <span class="op">=&gt;</span> _quantity<span class="op">;</span></span>
+<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a>        <span class="kw">private</span> set</span>
+<span id="cb7-53"><a href="#cb7-53" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a>            <span class="kw">if</span> <span class="op">(</span>value <span class="op">&lt;</span> <span class="dv">0</span> <span class="op">||</span> value <span class="op">&gt;</span> MaxQuantity<span class="op">)</span></span>
+<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
+<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a>                <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span></span>
+<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a>                    <span class="fu">nameof</span><span class="op">(</span>value<span class="op">),</span> value<span class="op">,</span></span>
+<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a>                    $<span class="st">&quot;количество должно быть от 0 до {MaxQuantity}&quot;</span><span class="op">);</span></span>
+<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a>            _quantity <span class="op">=</span> value<span class="op">;</span></span>
+<span id="cb7-62"><a href="#cb7-62" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb7-63"><a href="#cb7-63" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-64"><a href="#cb7-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-65"><a href="#cb7-65" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">string</span> <span class="fu">ToString</span><span class="op">()</span></span>
+<span id="cb7-66"><a href="#cb7-66" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb7-67"><a href="#cb7-67" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> $<span class="st">&quot;{Name}: {Quantity} x {Price:0.00}&quot;</span><span class="op">;</span></span>
+<span id="cb7-68"><a href="#cb7-68" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-69"><a href="#cb7-69" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> замените <code>Program.cs</code> на три попытки создать товар.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Inventory<span class="op">;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> flour <span class="op">=</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;  Мука  &quot;</span><span class="op">,</span> <span class="fl">89.899m</span><span class="op">,</span> <span class="dv">12</span><span class="op">);</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>flour<span class="op">);</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">var</span> sugar <span class="op">=</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Сахар&quot;</span><span class="op">,</span> <span class="dv">0</span>m<span class="op">,</span> <span class="dv">5</span><span class="op">);</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>sugar<span class="op">);</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>ArgumentException problem<span class="op">)</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;отказ: {problem.Message}&quot;</span><span class="op">);</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>    <span class="dt">var</span> salt <span class="op">=</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Соль&quot;</span><span class="op">,</span> <span class="dv">19</span>m<span class="op">,</span> <span class="op">-</span><span class="dv">1</span><span class="op">);</span></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>salt<span class="op">);</span></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>ArgumentException problem<span class="op">)</span></span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;отказ: {problem.Message}&quot;</span><span class="op">);</span></span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Inventory</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Мука: 12 x 89.90
+отказ: цена должна быть больше нуля (Parameter &#39;value&#39;)
+Actual value was 0.
+отказ: количество должно быть от 0 до 10000 (Parameter &#39;value&#39;)
+Actual value was -1.</code></pre>
+<p><strong>Проверка:</strong> первая строка печатает товар через <code>ToString</code>, две следующие пары строк — отказы конструктора. Строка <code>Actual value was 0.</code> приходит от <code>ArgumentOutOfRangeException</code> вместе с отвергнутым значением. Напишите в <code>Program.cs</code> строку <code>flour.Quantity = 999;</code> и убедитесь, что проект не собирается: свойство закрыто модификатором <code>private set</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p3/step-03.png" alt="Фактический прогон: конструктор отклоняет нулевую цену и минус в количестве" />
+<figcaption aria-hidden="true">Фактический прогон: конструктор отклоняет нулевую цену и минус в количестве</figcaption>
+</figure>
+<p>На снимке фактический прогон: товар создан с тремя проверенными значениями, две попытки с неверными данными отклонены конструктором.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0200</code> на строке <code>flour.Quantity = 999;</code> — это и есть инкапсуляция: остаток меняют методы, а не присваивание. <code>CS1729</code> означает, что конструктор вызван не с тремя аргументами; <code>CS7036</code> — что пропущен один из них.</p>
+<h3 id="шаг-4.-добавить-методы-прихода-и-списания">Шаг 4. Добавить методы прихода и списания</h3>
+<p><strong>Зачем:</strong> остаток меняется двумя операциями, и каждая проверяет свой аргумент: списать больше, чем лежит на складе, нельзя, потому что отрицательный остаток попадает в отчёт как настоящий товар.</p>
+<p><strong>Выполните:</strong> вставьте в класс <code>Product</code> перед <code>ToString</code> свойство <code>Total</code>, признак <code>IsEmpty</code> и два метода.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Total <span class="op">=&gt;</span> Price <span class="op">*</span> Quantity<span class="op">;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">bool</span> IsEmpty <span class="op">=&gt;</span> Quantity <span class="op">==</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Receive</span><span class="op">(</span><span class="dt">int</span> count<span class="op">)</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>count <span class="op">&lt;=</span> <span class="dv">0</span><span class="op">)</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>            <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>                <span class="fu">nameof</span><span class="op">(</span>count<span class="op">),</span> count<span class="op">,</span> <span class="st">&quot;приход должен быть больше нуля&quot;</span><span class="op">);</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>        Quantity <span class="op">=</span> Quantity <span class="op">+</span> count<span class="op">;</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">WriteOff</span><span class="op">(</span><span class="dt">int</span> count<span class="op">)</span></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>count <span class="op">&lt;=</span> <span class="dv">0</span><span class="op">)</span></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a>            <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">ArgumentOutOfRangeException</span><span class="op">(</span></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a>                <span class="fu">nameof</span><span class="op">(</span>count<span class="op">),</span> count<span class="op">,</span> <span class="st">&quot;списание должно быть больше нуля&quot;</span><span class="op">);</span></span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>count <span class="op">&gt;</span> Quantity<span class="op">)</span></span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a>            <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">InvalidOperationException</span><span class="op">(</span></span>
+<span id="cb11-27"><a href="#cb11-27" aria-hidden="true" tabindex="-1"></a>                $<span class="st">&quot;нельзя списать {count}: на складе {Quantity}&quot;</span><span class="op">);</span></span>
+<span id="cb11-28"><a href="#cb11-28" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-29"><a href="#cb11-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-30"><a href="#cb11-30" aria-hidden="true" tabindex="-1"></a>        Quantity <span class="op">=</span> Quantity <span class="op">-</span> count<span class="op">;</span></span>
+<span id="cb11-31"><a href="#cb11-31" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> добавьте стоимость в <code>ToString</code> и замените <code>Program.cs</code> на сценарий прихода и списания.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">string</span> <span class="fu">ToString</span><span class="op">()</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> $<span class="st">&quot;{Name}: {Quantity} x {Price:0.00} = {Total:0.00}&quot;</span><span class="op">;</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Inventory<span class="op">;</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> flour <span class="op">=</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Мука&quot;</span><span class="op">,</span> <span class="fl">89.90m</span><span class="op">,</span> <span class="dv">12</span><span class="op">);</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;всего на складе: {flour.Total:0.00}&quot;</span><span class="op">);</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>flour<span class="op">.</span><span class="fu">Receive</span><span class="op">(</span><span class="dv">8</span><span class="op">);</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>flour<span class="op">.</span><span class="fu">WriteOff</span><span class="op">(</span><span class="dv">5</span><span class="op">);</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>flour<span class="op">);</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;всего на складе: {flour.Total:0.00}&quot;</span><span class="op">);</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    flour<span class="op">.</span><span class="fu">WriteOff</span><span class="op">(</span><span class="dv">100</span><span class="op">);</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>InvalidOperationException problem<span class="op">)</span></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;отказ: {problem.Message}&quot;</span><span class="op">);</span></span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Inventory</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>всего на складе: 1078.80
+Мука: 15 x 89.90 = 1348.50
+всего на складе: 1348.50
+отказ: нельзя списать 100: на складе 15</code></pre>
+<p><strong>Проверка:</strong> 12 + 8 - 5 = 15, и обе строки стоимости дают <code>15 × 89.90 = 1348.50</code>. После отказа количество осталось 15, программа напечатала отказ и завершилась с кодом 0.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p3/step-04.png" alt="Фактический прогон: приход, списание и отказ списать больше остатка" />
+<figcaption aria-hidden="true">Фактический прогон: приход, списание и отказ списать больше остатка</figcaption>
+</figure>
+<p>На снимке фактический прогон: остаток вырос до 15, стоимость пересчиталась, списание 100 отклонено сообщением <code>InvalidOperationException</code>.</p>
+<p><strong>Если пошло не так:</strong> если после отказа остаток всё-таки уменьшился, проверка <code>count &gt; Quantity</code> стоит после присваивания; если стоимость напечатана как <code>0.00</code>, свойство <code>Total</code> объявлено с сеттером и осталось пустым полем.</p>
+<h3 id="шаг-5.-отделить-ошибочные-строки-методом-trycreate">Шаг 5. Отделить ошибочные строки методом TryCreate</h3>
+<p><strong>Зачем:</strong> строка из консоли бывает испорченной, и исключение на каждую опечатку превращается в аварию программы. <code>TryCreate</code> возвращает <code>null</code> и текст причины, поэтому вызывающий код сам решает, что показать человеку.</p>
+<p><strong>Выполните:</strong> добавьте первой строкой в <code>Product.cs</code> директиву <code>using System.Globalization;</code> и вставьте в класс статический метод <code>TryCreate</code>.</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> System<span class="op">.</span><span class="fu">Globalization</span><span class="op">;</span></span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">static</span> Product<span class="op">?</span> <span class="fu">TryCreate</span><span class="op">(</span><span class="dt">string</span><span class="op">?</span> line<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">)</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>        error <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>line<span class="op">))</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> <span class="st">&quot;пустая строка&quot;</span><span class="op">;</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>        <span class="dt">string</span><span class="op">[]</span> parts <span class="op">=</span> line<span class="op">.</span><span class="fu">Split</span><span class="op">(</span><span class="ch">&#39;;&#39;</span><span class="op">);</span></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span>parts<span class="op">.</span><span class="fu">Length</span> <span class="op">!=</span> <span class="dv">3</span><span class="op">)</span></span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> <span class="st">&quot;нужно ровно три поля через точку с запятой&quot;</span><span class="op">;</span></span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(!</span><span class="dt">decimal</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>parts<span class="op">[</span><span class="dv">1</span><span class="op">].</span><span class="fu">Trim</span><span class="op">().</span><span class="fu">Replace</span><span class="op">(</span><span class="ch">&#39;,&#39;</span><span class="op">,</span> <span class="ch">&#39;.&#39;</span><span class="op">),</span></span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>            NumberStyles<span class="op">.</span><span class="fu">Number</span><span class="op">,</span> CultureInfo<span class="op">.</span><span class="fu">InvariantCulture</span><span class="op">,</span></span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>            <span class="kw">out</span> <span class="dt">decimal</span> price<span class="op">))</span></span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> $<span class="st">&quot;цена не разобрана: «{parts[1].Trim()}»&quot;</span><span class="op">;</span></span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(!</span><span class="dt">int</span><span class="op">.</span><span class="fu">TryParse</span><span class="op">(</span>parts<span class="op">[</span><span class="dv">2</span><span class="op">].</span><span class="fu">Trim</span><span class="op">(),</span> <span class="kw">out</span> <span class="dt">int</span> quantity<span class="op">))</span></span>
+<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb17-28"><a href="#cb17-28" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> $<span class="st">&quot;количество не разобрано: «{parts[2].Trim()}»&quot;</span><span class="op">;</span></span>
+<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb17-30"><a href="#cb17-30" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-32"><a href="#cb17-32" aria-hidden="true" tabindex="-1"></a>        <span class="kw">try</span></span>
+<span id="cb17-33"><a href="#cb17-33" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb17-34"><a href="#cb17-34" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span>parts<span class="op">[</span><span class="dv">0</span><span class="op">],</span> price<span class="op">,</span> quantity<span class="op">);</span></span>
+<span id="cb17-35"><a href="#cb17-35" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb17-36"><a href="#cb17-36" aria-hidden="true" tabindex="-1"></a>        <span class="kw">catch</span> <span class="op">(</span>ArgumentException problem<span class="op">)</span></span>
+<span id="cb17-37"><a href="#cb17-37" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb17-38"><a href="#cb17-38" aria-hidden="true" tabindex="-1"></a>            error <span class="op">=</span> problem<span class="op">.</span><span class="fu">Message</span><span class="op">.</span><span class="fu">Split</span><span class="op">(</span><span class="ch">&#39;\n&#39;</span><span class="op">)[</span><span class="dv">0</span><span class="op">].</span><span class="fu">Trim</span><span class="op">();</span></span>
+<span id="cb17-39"><a href="#cb17-39" aria-hidden="true" tabindex="-1"></a>            <span class="kw">return</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb17-40"><a href="#cb17-40" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb17-41"><a href="#cb17-41" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> замените <code>Program.cs</code> на разбор четырёх строк.</p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Inventory<span class="op">;</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span><span class="op">[]</span> lines <span class="op">=</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Мука;89,90;12&quot;</span><span class="op">,</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Сахар; 0 ;5&quot;</span><span class="op">,</span></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Соль;19;много&quot;</span><span class="op">,</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Специи;74.50;3;лишнее&quot;</span><span class="op">,</span></span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="op">(</span><span class="dt">string</span> line <span class="kw">in</span> lines<span class="op">)</span></span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>    Product<span class="op">?</span> product <span class="op">=</span> Product<span class="op">.</span><span class="fu">TryCreate</span><span class="op">(</span>line<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>product <span class="kw">is</span> <span class="kw">null</span><span class="op">)</span></span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;отклонено: {line} — {error}&quot;</span><span class="op">);</span></span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>    <span class="kw">else</span></span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;принято: {product}&quot;</span><span class="op">);</span></span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> run <span class="at">--project</span> src/Inventory</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>принято: Мука: 12 x 89.90 = 1078.80
+отклонено: Сахар; 0 ;5 — цена должна быть больше нуля (Parameter &#39;value&#39;)
+отклонено: Соль;19;много — количество не разобрано: «много»
+отклонено: Специи;74.50;3;лишнее — нужно ровно три поля через точку с
+запятой</code></pre>
+<p>Последняя строка в консоли печатается целиком; в блоке выше она перенесена, чтобы не выходить за 80 знаков.</p>
+<p><strong>Проверка:</strong> принята одна строка, три отклонены, и причины разные: ноль в цене, текст вместо количества, лишнее поле. Слова <code>FormatException</code> в выводе нет, потому что числа разбирает <code>TryParse</code>, а отказы сеттеров пойманы в <code>catch</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p3/step-05.png" alt="Фактический прогон: три испорченные строки отклонены с разными причинами" />
+<figcaption aria-hidden="true">Фактический прогон: три испорченные строки отклонены с разными причинами</figcaption>
+</figure>
+<p>На снимке фактический прогон разбора: годная строка принята, три строки получили отказ с текстом, объясняющим причину.</p>
+<p><strong>Если пошло не так:</strong> если <code>Мука;89,90;12</code> отклонена как «цена не разобрана», проверьте <code>Replace(',', '.')</code>: <code>decimal.TryParse</code> с <code>InvariantCulture</code> ждёт точку. Если сообщение об отказе занимает две строки, значит в <code>error</code> попало всё сообщение исключения, а не первая строка после <code>Split</code>.</p>
+<h3 id="шаг-6.-собрать-склад-и-напечатать-сводку">Шаг 6. Собрать склад и напечатать сводку</h3>
+<p><strong>Зачем:</strong> товаров много, и держать их в отдельных переменных нельзя. Класс <code>Warehouse</code> хранит коллекцию, сам считает стоимость и не пропускает второй товар с тем же именем.</p>
+<p><strong>Выполните:</strong> создайте файл <code>src/Inventory/Warehouse.cs</code>.</p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Inventory<span class="op">;</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Warehouse</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="kw">readonly</span> List<span class="op">&lt;</span>Product<span class="op">&gt;</span> _products <span class="op">=</span> <span class="kw">new</span><span class="op">();</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> IReadOnlyList<span class="op">&lt;</span>Product<span class="op">&gt;</span> Products <span class="op">=&gt;</span> _products<span class="op">;</span></span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> Count <span class="op">=&gt;</span> _products<span class="op">.</span><span class="fu">Count</span><span class="op">;</span></span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Total <span class="op">=&gt;</span> _products<span class="op">.</span><span class="fu">Sum</span><span class="op">(</span>product <span class="op">=&gt;</span> product<span class="op">.</span><span class="fu">Total</span><span class="op">);</span></span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Add</span><span class="op">(</span>Product product<span class="op">)</span></span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>        ArgumentNullException<span class="op">.</span><span class="fu">ThrowIfNull</span><span class="op">(</span>product<span class="op">);</span></span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>        <span class="kw">if</span> <span class="op">(</span><span class="fu">Find</span><span class="op">(</span>product<span class="op">.</span><span class="fu">Name</span><span class="op">)</span> <span class="kw">is</span> not <span class="kw">null</span><span class="op">)</span></span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb21-18"><a href="#cb21-18" aria-hidden="true" tabindex="-1"></a>            <span class="kw">throw</span> <span class="kw">new</span> <span class="fu">InvalidOperationException</span><span class="op">(</span></span>
+<span id="cb21-19"><a href="#cb21-19" aria-hidden="true" tabindex="-1"></a>                $<span class="st">&quot;товар «{product.Name}» уже есть на складе&quot;</span><span class="op">);</span></span>
+<span id="cb21-20"><a href="#cb21-20" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb21-21"><a href="#cb21-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-22"><a href="#cb21-22" aria-hidden="true" tabindex="-1"></a>        _products<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>product<span class="op">);</span></span>
+<span id="cb21-23"><a href="#cb21-23" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb21-24"><a href="#cb21-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-25"><a href="#cb21-25" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> Product<span class="op">?</span> <span class="fu">Find</span><span class="op">(</span><span class="dt">string</span> name<span class="op">)</span></span>
+<span id="cb21-26"><a href="#cb21-26" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb21-27"><a href="#cb21-27" aria-hidden="true" tabindex="-1"></a>        <span class="kw">return</span> _products<span class="op">.</span><span class="fu">FirstOrDefault</span><span class="op">(</span>product <span class="op">=&gt;</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Equals</span><span class="op">(</span></span>
+<span id="cb21-28"><a href="#cb21-28" aria-hidden="true" tabindex="-1"></a>            product<span class="op">.</span><span class="fu">Name</span><span class="op">,</span> name<span class="op">,</span> StringComparison<span class="op">.</span><span class="fu">OrdinalIgnoreCase</span><span class="op">));</span></span>
+<span id="cb21-29"><a href="#cb21-29" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb21-30"><a href="#cb21-30" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Выполните:</strong> замените <code>Program.cs</code> на чтение строк до пустой строки.</p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Inventory<span class="op">;</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">OutputEncoding</span> <span class="op">=</span> System<span class="op">.</span><span class="fu">Text</span><span class="op">.</span><span class="fu">Encoding</span><span class="op">.</span><span class="fu">UTF8</span><span class="op">;</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Товары в формате «Название;цена;количество», &quot;</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">+</span> <span class="st">&quot;пустая строка завершает ввод.&quot;</span><span class="op">);</span></span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> warehouse <span class="op">=</span> <span class="kw">new</span> <span class="fu">Warehouse</span><span class="op">();</span></span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> rejected <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a><span class="kw">while</span> <span class="op">(</span><span class="kw">true</span><span class="op">)</span></span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">string</span><span class="op">?</span> line <span class="op">=</span> Console<span class="op">.</span><span class="fu">ReadLine</span><span class="op">();</span></span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>line<span class="op">))</span></span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>        <span class="kw">break</span><span class="op">;</span></span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-19"><a href="#cb22-19" aria-hidden="true" tabindex="-1"></a>    Product<span class="op">?</span> product <span class="op">=</span> Product<span class="op">.</span><span class="fu">TryCreate</span><span class="op">(</span>line<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb22-20"><a href="#cb22-20" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(</span>product <span class="kw">is</span> <span class="kw">null</span><span class="op">)</span></span>
+<span id="cb22-21"><a href="#cb22-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb22-22"><a href="#cb22-22" aria-hidden="true" tabindex="-1"></a>        rejected<span class="op">++;</span></span>
+<span id="cb22-23"><a href="#cb22-23" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;отклонено: {line} — {error}&quot;</span><span class="op">);</span></span>
+<span id="cb22-24"><a href="#cb22-24" aria-hidden="true" tabindex="-1"></a>        <span class="kw">continue</span><span class="op">;</span></span>
+<span id="cb22-25"><a href="#cb22-25" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb22-26"><a href="#cb22-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a>    <span class="kw">try</span></span>
+<span id="cb22-28"><a href="#cb22-28" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb22-29"><a href="#cb22-29" aria-hidden="true" tabindex="-1"></a>        warehouse<span class="op">.</span><span class="fu">Add</span><span class="op">(</span>product<span class="op">);</span></span>
+<span id="cb22-30"><a href="#cb22-30" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;принято: {product}&quot;</span><span class="op">);</span></span>
+<span id="cb22-31"><a href="#cb22-31" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb22-32"><a href="#cb22-32" aria-hidden="true" tabindex="-1"></a>    <span class="kw">catch</span> <span class="op">(</span>InvalidOperationException problem<span class="op">)</span></span>
+<span id="cb22-33"><a href="#cb22-33" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb22-34"><a href="#cb22-34" aria-hidden="true" tabindex="-1"></a>        rejected<span class="op">++;</span></span>
+<span id="cb22-35"><a href="#cb22-35" aria-hidden="true" tabindex="-1"></a>        Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;отклонено: {line} — {problem.Message}&quot;</span><span class="op">);</span></span>
+<span id="cb22-36"><a href="#cb22-36" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb22-37"><a href="#cb22-37" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb22-38"><a href="#cb22-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-39"><a href="#cb22-39" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;позиций: {warehouse.Count}, отклонено: {rejected}&quot;</span><span class="op">);</span></span>
+<span id="cb22-40"><a href="#cb22-40" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;стоимость склада: {warehouse.Total:0.00}&quot;</span><span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb23"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">&#39;Мука;89,90;12\nСахар;120;5\nСоль;19;40\n\n&#39;</span> <span class="dt">\</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">|</span> <span class="ex">dotnet</span> run <span class="at">--project</span> src/Inventory</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Товары в формате «Название;цена;количество», пустая строка завершает ввод.
+принято: Мука: 12 x 89.90 = 1078.80
+принято: Сахар: 5 x 120.00 = 600.00
+принято: Соль: 40 x 19.00 = 760.00
+позиций: 3, отклонено: 0
+стоимость склада: 2438.80</code></pre>
+<p><strong>Проверка:</strong> сумма трёх принятых строк <code>1078.80 + 600.00 + 760.00</code> совпадает со строкой «стоимость склада», а число позиций равно числу строк «принято». Запустите программу без ввода, передав пустой поток: <code>dotnet run --project src/Inventory &lt; /dev/null</code> напечатает <code>позиций: 0</code> и стоимость <code>0.00</code>.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p3/step-06.png" alt="Фактический прогон: три товара приняты, сводка по складу" />
+<figcaption aria-hidden="true">Фактический прогон: три товара приняты, сводка по складу</figcaption>
+</figure>
+<p>На снимке фактический прогон с тремя строками на входе: три строки «принято», счётчик позиций и стоимость склада.</p>
+<p><strong>Если пошло не так:</strong> <code>CS1061</code> про метод <code>Add</code> означает, что в <code>Program.cs</code> нет <code>using Inventory;</code>. Если второй товар с тем же именем попадает на склад, метод <code>Add</code> вызван без проверки <code>Find</code>; если <code>InvalidOperationException</code> валит программу, вызов <code>warehouse.Add</code> стоит вне <code>try</code>.</p>
+<h3 id="шаг-7.-написать-тесты-и-прогнать-их">Шаг 7. Написать тесты и прогнать их</h3>
+<p><strong>Зачем:</strong> тест фиксирует правила проверки — пустое имя, нулевая цена, списание больше остатка, — и следующая правка класса не сможет нарушить их молча.</p>
+<p><strong>Выполните:</strong> создайте проект тестов, свяжите его с программой, добавьте в решение и удалите шаблонный файл.</p>
+<div class="sourceCode" id="cb25"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> new xunit <span class="at">-o</span> tests/Inventory.Tests <span class="at">-f</span> net10.0</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> add tests/Inventory.Tests reference src/Inventory</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> sln Practice03.slnx add <span class="dt">\</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    tests/Inventory.Tests/Inventory.Tests.csproj</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="fu">rm</span> tests/Inventory.Tests/UnitTest1.cs</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>The template &quot;xUnit Test Project&quot; was created successfully.
+Reference `..\..\src\Inventory\Inventory.csproj` added to the project.
+Project `tests/Inventory.Tests/Inventory.Tests.csproj` added to the
+solution.</code></pre>
+<p>Строка <code>Project</code> с путём к тестовому проекту печатается в консоли одной строкой; здесь она разбита, чтобы уложиться в 80 знаков.</p>
+<p><strong>Выполните:</strong> создайте файл <code>tests/Inventory.Tests/ProductTests.cs</code>.</p>
+<div class="sourceCode" id="cb27"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> Inventory<span class="op">;</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Inventory<span class="op">.</span><span class="fu">Tests</span><span class="op">;</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> ProductTests</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Name_is_trimmed</span><span class="op">()</span></span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> product <span class="op">=</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;  Мука  &quot;</span><span class="op">,</span> <span class="fl">89.90m</span><span class="op">,</span> <span class="dv">12</span><span class="op">);</span></span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="st">&quot;Мука&quot;</span><span class="op">,</span> product<span class="op">.</span><span class="fu">Name</span><span class="op">);</span></span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Empty_name_is_rejected</span><span class="op">()</span></span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>ArgumentException<span class="op">&gt;(</span></span>
+<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;   &quot;</span><span class="op">,</span> <span class="dv">10</span>m<span class="op">,</span> <span class="dv">1</span><span class="op">));</span></span>
+<span id="cb27-20"><a href="#cb27-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-21"><a href="#cb27-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-22"><a href="#cb27-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-23"><a href="#cb27-23" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Price_is_rounded_to_kopecks</span><span class="op">()</span></span>
+<span id="cb27-24"><a href="#cb27-24" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-25"><a href="#cb27-25" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> product <span class="op">=</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Мука&quot;</span><span class="op">,</span> <span class="fl">89.899m</span><span class="op">,</span> <span class="dv">1</span><span class="op">);</span></span>
+<span id="cb27-26"><a href="#cb27-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-27"><a href="#cb27-27" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">89.90m</span><span class="op">,</span> product<span class="op">.</span><span class="fu">Price</span><span class="op">);</span></span>
+<span id="cb27-28"><a href="#cb27-28" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-29"><a href="#cb27-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-30"><a href="#cb27-30" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
+<span id="cb27-31"><a href="#cb27-31" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">0</span><span class="op">)]</span></span>
+<span id="cb27-32"><a href="#cb27-32" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(-</span><span class="dv">1</span><span class="op">)]</span></span>
+<span id="cb27-33"><a href="#cb27-33" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(-</span><span class="dv">250</span><span class="op">)]</span></span>
+<span id="cb27-34"><a href="#cb27-34" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Non_positive_price_is_rejected</span><span class="op">(</span><span class="dt">decimal</span> price<span class="op">)</span></span>
+<span id="cb27-35"><a href="#cb27-35" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-36"><a href="#cb27-36" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>ArgumentOutOfRangeException<span class="op">&gt;(</span></span>
+<span id="cb27-37"><a href="#cb27-37" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Мука&quot;</span><span class="op">,</span> price<span class="op">,</span> <span class="dv">1</span><span class="op">));</span></span>
+<span id="cb27-38"><a href="#cb27-38" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-39"><a href="#cb27-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-40"><a href="#cb27-40" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
+<span id="cb27-41"><a href="#cb27-41" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(-</span><span class="dv">1</span><span class="op">)]</span></span>
+<span id="cb27-42"><a href="#cb27-42" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="dv">10001</span><span class="op">)]</span></span>
+<span id="cb27-43"><a href="#cb27-43" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Quantity_out_of_range_is_rejected</span><span class="op">(</span><span class="dt">int</span> quantity<span class="op">)</span></span>
+<span id="cb27-44"><a href="#cb27-44" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-45"><a href="#cb27-45" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>ArgumentOutOfRangeException<span class="op">&gt;(</span></span>
+<span id="cb27-46"><a href="#cb27-46" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Соль&quot;</span><span class="op">,</span> <span class="dv">19</span>m<span class="op">,</span> quantity<span class="op">));</span></span>
+<span id="cb27-47"><a href="#cb27-47" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-48"><a href="#cb27-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-49"><a href="#cb27-49" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-50"><a href="#cb27-50" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">WriteOff_reduces_quantity_and_total</span><span class="op">()</span></span>
+<span id="cb27-51"><a href="#cb27-51" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-52"><a href="#cb27-52" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> product <span class="op">=</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Мука&quot;</span><span class="op">,</span> <span class="fl">89.90m</span><span class="op">,</span> <span class="dv">12</span><span class="op">);</span></span>
+<span id="cb27-53"><a href="#cb27-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-54"><a href="#cb27-54" aria-hidden="true" tabindex="-1"></a>        product<span class="op">.</span><span class="fu">WriteOff</span><span class="op">(</span><span class="dv">5</span><span class="op">);</span></span>
+<span id="cb27-55"><a href="#cb27-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-56"><a href="#cb27-56" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">7</span><span class="op">,</span> product<span class="op">.</span><span class="fu">Quantity</span><span class="op">);</span></span>
+<span id="cb27-57"><a href="#cb27-57" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">629.30m</span><span class="op">,</span> product<span class="op">.</span><span class="fu">Total</span><span class="op">);</span></span>
+<span id="cb27-58"><a href="#cb27-58" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-59"><a href="#cb27-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-60"><a href="#cb27-60" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-61"><a href="#cb27-61" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">WriteOff_more_than_stock_is_rejected</span><span class="op">()</span></span>
+<span id="cb27-62"><a href="#cb27-62" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-63"><a href="#cb27-63" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> product <span class="op">=</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Мука&quot;</span><span class="op">,</span> <span class="fl">89.90m</span><span class="op">,</span> <span class="dv">12</span><span class="op">);</span></span>
+<span id="cb27-64"><a href="#cb27-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-65"><a href="#cb27-65" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>InvalidOperationException<span class="op">&gt;(()</span> <span class="op">=&gt;</span> product<span class="op">.</span><span class="fu">WriteOff</span><span class="op">(</span><span class="dv">13</span><span class="op">));</span></span>
+<span id="cb27-66"><a href="#cb27-66" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">12</span><span class="op">,</span> product<span class="op">.</span><span class="fu">Quantity</span><span class="op">);</span></span>
+<span id="cb27-67"><a href="#cb27-67" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-68"><a href="#cb27-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-69"><a href="#cb27-69" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-70"><a href="#cb27-70" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Receive_raises_quantity</span><span class="op">()</span></span>
+<span id="cb27-71"><a href="#cb27-71" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-72"><a href="#cb27-72" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> product <span class="op">=</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Сахар&quot;</span><span class="op">,</span> <span class="dv">120</span>m<span class="op">,</span> <span class="dv">5</span><span class="op">);</span></span>
+<span id="cb27-73"><a href="#cb27-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-74"><a href="#cb27-74" aria-hidden="true" tabindex="-1"></a>        product<span class="op">.</span><span class="fu">Receive</span><span class="op">(</span><span class="dv">8</span><span class="op">);</span></span>
+<span id="cb27-75"><a href="#cb27-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-76"><a href="#cb27-76" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">13</span><span class="op">,</span> product<span class="op">.</span><span class="fu">Quantity</span><span class="op">);</span></span>
+<span id="cb27-77"><a href="#cb27-77" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-78"><a href="#cb27-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-79"><a href="#cb27-79" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-80"><a href="#cb27-80" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">TryCreate_parses_comma_price</span><span class="op">()</span></span>
+<span id="cb27-81"><a href="#cb27-81" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-82"><a href="#cb27-82" aria-hidden="true" tabindex="-1"></a>        Product<span class="op">?</span> product <span class="op">=</span> Product<span class="op">.</span><span class="fu">TryCreate</span><span class="op">(</span></span>
+<span id="cb27-83"><a href="#cb27-83" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;Мука;89,90;12&quot;</span><span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb27-84"><a href="#cb27-84" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-85"><a href="#cb27-85" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">NotNull</span><span class="op">(</span>product<span class="op">);</span></span>
+<span id="cb27-86"><a href="#cb27-86" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">,</span> error<span class="op">);</span></span>
+<span id="cb27-87"><a href="#cb27-87" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">89.90m</span><span class="op">,</span> product<span class="op">!.</span><span class="fu">Price</span><span class="op">);</span></span>
+<span id="cb27-88"><a href="#cb27-88" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">12</span><span class="op">,</span> product<span class="op">.</span><span class="fu">Quantity</span><span class="op">);</span></span>
+<span id="cb27-89"><a href="#cb27-89" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-90"><a href="#cb27-90" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-91"><a href="#cb27-91" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Theory<span class="op">]</span></span>
+<span id="cb27-92"><a href="#cb27-92" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;Мука;89,90&quot;</span><span class="op">)]</span></span>
+<span id="cb27-93"><a href="#cb27-93" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;Мука;дорого;12&quot;</span><span class="op">)]</span></span>
+<span id="cb27-94"><a href="#cb27-94" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;Мука;89,90;много&quot;</span><span class="op">)]</span></span>
+<span id="cb27-95"><a href="#cb27-95" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span><span class="fu">InlineData</span><span class="op">(</span><span class="st">&quot;;89,90;12&quot;</span><span class="op">)]</span></span>
+<span id="cb27-96"><a href="#cb27-96" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">TryCreate_reports_bad_line</span><span class="op">(</span><span class="dt">string</span> line<span class="op">)</span></span>
+<span id="cb27-97"><a href="#cb27-97" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-98"><a href="#cb27-98" aria-hidden="true" tabindex="-1"></a>        Product<span class="op">?</span> product <span class="op">=</span> Product<span class="op">.</span><span class="fu">TryCreate</span><span class="op">(</span>line<span class="op">,</span> <span class="kw">out</span> <span class="dt">string</span> error<span class="op">);</span></span>
+<span id="cb27-99"><a href="#cb27-99" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-100"><a href="#cb27-100" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Null</span><span class="op">(</span>product<span class="op">);</span></span>
+<span id="cb27-101"><a href="#cb27-101" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">NotEmpty</span><span class="op">(</span>error<span class="op">);</span></span>
+<span id="cb27-102"><a href="#cb27-102" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-103"><a href="#cb27-103" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-104"><a href="#cb27-104" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-105"><a href="#cb27-105" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Warehouse_sums_product_totals</span><span class="op">()</span></span>
+<span id="cb27-106"><a href="#cb27-106" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-107"><a href="#cb27-107" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> warehouse <span class="op">=</span> <span class="kw">new</span> <span class="fu">Warehouse</span><span class="op">();</span></span>
+<span id="cb27-108"><a href="#cb27-108" aria-hidden="true" tabindex="-1"></a>        warehouse<span class="op">.</span><span class="fu">Add</span><span class="op">(</span><span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Мука&quot;</span><span class="op">,</span> <span class="fl">89.90m</span><span class="op">,</span> <span class="dv">12</span><span class="op">));</span></span>
+<span id="cb27-109"><a href="#cb27-109" aria-hidden="true" tabindex="-1"></a>        warehouse<span class="op">.</span><span class="fu">Add</span><span class="op">(</span><span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Сахар&quot;</span><span class="op">,</span> <span class="dv">120</span>m<span class="op">,</span> <span class="dv">5</span><span class="op">));</span></span>
+<span id="cb27-110"><a href="#cb27-110" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-111"><a href="#cb27-111" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="fl">1678.80m</span><span class="op">,</span> warehouse<span class="op">.</span><span class="fu">Total</span><span class="op">);</span></span>
+<span id="cb27-112"><a href="#cb27-112" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Equal</span><span class="op">(</span><span class="dv">2</span><span class="op">,</span> warehouse<span class="op">.</span><span class="fu">Count</span><span class="op">);</span></span>
+<span id="cb27-113"><a href="#cb27-113" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-114"><a href="#cb27-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-115"><a href="#cb27-115" aria-hidden="true" tabindex="-1"></a>    <span class="op">[</span>Fact<span class="op">]</span></span>
+<span id="cb27-116"><a href="#cb27-116" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">Warehouse_rejects_duplicate_name</span><span class="op">()</span></span>
+<span id="cb27-117"><a href="#cb27-117" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb27-118"><a href="#cb27-118" aria-hidden="true" tabindex="-1"></a>        <span class="dt">var</span> warehouse <span class="op">=</span> <span class="kw">new</span> <span class="fu">Warehouse</span><span class="op">();</span></span>
+<span id="cb27-119"><a href="#cb27-119" aria-hidden="true" tabindex="-1"></a>        warehouse<span class="op">.</span><span class="fu">Add</span><span class="op">(</span><span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Мука&quot;</span><span class="op">,</span> <span class="fl">89.90m</span><span class="op">,</span> <span class="dv">12</span><span class="op">));</span></span>
+<span id="cb27-120"><a href="#cb27-120" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-121"><a href="#cb27-121" aria-hidden="true" tabindex="-1"></a>        Assert<span class="op">.</span><span class="fu">Throws</span><span class="op">&lt;</span>InvalidOperationException<span class="op">&gt;(</span></span>
+<span id="cb27-122"><a href="#cb27-122" aria-hidden="true" tabindex="-1"></a>            <span class="op">()</span> <span class="op">=&gt;</span> warehouse<span class="op">.</span><span class="fu">Add</span><span class="op">(</span><span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;мука&quot;</span><span class="op">,</span> <span class="dv">100</span>m<span class="op">,</span> <span class="dv">1</span><span class="op">)));</span></span>
+<span id="cb27-123"><a href="#cb27-123" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb27-124"><a href="#cb27-124" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Шаблон <code>net10.0</code> подключает пространство <code>Xunit</code> глобально, поэтому <code>[Fact]</code> и <code>Assert</code> видны без отдельной директивы. Если в вашем <code>.csproj</code> такой строки нет, допишите <code>using Xunit;</code> первым.</p>
+<div class="sourceCode" id="cb28"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dotnet</span> test Practice03.slnx <span class="at">--nologo</span> <span class="at">-v</span> q</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Passed!  - Failed:     0, Passed:    18, Skipped:     0, Total:    18,
+Duration: 120 ms - Inventory.Tests.dll (net10.0)</code></pre>
+<p>В консоли итоговая строка печатается одной строкой; здесь она перенесена, чтобы не выходить за 80 знаков. Число миллисекунд зависит от запуска.</p>
+<p><strong>Проверка:</strong> в строке <code>Passed!</code> стоит <code>Failed: 0</code> и <code>Passed: 18</code>, а код возврата команды равен 0. Восемнадцать проверок складываются из двенадцати методов: три метода <code>[Theory]</code> дают три, два и четыре случая, остальные девять методов проверяют по одному правилу класса.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p3/step-07.png" alt="Фактический прогон: тесты эталона зелёные" />
+<figcaption aria-hidden="true">Фактический прогон: тесты эталона зелёные</figcaption>
+</figure>
+<p>На снимке фактический вывод <code>dotnet test</code> для решения практики: одна тестовая сборка, восемнадцать пройденных проверок, ноль упавших.</p>
+<p><strong>Если пошло не так:</strong> <code>CS0246</code> про тип <code>Product</code> означает, что не выполнена команда <code>dotnet add tests/Inventory.Tests reference src/Inventory</code>. Проверка <code>Assert.Equal(89.90m, product.Price)</code> не собирается, если у литерала потерян суффикс <code>m</code>: без него <code>89.90</code> — это <code>double</code>. Красный тест <code>WriteOff_more_than_stock_is_rejected</code> при верной логике класса говорит, что остаток меняется до проверки.</p>
+<h3 id="шаг-8.-проверить-ошибочный-ввод">Шаг 8. Проверить ошибочный ввод</h3>
+<p><strong>Зачем:</strong> ради этого сценария и написаны проверки: человек ошибается, а программа обязана напечатать сводку, а не завершиться исключением.</p>
+<p><strong>Выполните:</strong> запустите программу на пяти строках, четыре из которых испорчены по-разному.</p>
+<div class="sourceCode" id="cb30"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">&#39;Мука;89,90;12\nСахар;0;5\nСоль;19;много\n;89,90;12\nМука;100;3\n\n&#39;</span> <span class="dt">\</span></span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">|</span> <span class="ex">dotnet</span> run <span class="at">--project</span> src/Inventory</span></code></pre></div>
+<p><strong>Ожидаемый вывод:</strong></p>
+<pre class="text"><code>Товары в формате «Название;цена;количество», пустая строка завершает ввод.
+принято: Мука: 12 x 89.90 = 1078.80
+отклонено: Сахар;0;5 — цена должна быть больше нуля (Parameter &#39;value&#39;)
+отклонено: Соль;19;много — количество не разобрано: «много»
+отклонено: ;89,90;12 — название товара не может быть пустым (Parameter &#39;value&#39;)
+отклонено: Мука;100;3 — товар «Мука» уже есть на складе
+позиций: 1, отклонено: 4
+стоимость склада: 1078.80</code></pre>
+<p><strong>Проверка:</strong> принята одна позиция, у четырёх отказов разные причины: цена, разбор числа, пустое название и повтор товара. Код возврата команды 0, слов <code>Unhandled exception</code> в выводе нет.</p>
+<p><strong>Скриншот:</strong></p>
+<figure>
+<img src="assets/screenshots/2-p3/step-08.png" alt="Фактический прогон: четыре испорченные строки отклонены" />
+<figcaption aria-hidden="true">Фактический прогон: четыре испорченные строки отклонены</figcaption>
+</figure>
+<p>На снимке фактический запуск с нулевой ценой, текстом вместо количества, пустым названием и повтором товара: программа напечатала сводку и завершилась нормально.</p>
+<p><strong>Если пошло не так:</strong> если программа падает на строке <code>Сахар;0;5</code>, метод <code>TryCreate</code> не ловит <code>ArgumentException</code> вокруг <code>new Product</code>. Если повтор <code>Мука;100;3</code> попал в принятые, <code>Add</code> не ищет товар с таким именем. Если количество <code>999999</code> принимается, в сеттере <code>Quantity</code> нет верхней границы.</p>
+<h2 id="варианты-заданий">Варианты заданий</h2>
+<p>Контракт во всех вариантах один: строки <code>Название;цена;количество</code>, цена в рублях с копейками через запятую или точку, количество — целое число от 0 до 10000, пустая строка завершает ввод, повтор названия отклоняется. Меняются предметная область и набор строк. Столбец «Ожидаемый результат» показывает две последние строки сводки.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>№</th>
+<th>Данные и предметная область</th>
+<th>Ожидаемый результат для данных варианта</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Продуктовый магазин: <code>Мука;89,90;12</code>, <code>Сахар;120;5</code>, <code>Соль;19;40</code>, <code>Специи;-3;2</code></td>
+<td>позиций 3, отклонено 1, склад 2438.80</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Аптечный пункт: <code>Бинт;45,50;30</code>, <code>Аспирин;210;10</code>, <code>Маска;12;100</code>, <code>Йод;60;минус</code></td>
+<td>позиций 3, отклонено 1, склад 4665.00</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Хозяйственный отдел: <code>Мыло;59,90;24</code>, <code>Порошок;349;8</code>, <code>Губка;23,50;50</code>, <code>Ведро;0;3</code></td>
+<td>позиций 3, отклонено 1, склад 5404.60</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Зоомагазин: <code>Корм;1249,90;6</code>, <code>Наполнитель;560;9</code>, <code>Игрушка;189,50;15</code>, <code>Поводок;450;17;лишнее</code></td>
+<td>позиций 3, отклонено 1, склад 15381.90</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Канцтовары: <code>Ручка;35,80;100</code>, <code>Бумага;420;12</code>, <code>Степлер;560;4</code>, <code>Клей;89;2;брак;поле</code></td>
+<td>позиций 3, отклонено 1, склад 10860.00</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Склад автозапчастей: <code>Фильтр;890;7</code>, <code>Масло;2450,50;5</code>, <code>Свеча;640;16</code>, <code>Колодки;1700;</code></td>
+<td>позиций 3, отклонено 1, склад 28722.50</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Кофейня: <code>Зерно;1150,00;9</code>, <code>Сироп;420,90;14</code>, <code>Стакан;5,50;400</code>, <code>Молоко;89,90;0</code></td>
+<td>позиций 4, отклонено 0, склад 18442.60</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Магазин электроники: <code>Кабель;399;25</code>, <code>Мышь;1290,50;8</code>, <code>Клавиатура;3490;4</code>, <code>Наушники;2190;-2</code></td>
+<td>позиций 3, отклонено 1, склад 34259.00</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Спорттовары: <code>Мяч;1590;6</code>, <code>Скакалка;450,50;12</code>, <code>Гантель;1100;10</code>, <code>Коврик;899;</code></td>
+<td>позиций 3, отклонено 1, склад 25946.00</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Стройматериалы: <code>Цемент;420,50;40</code>, <code>Песок;350;20</code>, <code>Краска;890,90;15</code>, <code>Гипсокартон;740;8;лишнее</code></td>
+<td>позиций 3, отклонено 1, склад 37183.50</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>Книжный магазин: <code>Учебник;790,50;14</code>, <code>Роман;560;22</code>, <code>Атлас;1240;5</code>, <code>Словарь;дорого;3</code></td>
+<td>позиций 3, отклонено 1, склад 29587.00</td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td>Химчистка: <code>Пятновыводитель;340,90;11</code>, <code>Парфюм;560;7</code>, <code>Мешки;12,40;200</code>, <code>Мыло;90;двадцать</code></td>
+<td>позиций 3, отклонено 1, склад 10149.90</td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td>Цветочный магазин: <code>Роза;190,50;60</code>, <code>Лента;45;30</code>, <code>Упаковка;120,80;25</code>, <code>Ваза;-10;4</code></td>
+<td>позиций 3, отклонено 1, склад 15800.00</td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td>Расходники кабинета: <code>Тонер;2890;3</code>, <code>Бумага;420,60;40</code>, <code>Картридж;1450,50;5</code>, <code>Вата;12;999999</code></td>
+<td>позиций 3, отклонено 1, склад 32746.50</td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td>Прокат инвентаря: <code>Велосипед;18900;3</code>, <code>Шлем;2350,50;6</code>, <code>Фонарь;690;10</code>, <code>Замок;450;0</code></td>
+<td>позиций 4, отклонено 0, склад 77703.00</td>
+</tr>
+</tbody>
+</table>
+<p>Приёмочный критерий варианта: программа, запущенная на строках своего варианта, печатает те же три числа, что в столбце «Ожидаемый результат», а команда <code>dotnet test Practice03.slnx --nologo -v q</code> остаётся зелёной.</p>
+<h2 id="критерии-оценки">Критерии оценки</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Критерий</th>
+<th>Баллы</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Решение собирается, <code>dotnet run</code> запускается</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>Класс <code>Product</code> держит состояние в приватных полях, свойства проверяют значения</td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td>Конструктор проверяет три значения, <code>Quantity</code> меняется только методами</td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td><code>Receive</code>, <code>WriteOff</code> и <code>Total</code> работают и не пропускают противоречий</td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td><code>TryCreate</code> разбирает строку и возвращает причину отказа без исключения</td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td>Тесты добавлены, <code>dotnet test</code> зелёный</td>
+<td>15</td>
+</tr>
+</tbody>
+</table>
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Почему у свойства <code>Quantity</code> стоит <code>private set</code>, а у <code>Name</code> и <code>Price</code> сеттеры открыты?</li>
+<li>Зачем конструктор присваивает значения через свойства, а не прямо в поля <code>_name</code>, <code>_price</code> и <code>_quantity</code>?</li>
+<li>Чем <code>Product.TryCreate</code> удобнее для вызывающего кода, чем <code>new Product</code> с обработкой исключения снаружи?</li>
+<li>Почему <code>Total</code> объявлено как <code>=&gt; Price * Quantity</code> без поля, и что изменится, если сохранить стоимость в поле при создании объекта?</li>
+<li>Где ловится <code>InvalidOperationException</code> и почему его не ловит <code>TryCreate</code>?</li>
+</ol>
+<h2 id="требования-к-репозиторию">Требования к репозиторию</h2>
+<ul>
+<li>Проекты <code>src/Inventory</code> и <code>tests/Inventory.Tests</code> в решении <code>Practice03.slnx</code>.</li>
+<li><code>dotnet build</code> и <code>dotnet test</code> проходят без ошибок.</li>
+<li>В <code>README.md</code> указаны номер варианта и команда запуска.</li>
+<li>Сообщения об отказах написаны по-русски: человек, который вводит строки, понимает причину без чтения кода (результат ПК 1.3).</li>
+</ul>
+<h2 id="материалы">Материалы</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/object-oriented/">Объектно-ориентированное программирование в C#</a> — класс, объект, инкапсуляция.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/classes-and-structs/properties">Свойства в C#</a> — свойство с проверкой значения в сеттере.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/types/">Типы в C#</a> — ссылочные типы и значение <code>null</code>.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types">Тип decimal</a> — цена и копейки без погрешности.</li>
+<li><a href="https://learn.microsoft.com/ru-ru/dotnet/api/system.collections.generic.list-1">Коллекция List<T></a> — список товаров на складе.</li>
+<li>Эталон: <code>solutions/practice-03/</code> — 18 проверок, <code>dotnet test</code> зелёный.</li>
+</ul>
+
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>

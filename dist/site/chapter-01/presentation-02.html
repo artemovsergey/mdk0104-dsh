@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Презентация к занятию 1-l2</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">МДК 01.04 · Системное программирование</a>
+  <nav>
+    <a href="../index.html">План</a>
+    <a href="../umk.html">УМК</a>
+  </nav>
+</header>
+
+<main>
+<section class="slide" id="slide-1">
+<h1 id="условные-выражения-циклы-и-структуры-данных">Условные выражения, циклы и структуры данных</h1>
+<p>МДК 01.04 Системное программирование · занятие 1-l2 · 2 часа</p>
+</section>
+<section class="slide" id="slide-2">
+<h2 id="программа-выбирает-вариант-повторяет-действие-и-хранит-набор">Программа выбирает вариант, повторяет действие и хранит набор</h2>
+<ul>
+<li>Ветвление отвечает «какой вариант выполнить»</li>
+<li>Цикл отвечает «что сделать много раз»</li>
+<li>Структура данных отвечает «где хранить много значений»</li>
+<li>Порядок решения: сначала структура данных, потом обход</li>
+</ul>
+</section>
+<section class="slide" id="slide-3">
+<h2 id="и-вычисляют-правую-часть-не-всегда"><code>&amp;&amp;</code> и <code>||</code> вычисляют правую часть не всегда</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span><span class="op">?</span> input <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="op">(!</span><span class="dt">string</span><span class="op">.</span><span class="fu">IsNullOrWhiteSpace</span><span class="op">(</span>input<span class="op">))</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>input<span class="op">.</span><span class="fu">Length</span><span class="op">);</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="kw">else</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;строка пустая или null&quot;</span><span class="op">);</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+</section>
+<section class="slide" id="slide-4">
+<h2 id="три-инструмента-ветвления-выбирают-по-читаемости">Три инструмента ветвления выбирают по читаемости</h2>
+<ul>
+<li><code>if</code> — одна-две проверки</li>
+<li>Тернарный оператор — одно значение</li>
+<li><code>switch</code>-выражение — сравнение одной величины с вариантами</li>
+<li>Ветвь <code>_</code> обязательна и означает «всё остальное»</li>
+</ul>
+</section>
+<section class="slide" id="slide-5">
+<h2 id="порядок-ветвей-в-switch-это-приоритет">Порядок ветвей в <code>switch</code> — это приоритет</h2>
+<div class="sourceCode" id="cb2"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="dt">string</span> category <span class="op">=</span> score <span class="kw">switch</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">&gt;=</span> <span class="dv">90</span> <span class="op">=&gt;</span> <span class="st">&quot;отлично&quot;</span><span class="op">,</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">&gt;=</span> <span class="dv">70</span> <span class="op">=&gt;</span> <span class="st">&quot;хорошо&quot;</span><span class="op">,</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">&gt;=</span> <span class="dv">50</span> <span class="op">=&gt;</span> <span class="st">&quot;удовлетворительно&quot;</span><span class="op">,</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    _ <span class="op">=&gt;</span> <span class="st">&quot;неудовлетворительно&quot;</span><span class="op">,</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span></code></pre></div>
+</section>
+<section class="slide" id="slide-6">
+<h2 id="while-для-неизвестного-числа-повторений-for-для-счётчика"><code>while</code> для неизвестного числа повторений, <code>for</code> для счётчика</h2>
+<ul>
+<li><code>while</code> проверяет условие до тела</li>
+<li><code>for</code> собирает инициализацию, условие и шаг в заголовке</li>
+<li><code>foreach</code> перебирает коллекцию без номера</li>
+<li><code>break</code> прерывает цикл изнутри</li>
+</ul>
+</section>
+<section class="slide" id="slide-7">
+<h2 id="массив-имеет-фиксированную-длину-список-растёт">Массив имеет фиксированную длину, список растёт</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span><span class="op">[]</span> scores <span class="op">=</span> <span class="op">{</span> <span class="dv">72</span><span class="op">,</span> <span class="dv">91</span><span class="op">,</span> <span class="dv">55</span> <span class="op">};</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">try</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>scores<span class="op">[</span><span class="dv">3</span><span class="op">]);</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="kw">catch</span> <span class="op">(</span>IndexOutOfRangeException error<span class="op">)</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>error<span class="op">.</span><span class="fu">Message</span><span class="op">);</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> list <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span><span class="dt">int</span><span class="op">&gt;</span> <span class="op">{</span> <span class="dv">72</span><span class="op">,</span> <span class="dv">91</span> <span class="op">};</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>list<span class="op">.</span><span class="fu">Add</span><span class="op">(</span><span class="dv">55</span><span class="op">);</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>$<span class="st">&quot;{list.Count} элемента&quot;</span><span class="op">);</span></span></code></pre></div>
+</section>
+<section class="slide" id="slide-8">
+<h2 id="агрегация-строится-по-схеме-накопитель-плюс-обход">Агрегация строится по схеме «накопитель плюс обход»</h2>
+<ul>
+<li>Сумма: накопитель 0</li>
+<li>Максимум: накопитель <code>scores[0]</code>, не ноль</li>
+<li>Поиск: накопитель-признак найденного</li>
+<li>Пустую коллекцию обрабатывают до цикла</li>
+</ul>
+</section>
+<section class="slide" id="slide-9">
+<h2 id="четыре-дефекта-которые-ловятся-не-сразу">Четыре дефекта, которые ловятся не сразу</h2>
+<ul>
+<li>Выход за границы: <code>IndexOutOfRangeException</code></li>
+<li>Бесконечный цикл: счётчик не меняется</li>
+<li>Изменение коллекции в <code>foreach</code>: <code>InvalidOperationException</code></li>
+<li><code>=</code> вместо <code>==</code>: ошибка компилятора <code>CS0029</code></li>
+</ul>
+</section>
+<section class="slide" id="slide-10">
+<h2 id="резюме">Резюме</h2>
+<ul>
+<li>Ветвление, цикл и структура данных решают три разных вопроса</li>
+<li><code>&amp;&amp;</code> и <code>||</code> спасают от пустой ссылки</li>
+<li><code>switch</code>-выражение читается лучше длинной цепочки <code>if</code></li>
+<li>Массив фиксирован, <code>List&lt;T&gt;</code> растёт</li>
+<li>Агрегация — накопитель и обход, начало накопителя зависит от задачи</li>
+</ul>
+</section>
+<section class="slide" id="slide-11">
+<h2 id="контрольные-вопросы">Контрольные вопросы</h2>
+<ol type="1">
+<li>Почему <code>text.Length &gt; 0 &amp;&amp; text != null</code> падает на <code>null</code>?</li>
+<li>Зачем в <code>switch</code>-выражении ветвь <code>_</code>?</li>
+<li>Когда выбирают <code>while</code>, а когда <code>for</code>?</li>
+<li>Чему равен последний индекс массива из пяти элементов?</li>
+<li>Почему максимум ищут с <code>scores[0]</code>, а не с нуля?</li>
+<li>Какое исключение даёт изменение списка в <code>foreach</code>?</li>
+</ol>
+</section>
+<section class="slide" id="slide-12">
+<h2 id="дальше-практика-2-и-объектно-ориентированное-программирование">Дальше: практика 2 и объектно-ориентированное программирование</h2>
+<ul>
+<li>Практика 2: управление потоком выполнения</li>
+<li>Лекция 3: классы, свойства и наследование</li>
+</ul>
+</section>
+</main>
+<footer class="site">
+  Собрано из Markdown скриптом <code>scripts/build_site.py</code>.
+  Группа ИБ-243, 2026/2027 учебный год.
+</footer>
+
+</body>
+</html>
