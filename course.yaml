@@ -1,0 +1,43 @@
+course:
+  code: "МДК 01.04"
+  title: "Системное программирование"
+  specialty: "09.02.07"
+  qualification: "администратор баз данных"
+  module: "ПМ.01 Разработка модулей программного обеспечения для компьютерных систем"
+  group: "ИБ-243"
+  year: "2026/2027"
+  study_year: 3
+  semester: 5
+  teacher: "Артёмов Сергей Владимирович"
+  repo_slug: "mdk0104-dsh"
+  # Абсолютная база опубликованного сайта: нужна для ссылок в README и на сайте.
+  pages_base: "https://artemovsergey.github.io/mdk0104-dsh"
+  stack: ["C#", ".NET", "Entity Framework Core", "ASP.NET Core"]
+
+# Ссылки на тестовую систему колледжа: тестирование, журнал и рейтинг группы.
+testing:
+  prep: "asv"
+  group: "ib243"
+  label: "ИБ-243"
+  subject: "0907"
+  prd: "2004"
+
+# Часы: total = theory + practice + selfstudy + course_design + consultation + exam.
+# Источник: учебный план группы ИБ-243 (год начала подготовки 2024, изменения 2025)
+# и календарно-тематический план МДК 01.04 на 5 семестр 2026/2027:
+# 36 ч всего = 10 теории + 24 практики + 2 самостоятельных.
+hours:
+  total: 36
+  theory: 10
+  practice: 24
+  selfstudy: 2
+  course_design: 0
+  consultation: 0
+  exam: 0
+
+build:
+  docx: true
+  pdf: true
+  pptx: true
+  figures: true
+  book: false

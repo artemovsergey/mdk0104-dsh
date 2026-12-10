@@ -1,0 +1,16 @@
+promt.md
+/tests/
+.venv/
+build/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.egg-info/
+solutions/**/bin/
+solutions/**/obj/
+projects/**/bin/
+projects/**/obj/
+node_modules/
+presentations/*/dist/
+presentations/*/course.pdf
+docs/pipeline-run.json
