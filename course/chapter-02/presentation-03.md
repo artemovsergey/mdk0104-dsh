@@ -23,15 +23,13 @@
 var pen = new Product("Ручка", 45.50m);
 Console.WriteLine(pen);
 
-public class Product
+public class Product(string name, decimal price)
 {
-    public Product(string name, decimal price)
-    {
-        Name = name;
-        Price = price;
-    }
+    public string Name { get; } = name;
 
-    public string Name { get; }
+    public decimal Price { get; } = price;
+
+    public override string ToString() => $"{Name}: {Price:0.00}";
 }
 ```
 
@@ -73,6 +71,8 @@ public class Product
 ---
 
 ## Полиморфизм: один вызов, разное поведение
+
+![Схема: абстрактный класс и наследники, интерфейс как контракт](assets/diagrams/2-l3/ierarhiya-klassov.svg)
 
 ```csharp
 var items = new List<Product>

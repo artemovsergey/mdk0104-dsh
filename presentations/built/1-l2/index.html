@@ -33,6 +33,10 @@ pre { background: var(--code-bg); color: #E6EDF3; padding: 24px 28px;
   border-radius: 12px; margin: 0; overflow: hidden; }
 pre code { background: none; color: inherit; font-size: 22px; line-height: 1.4;
   padding: 0; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px;
+  align-items: flex-start; }
+figure img { max-width: 100%; max-height: 380px; }
+figcaption { font-size: 20px; color: var(--muted); font-style: italic; }
 .footer { position: absolute; left: 72px; bottom: 28px; right: 72px;
   display: flex; justify-content: space-between; font-size: 18px;
   color: var(--muted); }
@@ -43,11 +47,8 @@ pre code { background: none; color: inherit; font-size: 22px; line-height: 1.4;
 <section class="slide"><h1>Программа выбирает вариант, повторяет действие и хранит набор</h1>
 <ul>
 <li>Ветвление отвечает «какой вариант выполнить»</li>
-<ul>
 <li>Цикл отвечает «что сделать много раз»</li>
-<ul>
 <li>Структура данных отвечает «где хранить много значений»</li>
-<ul>
 <li>Порядок решения: сначала структура данных, потом обход</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l2</span></div></section>
 <section class="slide"><h1><code>&amp;&amp;</code> и <code>||</code> вычисляют правую часть не всегда</h1>
@@ -63,11 +64,8 @@ else
 <section class="slide"><h1>Три инструмента ветвления выбирают по читаемости</h1>
 <ul>
 <li><code>if</code> — одна-две проверки</li>
-<ul>
 <li>Тернарный оператор — одно значение</li>
-<ul>
 <li><code>switch</code>-выражение — сравнение одной величины с вариантами</li>
-<ul>
 <li>Ветвь <code>_</code> обязательна и означает «всё остальное»</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l2</span></div></section>
 <section class="slide"><h1>Порядок ветвей в <code>switch</code> — это приоритет</h1>
@@ -79,13 +77,11 @@ else
     _ =&gt; &quot;неудовлетворительно&quot;,
 };</code></pre><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l2</span></div></section>
 <section class="slide"><h1><code>while</code> для неизвестного числа повторений, <code>for</code> для счётчика</h1>
+<figure><img src="assets/1-l2/vetvlenie-i-cikl.svg" alt="Схема: ветвление выбирает ветку, цикл повторяет тело"><figcaption>Схема: ветвление выбирает ветку, цикл повторяет тело</figcaption></figure>
 <ul>
 <li><code>while</code> проверяет условие до тела</li>
-<ul>
 <li><code>for</code> собирает инициализацию, условие и шаг в заголовке</li>
-<ul>
 <li><code>foreach</code> перебирает коллекцию без номера</li>
-<ul>
 <li><code>break</code> прерывает цикл изнутри</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l2</span></div></section>
 <section class="slide"><h1>Массив имеет фиксированную длину, список растёт</h1>
@@ -105,53 +101,37 @@ Console.WriteLine($&quot;{list.Count} элемента&quot;);</code></pre><div 
 <section class="slide"><h1>Агрегация строится по схеме «накопитель плюс обход»</h1>
 <ul>
 <li>Сумма: накопитель 0</li>
-<ul>
 <li>Максимум: накопитель <code>scores[0]</code>, не ноль</li>
-<ul>
 <li>Поиск: накопитель-признак найденного</li>
-<ul>
 <li>Пустую коллекцию обрабатывают до цикла</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l2</span></div></section>
 <section class="slide"><h1>Четыре дефекта, которые ловятся не сразу</h1>
 <ul>
 <li>Выход за границы: <code>IndexOutOfRangeException</code></li>
-<ul>
 <li>Бесконечный цикл: счётчик не меняется</li>
-<ul>
 <li>Изменение коллекции в <code>foreach</code>: <code>InvalidOperationException</code></li>
-<ul>
 <li><code>=</code> вместо <code>==</code>: ошибка компилятора <code>CS0029</code></li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l2</span></div></section>
 <section class="slide"><h1>Резюме</h1>
 <ul>
 <li>Ветвление, цикл и структура данных решают три разных вопроса</li>
-<ul>
 <li><code>&amp;&amp;</code> и <code>||</code> спасают от пустой ссылки</li>
-<ul>
 <li><code>switch</code>-выражение читается лучше длинной цепочки <code>if</code></li>
-<ul>
 <li>Массив фиксирован, <code>List&lt;T&gt;</code> растёт</li>
-<ul>
 <li>Агрегация — накопитель и обход, начало накопителя зависит от задачи</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l2</span></div></section>
 <section class="slide"><h1>Контрольные вопросы</h1>
 <ol>
 <li>Почему <code>text.Length &gt; 0 &amp;&amp; text != null</code> падает на <code>null</code>?</li>
-<ol>
 <li>Зачем в <code>switch</code>-выражении ветвь <code>_</code>?</li>
-<ol>
 <li>Когда выбирают <code>while</code>, а когда <code>for</code>?</li>
-<ol>
 <li>Чему равен последний индекс массива из пяти элементов?</li>
-<ol>
 <li>Почему максимум ищут с <code>scores[0]</code>, а не с нуля?</li>
-<ol>
 <li>Какое исключение даёт изменение списка в <code>foreach</code>?</li>
 </ol><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l2</span></div></section>
 <section class="slide"><h1>Дальше: практика 2 и объектно-ориентированное программирование</h1>
 <ul>
 <li>Практика 2: управление потоком выполнения</li>
-<ul>
 <li>Лекция 3: классы, свойства и наследование</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>1-l2</span></div></section>
 </body></html>

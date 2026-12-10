@@ -33,6 +33,10 @@ pre { background: var(--code-bg); color: #E6EDF3; padding: 24px 28px;
   border-radius: 12px; margin: 0; overflow: hidden; }
 pre code { background: none; color: inherit; font-size: 22px; line-height: 1.4;
   padding: 0; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px;
+  align-items: flex-start; }
+figure img { max-width: 100%; max-height: 380px; }
+figcaption { font-size: 20px; color: var(--muted); font-style: italic; }
 .footer { position: absolute; left: 72px; bottom: 28px; right: 72px;
   display: flex; justify-content: space-between; font-size: 18px;
   color: var(--muted); }
@@ -43,51 +47,36 @@ pre code { background: none; color: inherit; font-size: 22px; line-height: 1.4;
 <section class="slide"><h1>ORM связывает классы с таблицами</h1>
 <ul>
 <li>Вы пишете запрос на C#, ORM строит SQL</li>
-<ul>
 <li>Компилятор проверяет имена свойств и типы</li>
-<ul>
 <li>Цена — скрытая работа: запрос может быть неоптимальным</li>
-<ul>
 <li>Правило курса: видеть SQL, который получился</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>4-l5</span></div></section>
 <section class="slide"><h1>Модель — класс, посредник — <code>DbContext</code></h1>
-<pre><code>public class Product
-{
-    public int Id { get; set; }
+<pre><code>var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext&lt;ShopContext&gt;(options =&gt;
+    options.UseSqlite(&quot;Data Source=shop.db&quot;));
+var app = builder.Build();
 
-    public string Name { get; set; } = string.Empty;
+app.MapGet(&quot;/api/products&quot;, (ShopContext db) =&gt;
+    db.Products.OrderBy(p =&gt; p.Price).ToList());
 
-    public decimal Price { get; set; }
-}
-
-public class ShopContext : DbContext
-{
-    public ShopContext(DbContextOptions&lt;ShopContext&gt; options)
-        : base(options) { }
-
-    public DbSet&lt;Product&gt; Products =&gt; Set&lt;Product&gt;();
-}</code></pre><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>4-l5</span></div></section>
+app.Run();</code></pre><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>4-l5</span></div></section>
 <section class="slide"><h1>Строка подключения приходит извне</h1>
 <ul>
 <li>Контекст принимает <code>DbContextOptions</code> в конструкторе</li>
-<ul>
 <li>Строку задаёт вызывающий код</li>
-<ul>
 <li>В тестах подставляют базу в памяти</li>
-<ul>
 <li>Зашитая строка подключения — ошибка проектирования</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>4-l5</span></div></section>
 <section class="slide"><h1><code>EnsureCreated</code> для примера, миграции для проекта</h1>
 <ul>
 <li><code>EnsureCreated</code> строит схему по модели, изменять её не умеет</li>
-<ul>
 <li>Миграции — версии схемы, применяются командой <code>dotnet ef database update</code></li>
-<ul>
 <li>Файлы миграций хранят в репозитории</li>
-<ul>
 <li>Смешивать два подхода нельзя</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>4-l5</span></div></section>
 <section class="slide"><h1>Запросы превращаются в SQL, а не выполняются в памяти</h1>
+<figure><img src="assets/4-l5/model-kontekst-baza.svg" alt="Схема: модель, контекст и база данных"><figcaption>Схема: модель, контекст и база данных</figcaption></figure>
 <pre><code>var query = db.Products
     .Where(p =&gt; p.Name.Contains(search))
     .OrderBy(p =&gt; p.Price)
@@ -101,9 +90,7 @@ List&lt;Product&gt; items = query.ToList();</code></pre><div class="footer"><spa
       ORDER BY &quot;p&quot;.&quot;Price&quot; COLLATE EF_DECIMAL</code></pre>
 <ul>
 <li><code>COLLATE EF_DECIMAL</code> появляется потому, что SQLite хранит <code>decimal</code> как текст</li>
-<ul>
 <li>Десять однотипных <code>SELECT</code> в журнале — проблема N+1</li>
-<ul>
 <li>Журнал включают в разработке, а не в проде</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>4-l5</span></div></section>
 <section class="slide"><h1>Минимальный API отдаёт модель по HTTP</h1>
@@ -119,59 +106,40 @@ app.Run();</code></pre><div class="footer"><span>МДК 01.04 · МДК 01.04 С
 <section class="slide"><h1>Ответ API отделяют от модели базы</h1>
 <ul>
 <li>Модель базы меняется вслед за схемой</li>
-<ul>
 <li>Формат ответа меняется вслед за клиентом</li>
-<ul>
 <li>DTO разводит эти две причины изменений</li>
-<ul>
 <li>Лишние поля наружу не отдают</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>4-l5</span></div></section>
 <section class="slide"><h1>Четыре дефекта ORM</h1>
 <ul>
 <li>N+1: связь читается в цикле</li>
-<ul>
 <li><code>ToList</code> в середине цепочки: фильтрация уехала в память</li>
-<ul>
 <li><code>EnsureCreated</code> в рабочем проекте: схема не обновляется</li>
-<ul>
 <li>Общий <code>DbContext</code> на всё приложение: не потокобезопасен</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>4-l5</span></div></section>
 <section class="slide"><h1>Резюме</h1>
 <ul>
 <li>ORM экономит код и проверяет имена на компиляции</li>
-<ul>
 <li>Модель и <code>DbContext</code> — основа работы с базой</li>
-<ul>
 <li>Миграции вместо <code>EnsureCreated</code> в проекте</li>
-<ul>
 <li>Цепочка запроса превращается в SQL: смотрите журнал</li>
-<ul>
 <li>API отдаёт DTO, а не модель базы</li>
-<ul>
 <li>Четыре дефекта ORM ловятся на ревью</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>4-l5</span></div></section>
 <section class="slide"><h1>Контрольные вопросы</h1>
 <ol>
 <li>Какую ошибку ловит компилятор при работе через ORM?</li>
-<ol>
 <li>Чем <code>EnsureCreated</code> отличается от миграций?</li>
-<ol>
 <li>Что произойдёт, если вызвать <code>ToList</code> перед <code>Where</code>?</li>
-<ol>
 <li>Почему <code>Skip</code> и <code>Take</code> ставят после <code>OrderBy</code>?</li>
-<ol>
 <li>Как заметить N+1 в журнале SQL?</li>
-<ol>
 <li>Почему <code>DbContext</code> не делают общим на всё приложение?</li>
 </ol><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>4-l5</span></div></section>
 <section class="slide"><h1>Дальше: практики 9–12</h1>
 <ul>
 <li>Практика 9: Code First и Database First</li>
-<ul>
 <li>Практика 10: конфигурирование базы</li>
-<ul>
 <li>Практика 11: REST API</li>
-<ul>
 <li>Практика 12: сортировка, фильтрация, поиск, пагинация</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>4-l5</span></div></section>
 </body></html>

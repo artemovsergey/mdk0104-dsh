@@ -75,6 +75,8 @@ Console.WriteLine(watch.ElapsedMilliseconds);
 
 ## `await` не занимает поток
 
+![Схема: очередь задач и потоки пула](assets/diagrams/3-l4/potok-i-pul.svg)
+
 ```csharp
 await LoadAsync("файл 1", 300);
 await LoadAsync("файл 2", 100);

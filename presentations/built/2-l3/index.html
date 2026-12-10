@@ -33,6 +33,10 @@ pre { background: var(--code-bg); color: #E6EDF3; padding: 24px 28px;
   border-radius: 12px; margin: 0; overflow: hidden; }
 pre code { background: none; color: inherit; font-size: 22px; line-height: 1.4;
   padding: 0; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px;
+  align-items: flex-start; }
+figure img { max-width: 100%; max-height: 380px; }
+figcaption { font-size: 20px; color: var(--muted); font-style: italic; }
 .footer { position: absolute; left: 72px; bottom: 28px; right: 72px;
   display: flex; justify-content: space-between; font-size: 18px;
   color: var(--muted); }
@@ -43,58 +47,45 @@ pre code { background: none; color: inherit; font-size: 22px; line-height: 1.4;
 <section class="slide"><h1>Класс держит данные и правила в одном месте</h1>
 <ul>
 <li>Класс описывает состав и умения объекта</li>
-<ul>
 <li>Объект — конкретный экземпляр</li>
-<ul>
 <li>Поля хранят данные, методы выполняют действия</li>
-<ul>
 <li>Правило проверки живёт в классе, а не в вызывающем коде</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>2-l3</span></div></section>
 <section class="slide"><h1>Конструктор приводит объект в пригодное состояние</h1>
 <pre><code>var pen = new Product(&quot;Ручка&quot;, 45.50m);
 Console.WriteLine(pen);
 
-public class Product
+public class Product(string name, decimal price)
 {
-    public Product(string name, decimal price)
-    {
-        Name = name;
-        Price = price;
-    }
+    public string Name { get; } = name;
 
-    public string Name { get; }
+    public decimal Price { get; } = price;
+
+    public override string ToString() =&gt; $&quot;{Name}: {Price:0.00}&quot;;
 }</code></pre><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>2-l3</span></div></section>
 <section class="slide"><h1>Свойство с проверкой в <code>set</code> закрывает оба пути изменения</h1>
 <ul>
 <li>Поле <code>private</code>, доступ через свойство</li>
-<ul>
 <li>В <code>set</code> проверяется неявный параметр <code>value</code></li>
-<ul>
 <li>Недопустимое значение — исключение, а не молчаливый ноль</li>
-<ul>
 <li><code>readonly</code> защищает ссылку на коллекцию</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>2-l3</span></div></section>
 <section class="slide"><h1>Наследование выносит общее в базу</h1>
 <ul>
 <li>Производный конструктор вызывает <code>base</code></li>
-<ul>
 <li>Замена метода требует <code>virtual</code> и <code>override</code></li>
-<ul>
 <li><code>sealed</code> фиксирует решение о запрете наследования</li>
-<ul>
 <li><code>new</code> вместо <code>override</code> ломает полиморфизм</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>2-l3</span></div></section>
 <section class="slide"><h1>Абстрактный класс для общего кода, интерфейс для контракта</h1>
 <ul>
 <li>Абстрактный класс: общие поля, конструкторы, часть реализации</li>
-<ul>
 <li>Интерфейс: только свойства и методы, без состояния</li>
-<ul>
 <li>Наследовать можно один класс, реализовать много интерфейсов</li>
-<ul>
 <li>Нет общего состояния — начинайте с интерфейса</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>2-l3</span></div></section>
 <section class="slide"><h1>Полиморфизм: один вызов, разное поведение</h1>
+<figure><img src="assets/2-l3/ierarhiya-klassov.svg" alt="Схема: абстрактный класс и наследники, интерфейс как контракт"><figcaption>Схема: абстрактный класс и наследники, интерфейс как контракт</figcaption></figure>
 <pre><code>var items = new List&lt;Product&gt;
 {
     new Pen(&quot;Синяя ручка&quot;, 45.50m),
@@ -108,51 +99,36 @@ foreach (Product item in items)
 <section class="slide"><h1>Проверка типа: <code>is</code> вместо жёсткого приведения</h1>
 <ul>
 <li><code>(Pen)item</code> для другого типа — <code>InvalidCastException</code></li>
-<ul>
 <li><code>item is Pen pen</code> совмещает проверку и присваивание</li>
-<ul>
 <li><code>as</code> возвращает <code>null</code>, а не исключение</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>2-l3</span></div></section>
 <section class="slide"><h1>Ошибки в объектной модели сообщают исключениями</h1>
 <ul>
 <li>Неверный аргумент — <code>ArgumentNullException</code> или <code>ArgumentOutOfRangeException</code></li>
-<ul>
 <li><code>ThrowIfNull</code> заменяет три строки проверки</li>
-<ul>
 <li>Ловить нужно конкретные типы, а не <code>Exception</code></li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>2-l3</span></div></section>
 <section class="slide"><h1>Резюме</h1>
 <ul>
 <li>Класс собирает данные и правила, объект создаётся конструктором</li>
-<ul>
 <li>Свойство с проверкой в <code>set</code> не оставляет обходных путей</li>
-<ul>
 <li>Наследование для общего кода, интерфейс для контракта</li>
-<ul>
 <li>Полиморфизм убирает ветвление по типам</li>
-<ul>
 <li>Исключения сообщают о нарушении контракта класса</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>2-l3</span></div></section>
 <section class="slide"><h1>Контрольные вопросы</h1>
 <ol>
 <li>Чем свойство только для чтения отличается от поля?</li>
-<ol>
 <li>Что будет, если базовый метод не помечен <code>virtual</code>?</li>
-<ol>
 <li>Когда выбирают абстрактный класс, а когда интерфейс?</li>
-<ol>
 <li>Почему вызов в цикле попадает в разные реализации метода?</li>
-<ol>
 <li>Чем <code>is</code> отличается от <code>as</code>?</li>
-<ol>
 <li>Почему <code>catch (Exception)</code> опасен?</li>
 </ol><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>2-l3</span></div></section>
 <section class="slide"><h1>Дальше: практики 3–5</h1>
 <ul>
 <li>Практика 3: классы и объекты</li>
-<ul>
 <li>Практика 4: наследование и виртуальные методы</li>
-<ul>
 <li>Практика 5: интерфейсы и абстрактные классы</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>2-l3</span></div></section>
 </body></html>

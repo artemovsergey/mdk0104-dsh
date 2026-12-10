@@ -72,6 +72,10 @@
 </section>
 <section class="slide" id="slide-7">
 <h2 id="await-не-занимает-поток"><code>await</code> не занимает поток</h2>
+<figure>
+<img src="assets/diagrams/3-l4/potok-i-pul.svg" alt="Схема: очередь задач и потоки пула" />
+<figcaption aria-hidden="true">Схема: очередь задач и потоки пула</figcaption>
+</figure>
 <div class="sourceCode" id="cb3"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>await <span class="fu">LoadAsync</span><span class="op">(</span><span class="st">&quot;файл 1&quot;</span><span class="op">,</span> <span class="dv">300</span><span class="op">);</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>await <span class="fu">LoadAsync</span><span class="op">(</span><span class="st">&quot;файл 2&quot;</span><span class="op">,</span> <span class="dv">100</span><span class="op">);</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;последовательно: около 436 мс&quot;</span><span class="op">);</span></span>

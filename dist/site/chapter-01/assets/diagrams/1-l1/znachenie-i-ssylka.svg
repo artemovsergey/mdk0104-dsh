@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" width="900" height="360">
+  <rect width="900" height="360" fill="#F8FAFC"/>
+  <text x="40" y="48" font-family="Inter, Arial" font-size="28" fill="#0F2740">Значимый тип копирует значение, ссылочный — адрес</text>
+  <rect x="40" y="90" width="250" height="90" rx="10" fill="#FFFFFF" stroke="#0F2740" stroke-width="2"/>
+  <text x="60" y="125" font-family="Inter, Arial" font-size="22" fill="#0F2740">a = 5</text>
+  <text x="60" y="158" font-family="Inter, Arial" font-size="22" fill="#64748B">int: значение в переменной</text>
+  <rect x="330" y="90" width="250" height="90" rx="10" fill="#FFFFFF" stroke="#0F2740" stroke-width="2"/>
+  <text x="350" y="125" font-family="Inter, Arial" font-size="22" fill="#0F2740">b = a</text>
+  <text x="350" y="158" font-family="Inter, Arial" font-size="22" fill="#64748B">своя ячейка со значением 5</text>
+  <path d="M290 135 L330 135" stroke="#14B8A6" stroke-width="3" marker-end="url(#a)"/>
+  <rect x="40" y="220" width="250" height="90" rx="10" fill="#FFFFFF" stroke="#0F2740" stroke-width="2"/>
+  <text x="60" y="255" font-family="Inter, Arial" font-size="22" fill="#0F2740">first</text>
+  <text x="60" y="288" font-family="Inter, Arial" font-size="22" fill="#64748B">int[]: ссылка</text>
+  <rect x="330" y="220" width="250" height="90" rx="10" fill="#FFFFFF" stroke="#0F2740" stroke-width="2"/>
+  <text x="350" y="255" font-family="Inter, Arial" font-size="22" fill="#0F2740">second</text>
+  <text x="350" y="288" font-family="Inter, Arial" font-size="22" fill="#64748B">та же ссылка</text>
+  <rect x="640" y="220" width="220" height="90" rx="10" fill="#14B8A6" fill-opacity="0.18" stroke="#14B8A6" stroke-width="3"/>
+  <text x="660" y="255" font-family="Inter, Arial" font-size="22" fill="#0F2740">массив в куче</text>
+  <text x="660" y="288" font-family="Inter, Arial" font-size="22" fill="#64748B">{ 1, 2, 3 }</text>
+  <path d="M290 265 L640 265" stroke="#14B8A6" stroke-width="3" marker-end="url(#a)"/>
+  <path d="M580 265 L640 265" stroke="#14B8A6" stroke-width="3" marker-end="url(#a)"/>
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#14B8A6"/></marker></defs>
+</svg>

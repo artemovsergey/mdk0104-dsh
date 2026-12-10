@@ -33,6 +33,10 @@ pre { background: var(--code-bg); color: #E6EDF3; padding: 24px 28px;
   border-radius: 12px; margin: 0; overflow: hidden; }
 pre code { background: none; color: inherit; font-size: 22px; line-height: 1.4;
   padding: 0; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px;
+  align-items: flex-start; }
+figure img { max-width: 100%; max-height: 380px; }
+figcaption { font-size: 20px; color: var(--muted); font-style: italic; }
 .footer { position: absolute; left: 72px; bottom: 28px; right: 72px;
   display: flex; justify-content: space-between; font-size: 18px;
   color: var(--muted); }
@@ -43,11 +47,8 @@ pre code { background: none; color: inherit; font-size: 22px; line-height: 1.4;
 <section class="slide"><h1>Поток — последовательность команд внутри процесса</h1>
 <ul>
 <li>У процесса общая память и общие ресурсы</li>
-<ul>
 <li>У потока свой стек и свой счётчик команд</li>
-<ul>
 <li>Потоки выполняются одновременно на разных ядрах</li>
-<ul>
 <li>Общее изменяемое состояние — источник ошибок</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>3-l4</span></div></section>
 <section class="slide"><h1>Без <code>Join</code> программа завершится раньше потока</h1>
@@ -65,34 +66,26 @@ Console.WriteLine(watch.ElapsedMilliseconds);</code></pre><div class="footer"><s
 ожидали: 2000000</code></pre>
 <ul>
 <li><code>counter++</code> состоит из трёх шагов</li>
-<ul>
 <li>Второй поток читает значение между чтением и записью первого</li>
-<ul>
 <li>Ответ меняется от запуска к запуску</li>
-<ul>
 <li>Это признак незащищённого общего состояния</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>3-l4</span></div></section>
 <section class="slide"><h1>Замок выстраивает потоки в очередь</h1>
 <ul>
 <li><code>lock</code> захватывает объект-замок и снимает при выходе из блока</li>
-<ul>
 <li><code>Interlocked</code> выполняет атомарную операцию без замка</li>
-<ul>
 <li>Замок — отдельный <code>private object</code>, не <code>this</code> и не строка</li>
-<ul>
 <li>Проверка и изменение связанных величин — в одном <code>lock</code></li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>3-l4</span></div></section>
 <section class="slide"><h1><code>Task</code> дешевле потока: работу выполняет пул</h1>
 <ul>
 <li><code>Task.Run</code> ставит работу в пул потоков</li>
-<ul>
 <li><code>Task.WhenAll</code> ждёт набор задач</li>
-<ul>
 <li><code>WaitAll</code> блокирует текущий поток, в новом коде его избегают</li>
-<ul>
 <li>Пул не бесконечен: заняв его ожиданием, получим голодание</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>3-l4</span></div></section>
 <section class="slide"><h1><code>await</code> не занимает поток</h1>
+<figure><img src="assets/3-l4/potok-i-pul.svg" alt="Схема: очередь задач и потоки пула"><figcaption>Схема: очередь задач и потоки пула</figcaption></figure>
 <pre><code>await LoadAsync(&quot;файл 1&quot;, 300);
 await LoadAsync(&quot;файл 2&quot;, 100);
 Console.WriteLine(&quot;последовательно: около 436 мс&quot;);
@@ -102,11 +95,8 @@ Console.WriteLine(&quot;параллельно: около 301 мс&quot;);</cod
 <section class="slide"><h1>Асинхронность выгодна на ожидании ввода-вывода</h1>
 <ul>
 <li>Файлы, сеть, база — <code>async</code>/<code>await</code></li>
-<ul>
 <li>Вычисления на несколько ядер — <code>Task.Run</code> или <code>Parallel.For</code></li>
-<ul>
 <li>Долгий фоновый цикл с состоянием — <code>Thread</code></li>
-<ul>
 <li>Блокирующий вызов внутри <code>async</code> убивает выигрыш</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>3-l4</span></div></section>
 <section class="slide"><h1><code>.Result</code> заворачивает исключение и блокирует поток</h1>
@@ -122,47 +112,32 @@ catch (AggregateException error)
 <section class="slide"><h1>Отмена — это токен, а не убийство потока</h1>
 <ul>
 <li><code>CancellationTokenSource</code> создаёт токен</li>
-<ul>
 <li>Токен передают в метод и в операции ввода-вывода</li>
-<ul>
 <li>Метод проверяет отмену между шагами</li>
-<ul>
 <li>Отмена — штатный сценарий, а не ошибка</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>3-l4</span></div></section>
 <section class="slide"><h1>Резюме</h1>
 <ul>
 <li>Поток — последовательность выполнения, память у процессов общая</li>
-<ul>
 <li>Гонка данных даёт невоспроизводимый результат</li>
-<ul>
 <li><code>lock</code> и <code>Interlocked</code> защищают общее состояние</li>
-<ul>
 <li><code>Task</code> дешевле потока, <code>WhenAll</code> ждёт набор задач</li>
-<ul>
 <li><code>await</code> освобождает поток на время ожидания</li>
-<ul>
 <li><code>.Result</code> блокирует и заворачивает исключение</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>3-l4</span></div></section>
 <section class="slide"><h1>Контрольные вопросы</h1>
 <ol>
 <li>Что выведет программа без <code>Join</code> после <code>Start</code>?</li>
-<ol>
 <li>Почему счётчик без защиты даёт меньше двух миллионов?</li>
-<ol>
 <li>Почему замок делают <code>private object</code>?</li>
-<ol>
 <li>Чем <code>Task</code> отличается от <code>Thread</code> по стоимости?</li>
-<ol>
 <li>Почему <code>await Task.Delay</code> не занимает поток?</li>
-<ol>
 <li>Что теряется при блокирующем <code>.Result</code>?</li>
 </ol><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>3-l4</span></div></section>
 <section class="slide"><h1>Дальше: практики 6–8</h1>
 <ul>
 <li>Практика 6: создание и управление потоками</li>
-<ul>
 <li>Практика 7: синхронизация (lock, Monitor, Mutex)</li>
-<ul>
 <li>Практика 8: Task и async/await</li>
 </ul><div class="footer"><span>МДК 01.04 · МДК 01.04 Системное программирование</span><span>3-l4</span></div></section>
 </body></html>

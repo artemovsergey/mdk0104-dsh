@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" width="900" height="340">
+  <rect width="900" height="340" fill="#F8FAFC"/>
+  <text x="40" y="48" font-family="Inter, Arial" font-size="28" fill="#0F2740">Класс модели, DbContext и база: кто что делает</text>
+  <rect x="40" y="90" width="200" height="90" rx="10" fill="#FFFFFF" stroke="#0F2740" stroke-width="2"/>
+  <text x="58" y="128" font-family="Inter, Arial" font-size="22" fill="#0F2740">Product</text>
+  <text x="58" y="160" font-family="Inter, Arial" font-size="20" fill="#64748B">Id, Name, Price</text>
+  <rect x="320" y="90" width="230" height="90" rx="10" fill="#14B8A6" fill-opacity="0.18" stroke="#14B8A6" stroke-width="3"/>
+  <text x="338" y="128" font-family="Inter, Arial" font-size="22" fill="#0F2740">ShopContext</text>
+  <text x="338" y="160" font-family="Inter, Arial" font-size="20" fill="#64748B">DbSet, OnModelCreating</text>
+  <rect x="630" y="90" width="200" height="90" rx="10" fill="#FFFFFF" stroke="#0F2740" stroke-width="2"/>
+  <text x="648" y="128" font-family="Inter, Arial" font-size="22" fill="#0F2740">SQLite</text>
+  <text x="648" y="160" font-family="Inter, Arial" font-size="20" fill="#64748B">файл shop.db</text>
+  <path d="M240 135 L320 135" stroke="#0F2740" stroke-width="2" marker-end="url(#e)"/>
+  <path d="M550 135 L630 135" stroke="#0F2740" stroke-width="2" marker-end="url(#e)"/>
+  <text x="248" y="120" font-family="Inter, Arial" font-size="18" fill="#64748B">модель</text>
+  <text x="556" y="120" font-family="Inter, Arial" font-size="18" fill="#64748B">SQL</text>
+  <rect x="320" y="230" width="230" height="70" rx="10" fill="#F59E0B" fill-opacity="0.18" stroke="#F59E0B" stroke-width="2"/>
+  <text x="338" y="272" font-family="Inter, Arial" font-size="20" fill="#0F2740">MapGet → JSON</text>
+  <path d="M435 180 L435 230" stroke="#F59E0B" stroke-width="3" marker-end="url(#e)"/>
+  <text x="450" y="212" font-family="Inter, Arial" font-size="18" fill="#64748B">запрос</text>
+  <defs><marker id="e" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#0F2740"/></marker></defs>
+</svg>

@@ -20,22 +20,15 @@
 ## Модель — класс, посредник — `DbContext`
 
 ```csharp
-public class Product
-{
-    public int Id { get; set; }
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<ShopContext>(options =>
+    options.UseSqlite("Data Source=shop.db"));
+var app = builder.Build();
 
-    public string Name { get; set; } = string.Empty;
+app.MapGet("/api/products", (ShopContext db) =>
+    db.Products.OrderBy(p => p.Price).ToList());
 
-    public decimal Price { get; set; }
-}
-
-public class ShopContext : DbContext
-{
-    public ShopContext(DbContextOptions<ShopContext> options)
-        : base(options) { }
-
-    public DbSet<Product> Products => Set<Product>();
-}
+app.Run();
 ```
 
 <!-- notes: Пояснить соглашение об Id и почему цена decimal. Время 4 минуты. -->
@@ -65,6 +58,8 @@ public class ShopContext : DbContext
 ---
 
 ## Запросы превращаются в SQL, а не выполняются в памяти
+
+![Схема: модель, контекст и база данных](assets/diagrams/4-l5/model-kontekst-baza.svg)
 
 ```csharp
 var query = db.Products

@@ -56,6 +56,10 @@
 </section>
 <section class="slide" id="slide-5">
 <h2 id="массив-остаётся-общим-пока-его-не-скопировали-явно">Массив остаётся общим, пока его не скопировали явно</h2>
+<figure>
+<img src="assets/diagrams/1-l1/znachenie-i-ssylka.svg" alt="Схема: значение в переменной и ссылка на массив в куче" />
+<figcaption aria-hidden="true">Схема: значение в переменной и ссылка на массив в куче</figcaption>
+</figure>
 <ul>
 <li><code>second = first</code> копирует только ссылку</li>
 <li>Изменение через <code>second</code> видно через <code>first</code></li>

@@ -1319,6 +1319,10 @@ boxed = 42
 <!-- notes: Сначала предсказание: что выведет вторая пара строк. Потом запуск. Время 5 минут. -->
 <hr />
 <h5 id="массив-остаётся-общим-пока-его-не-скопировали-явно">Массив остаётся общим, пока его не скопировали явно</h5>
+<figure>
+<img src="chapter-01/assets/diagrams/1-l1/znachenie-i-ssylka.svg" alt="Схема: значение в переменной и ссылка на массив в куче" />
+<figcaption aria-hidden="true">Схема: значение в переменной и ссылка на массив в куче</figcaption>
+</figure>
 <ul>
 <li><code>second = first</code> копирует только ссылку</li>
 <li>Изменение через <code>second</code> видно через <code>first</code></li>
@@ -2007,6 +2011,10 @@ not execute.</code></pre>
 <!-- notes: Ошибка: >= 70 поставить перед >= 90. Разобрать на числе 95. Время 3 минуты. -->
 <hr />
 <h5 id="while-для-неизвестного-числа-повторений-for-для-счётчика"><code>while</code> для неизвестного числа повторений, <code>for</code> для счётчика</h5>
+<figure>
+<img src="chapter-01/assets/diagrams/1-l2/vetvlenie-i-cikl.svg" alt="Схема: ветвление выбирает ветку, цикл повторяет тело" />
+<figcaption aria-hidden="true">Схема: ветвление выбирает ветку, цикл повторяет тело</figcaption>
+</figure>
 <ul>
 <li><code>while</code> проверяет условие до тела</li>
 <li><code>for</code> собирает инициализацию, условие и шаг в заголовке</li>
@@ -3142,16 +3150,14 @@ Duration: 33 ms - Calc.Tests.dll (net10.0)</code></pre>
 <div class="sourceCode" id="cb98"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb98-1"><a href="#cb98-1" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> pen <span class="op">=</span> <span class="kw">new</span> <span class="fu">Product</span><span class="op">(</span><span class="st">&quot;Ручка&quot;</span><span class="op">,</span> <span class="fl">45.50m</span><span class="op">);</span></span>
 <span id="cb98-2"><a href="#cb98-2" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span>pen<span class="op">);</span></span>
 <span id="cb98-3"><a href="#cb98-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-4"><a href="#cb98-4" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Product</span>
+<span id="cb98-4"><a href="#cb98-4" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> <span class="fu">Product</span><span class="op">(</span><span class="dt">string</span> name<span class="op">,</span> <span class="dt">decimal</span> price<span class="op">)</span></span>
 <span id="cb98-5"><a href="#cb98-5" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb98-6"><a href="#cb98-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">Product</span><span class="op">(</span><span class="dt">string</span> name<span class="op">,</span> <span class="dt">decimal</span> price<span class="op">)</span></span>
-<span id="cb98-7"><a href="#cb98-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
-<span id="cb98-8"><a href="#cb98-8" aria-hidden="true" tabindex="-1"></a>        Name <span class="op">=</span> name<span class="op">;</span></span>
-<span id="cb98-9"><a href="#cb98-9" aria-hidden="true" tabindex="-1"></a>        Price <span class="op">=</span> price<span class="op">;</span></span>
-<span id="cb98-10"><a href="#cb98-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
-<span id="cb98-11"><a href="#cb98-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-12"><a href="#cb98-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Name <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span></span>
-<span id="cb98-13"><a href="#cb98-13" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<span id="cb98-6"><a href="#cb98-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Name <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span> <span class="op">=</span> name<span class="op">;</span></span>
+<span id="cb98-7"><a href="#cb98-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-8"><a href="#cb98-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Price <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="op">}</span> <span class="op">=</span> price<span class="op">;</span></span>
+<span id="cb98-9"><a href="#cb98-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-10"><a href="#cb98-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="kw">override</span> <span class="dt">string</span> <span class="fu">ToString</span><span class="op">()</span> <span class="op">=&gt;</span> $<span class="st">&quot;{Name}: {Price:0.00}&quot;</span><span class="op">;</span></span>
+<span id="cb98-11"><a href="#cb98-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <!-- notes: Показать вывод без ToString и с ним. Время 4 минуты. -->
 <hr />
 <h5 id="свойство-с-проверкой-в-set-закрывает-оба-пути-изменения">Свойство с проверкой в <code>set</code> закрывает оба пути изменения</h5>
@@ -3182,6 +3188,10 @@ Duration: 33 ms - Calc.Tests.dll (net10.0)</code></pre>
 <!-- notes: Дать задачу: склад и каталог должны уметь считать итог. Что выбрать? Время 4 минуты. -->
 <hr />
 <h5 id="полиморфизм-один-вызов-разное-поведение">Полиморфизм: один вызов, разное поведение</h5>
+<figure>
+<img src="chapter-02/assets/diagrams/2-l3/ierarhiya-klassov.svg" alt="Схема: абстрактный класс и наследники, интерфейс как контракт" />
+<figcaption aria-hidden="true">Схема: абстрактный класс и наследники, интерфейс как контракт</figcaption>
+</figure>
 <div class="sourceCode" id="cb99"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb99-1"><a href="#cb99-1" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> items <span class="op">=</span> <span class="kw">new</span> List<span class="op">&lt;</span>Product<span class="op">&gt;</span></span>
 <span id="cb99-2"><a href="#cb99-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
 <span id="cb99-3"><a href="#cb99-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> <span class="fu">Pen</span><span class="op">(</span><span class="st">&quot;Синяя ручка&quot;</span><span class="op">,</span> <span class="fl">45.50m</span><span class="op">),</span></span>
@@ -5903,6 +5913,10 @@ Duration: 163 ms - Payments.Tests.dll (net10.0)</code></pre>
 <!-- notes: Объяснить, почему пул экономнее создания потока на каждую мелочь. Время 3 минуты. -->
 <hr />
 <h5 id="await-не-занимает-поток"><code>await</code> не занимает поток</h5>
+<figure>
+<img src="chapter-03/assets/diagrams/3-l4/potok-i-pul.svg" alt="Схема: очередь задач и потоки пула" />
+<figcaption aria-hidden="true">Схема: очередь задач и потоки пула</figcaption>
+</figure>
 <div class="sourceCode" id="cb200"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb200-1"><a href="#cb200-1" aria-hidden="true" tabindex="-1"></a>await <span class="fu">LoadAsync</span><span class="op">(</span><span class="st">&quot;файл 1&quot;</span><span class="op">,</span> <span class="dv">300</span><span class="op">);</span></span>
 <span id="cb200-2"><a href="#cb200-2" aria-hidden="true" tabindex="-1"></a>await <span class="fu">LoadAsync</span><span class="op">(</span><span class="st">&quot;файл 2&quot;</span><span class="op">,</span> <span class="dv">100</span><span class="op">);</span></span>
 <span id="cb200-3"><a href="#cb200-3" aria-hidden="true" tabindex="-1"></a>Console<span class="op">.</span><span class="fu">WriteLine</span><span class="op">(</span><span class="st">&quot;последовательно: около 436 мс&quot;</span><span class="op">);</span></span>
@@ -8185,22 +8199,15 @@ Duration: 1 s - AsyncLoad.Tests.dll (net10.0)</code></pre>
 <!-- notes: Спросить, какие ошибки ручного SQL ловятся только в работе. Время 3 минуты. -->
 <hr />
 <h5 id="модель-класс-посредник-dbcontext">Модель — класс, посредник — <code>DbContext</code></h5>
-<div class="sourceCode" id="cb292"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb292-1"><a href="#cb292-1" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> Product</span>
-<span id="cb292-2"><a href="#cb292-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb292-3"><a href="#cb292-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> Id <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span></span>
-<span id="cb292-4"><a href="#cb292-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb292-5"><a href="#cb292-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">string</span> Name <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span> <span class="op">=</span> <span class="dt">string</span><span class="op">.</span><span class="fu">Empty</span><span class="op">;</span></span>
-<span id="cb292-6"><a href="#cb292-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb292-7"><a href="#cb292-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">decimal</span> Price <span class="op">{</span> <span class="kw">get</span><span class="op">;</span> <span class="kw">set</span><span class="op">;</span> <span class="op">}</span></span>
-<span id="cb292-8"><a href="#cb292-8" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
-<span id="cb292-9"><a href="#cb292-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb292-10"><a href="#cb292-10" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> ShopContext <span class="op">:</span> DbContext</span>
-<span id="cb292-11"><a href="#cb292-11" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
-<span id="cb292-12"><a href="#cb292-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="fu">ShopContext</span><span class="op">(</span>DbContextOptions<span class="op">&lt;</span>ShopContext<span class="op">&gt;</span> options<span class="op">)</span></span>
-<span id="cb292-13"><a href="#cb292-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">:</span> <span class="kw">base</span><span class="op">(</span>options<span class="op">)</span> <span class="op">{</span> <span class="op">}</span></span>
-<span id="cb292-14"><a href="#cb292-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb292-15"><a href="#cb292-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> DbSet<span class="op">&lt;</span>Product<span class="op">&gt;</span> Products <span class="op">=&gt;</span> Set<span class="op">&lt;</span>Product<span class="op">&gt;();</span></span>
-<span id="cb292-16"><a href="#cb292-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb292"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb292-1"><a href="#cb292-1" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> builder <span class="op">=</span> WebApplication<span class="op">.</span><span class="fu">CreateBuilder</span><span class="op">(</span>args<span class="op">);</span></span>
+<span id="cb292-2"><a href="#cb292-2" aria-hidden="true" tabindex="-1"></a>builder<span class="op">.</span><span class="fu">Services</span><span class="op">.</span><span class="fu">AddDbContext</span><span class="op">&lt;</span>ShopContext<span class="op">&gt;(</span>options <span class="op">=&gt;</span></span>
+<span id="cb292-3"><a href="#cb292-3" aria-hidden="true" tabindex="-1"></a>    options<span class="op">.</span><span class="fu">UseSqlite</span><span class="op">(</span><span class="st">&quot;Data Source=shop.db&quot;</span><span class="op">));</span></span>
+<span id="cb292-4"><a href="#cb292-4" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> app <span class="op">=</span> builder<span class="op">.</span><span class="fu">Build</span><span class="op">();</span></span>
+<span id="cb292-5"><a href="#cb292-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb292-6"><a href="#cb292-6" aria-hidden="true" tabindex="-1"></a>app<span class="op">.</span><span class="fu">MapGet</span><span class="op">(</span><span class="st">&quot;/api/products&quot;</span><span class="op">,</span> <span class="op">(</span>ShopContext db<span class="op">)</span> <span class="op">=&gt;</span></span>
+<span id="cb292-7"><a href="#cb292-7" aria-hidden="true" tabindex="-1"></a>    db<span class="op">.</span><span class="fu">Products</span><span class="op">.</span><span class="fu">OrderBy</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Price</span><span class="op">).</span><span class="fu">ToList</span><span class="op">());</span></span>
+<span id="cb292-8"><a href="#cb292-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb292-9"><a href="#cb292-9" aria-hidden="true" tabindex="-1"></a>app<span class="op">.</span><span class="fu">Run</span><span class="op">();</span></span></code></pre></div>
 <!-- notes: Пояснить соглашение об Id и почему цена decimal. Время 4 минуты. -->
 <hr />
 <h5 id="строка-подключения-приходит-извне">Строка подключения приходит извне</h5>
@@ -8222,6 +8229,10 @@ Duration: 1 s - AsyncLoad.Tests.dll (net10.0)</code></pre>
 <!-- notes: Показать папку Migrations в реальном проекте. Время 4 минуты. -->
 <hr />
 <h5 id="запросы-превращаются-в-sql-а-не-выполняются-в-памяти">Запросы превращаются в SQL, а не выполняются в памяти</h5>
+<figure>
+<img src="chapter-04/assets/diagrams/4-l5/model-kontekst-baza.svg" alt="Схема: модель, контекст и база данных" />
+<figcaption aria-hidden="true">Схема: модель, контекст и база данных</figcaption>
+</figure>
 <div class="sourceCode" id="cb293"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb293-1"><a href="#cb293-1" aria-hidden="true" tabindex="-1"></a><span class="dt">var</span> query <span class="op">=</span> db<span class="op">.</span><span class="fu">Products</span></span>
 <span id="cb293-2"><a href="#cb293-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">Where</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Name</span><span class="op">.</span><span class="fu">Contains</span><span class="op">(</span>search<span class="op">))</span></span>
 <span id="cb293-3"><a href="#cb293-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">OrderBy</span><span class="op">(</span>p <span class="op">=&gt;</span> p<span class="op">.</span><span class="fu">Price</span><span class="op">)</span></span>

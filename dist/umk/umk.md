@@ -883,6 +883,8 @@ Console.WriteLine(first[0]);              // 99
 
 ##### Массив остаётся общим, пока его не скопировали явно
 
+![Схема: значение в переменной и ссылка на массив в куче](../../course/chapter-01/assets/diagrams/1-l1/znachenie-i-ssylka.svg)
+
 - `second = first` копирует только ссылку
 - Изменение через `second` видно через `first`
 - Независимая копия: `(int[])first.Clone()`
@@ -1869,6 +1871,8 @@ string category = score switch
 ---
 
 ##### `while` для неизвестного числа повторений, `for` для счётчика
+
+![Схема: ветвление выбирает ветку, цикл повторяет тело](../../course/chapter-01/assets/diagrams/1-l2/vetvlenie-i-cikl.svg)
 
 - `while` проверяет условие до тела
 - `for` собирает инициализацию, условие и шаг в заголовке
@@ -3307,15 +3311,13 @@ public class Inventory
 var pen = new Product("Ручка", 45.50m);
 Console.WriteLine(pen);
 
-public class Product
+public class Product(string name, decimal price)
 {
-    public Product(string name, decimal price)
-    {
-        Name = name;
-        Price = price;
-    }
+    public string Name { get; } = name;
 
-    public string Name { get; }
+    public decimal Price { get; } = price;
+
+    public override string ToString() => $"{Name}: {Price:0.00}";
 }
 ```
 
@@ -3357,6 +3359,8 @@ public class Product
 ---
 
 ##### Полиморфизм: один вызов, разное поведение
+
+![Схема: абстрактный класс и наследники, интерфейс как контракт](../../course/chapter-02/assets/diagrams/2-l3/ierarhiya-klassov.svg)
 
 ```csharp
 var items = new List<Product>
@@ -6819,6 +6823,8 @@ Console.WriteLine(watch.ElapsedMilliseconds);
 
 ##### `await` не занимает поток
 
+![Схема: очередь задач и потоки пула](../../course/chapter-03/assets/diagrams/3-l4/potok-i-pul.svg)
+
 ```csharp
 await LoadAsync("файл 1", 300);
 await LoadAsync("файл 2", 100);
@@ -9674,22 +9680,15 @@ ORM ускоряет работу, но не отменяет знания ба�
 ##### Модель — класс, посредник — `DbContext`
 
 ```csharp
-public class Product
-{
-    public int Id { get; set; }
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<ShopContext>(options =>
+    options.UseSqlite("Data Source=shop.db"));
+var app = builder.Build();
 
-    public string Name { get; set; } = string.Empty;
+app.MapGet("/api/products", (ShopContext db) =>
+    db.Products.OrderBy(p => p.Price).ToList());
 
-    public decimal Price { get; set; }
-}
-
-public class ShopContext : DbContext
-{
-    public ShopContext(DbContextOptions<ShopContext> options)
-        : base(options) { }
-
-    public DbSet<Product> Products => Set<Product>();
-}
+app.Run();
 ```
 
 <!-- notes: Пояснить соглашение об Id и почему цена decimal. Время 4 минуты. -->
@@ -9719,6 +9718,8 @@ public class ShopContext : DbContext
 ---
 
 ##### Запросы превращаются в SQL, а не выполняются в памяти
+
+![Схема: модель, контекст и база данных](../../course/chapter-04/assets/diagrams/4-l5/model-kontekst-baza.svg)
 
 ```csharp
 var query = db.Products

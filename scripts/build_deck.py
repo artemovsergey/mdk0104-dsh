@@ -66,6 +66,10 @@ pre { background: var(--code-bg); color: #E6EDF3; padding: 24px 28px;
   border-radius: 12px; margin: 0; overflow: hidden; }
 pre code { background: none; color: inherit; font-size: 22px; line-height: 1.4;
   padding: 0; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px;
+  align-items: flex-start; }
+figure img { max-width: 100%; max-height: 380px; }
+figcaption { font-size: 20px; color: var(--muted); font-style: italic; }
 .footer { position: absolute; left: 72px; bottom: 28px; right: 72px;
   display: flex; justify-content: space-between; font-size: 18px;
   color: var(--muted); }
@@ -93,25 +97,40 @@ def render_inline(text: str) -> str:
     return text
 
 
-def render_slide(chunk: str) -> str:
+def render_slide(chunk: str, assets: dict[str, str]) -> str:
+    """Один слайд: заголовок, подзаголовок, списки, абзацы, код и картинки."""
     chunk = NOTES.sub("", chunk).strip()
-    lines = chunk.splitlines()
     title = ""
     subtitle = ""
     body: list[str] = []
     code: list[str] = []
     in_code = False
-    code_lang = ""
-    for line in lines:
+    list_kind: str | None = None
+
+    def close_list() -> None:
+        nonlocal list_kind
+        if list_kind:
+            body.append(f"</{list_kind}>")
+            list_kind = None
+
+    def open_list(kind: str) -> None:
+        nonlocal list_kind
+        if list_kind != kind:
+            close_list()
+            body.append(f"<{kind}>")
+            list_kind = kind
+
+    for line in chunk.splitlines():
         fence = FENCE.match(line.strip())
         if fence:
+            close_list()
             if in_code:
-                body.append("<pre><code>" + html.escape("\n".join(code)) + "</code></pre>")
+                body.append("<pre><code>" + html.escape("\n".join(code))
+                            + "</code></pre>")
                 code = []
                 in_code = False
             else:
                 in_code = True
-                code_lang = fence.group(1)
             continue
         if in_code:
             code.append(line)
@@ -120,38 +139,40 @@ def render_slide(chunk: str) -> str:
         if not stripped:
             continue
         if stripped.startswith("# ") and not title:
+            close_list()
             title = render_inline(stripped[2:])
             continue
         if stripped.startswith("## ") and not title:
+            close_list()
             title = render_inline(stripped[3:])
             continue
-        if re.match(r"^\d+\.\s", stripped):
-            item = re.sub(r"^\d+\.\s", "", stripped)
-            item = render_inline(item)
-            if body and body[-1] == "<ol>":
-                body.append(f"<li>{item}</li>")
-            else:
-                body.append("<ol>")
-                body.append(f"<li>{item}</li>")
+        image = re.match(r"!\[([^\]]*)\]\(([^)]+)\)", stripped)
+        if image:
+            close_list()
+            alt, target = image.group(1), image.group(2)
+            src = assets.get(target, target)
+            body.append(f'<figure><img src="{html.escape(src)}" '
+                        f'alt="{html.escape(alt)}">'
+                        f'<figcaption>{html.escape(alt)}</figcaption></figure>')
+            continue
+        ordered = re.match(r"^\d+\.\s+(.*)$", stripped)
+        if ordered:
+            open_list("ol")
+            body.append(f"<li>{render_inline(ordered.group(1))}</li>")
             continue
         if stripped.startswith("- ") or stripped.startswith("* "):
-            item = render_inline(stripped[2:])
-            if body and body[-1] == "<ul>":
-                body.append(f"<li>{item}</li>")
-            else:
-                body.append("<ul>")
-                body.append(f"<li>{item}</li>")
+            open_list("ul")
+            body.append(f"<li>{render_inline(stripped[2:])}</li>")
             continue
-        if body and body[-1].startswith("<li>"):
-            body.append("</ol>" if any(tag == "<ol>" for tag in body) else "</ul>")
+        close_list()
         if not title and not subtitle:
             subtitle = render_inline(stripped)
             continue
         body.append(f'<p class="lead">{render_inline(stripped)}</p>')
-    if body and body[-1].startswith("<li>"):
-        body.append("</ol>" if "<ol>" in body else "</ul>")
+    close_list()
     if in_code and code:
         body.append("<pre><code>" + html.escape("\n".join(code)) + "</code></pre>")
+
     parts = []
     if title:
         tag = "h1" if not subtitle else "h2"
@@ -162,20 +183,39 @@ def render_slide(chunk: str) -> str:
     return '<section class="slide">' + "\n".join(parts) + "</section>"
 
 
+def copy_assets(presentation: Path, slides: list[str], folder: Path) -> dict[str, str]:
+    """Копирует картинки слайдов в собранную колоду и возвращает карту путей."""
+    mapping: dict[str, str] = {}
+    for chunk in slides:
+        for _alt, target in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", chunk):
+            if target.startswith("http"):
+                continue
+            source = (presentation.parent / target).resolve()
+            if not source.exists():
+                continue
+            relative = Path("assets") / source.parent.name / source.name
+            destination = folder / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
+            mapping[target] = str(relative).replace("\\", "/")
+    return mapping
+
+
 def build(presentation: Path, lesson: str, title: str, code: str) -> Path:
     text = presentation.read_text(encoding="utf-8")
     if text.startswith("---"):
         end = text.find("\n---", 4)
         text = text[end + 4:] if end >= 0 else text
     slides = split_slides(text)
-    body = "\n".join(render_slide(chunk) for chunk in slides)
+    out = BUILT / lesson
+    out.mkdir(parents=True, exist_ok=True)
+    assets = copy_assets(presentation, slides, out)
+    body = "\n".join(render_slide(chunk, assets) for chunk in slides)
     total = len(slides)
     footer_less = body.replace(
         "</section>",
         f'<div class="footer"><span>{html.escape(code)} · {html.escape(title)}</span>'
         f'<span>{lesson}</span></div></section>')
-    out = BUILT / lesson
-    out.mkdir(parents=True, exist_ok=True)
     page = PAGE.format(title=html.escape(title), css=CSS, slides=footer_less)
     (out / "index.html").write_text(page, encoding="utf-8")
     return out
